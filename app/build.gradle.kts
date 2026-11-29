@@ -28,7 +28,7 @@ android {
         buildConfigField("String", "AD_UNIT_APP_OPEN", "\"ca-app-pub-8028256336722063/1768112192\"")
 
         // Where "שליחת הצעות והערות" sends to. Empty = the button explains that it is not set yet.
-        buildConfigField("String", "FEEDBACK_EMAIL", "\"\"")
+        buildConfigField("String", "FEEDBACK_EMAIL", "\"gnassi@gmail.com\"")
 
         buildConfigField("String", "WEB_CLIENT_ID", "\"246895549277-cupplv185nkdj0iaids9139b6f9rek5c.apps.googleusercontent.com\"")
     }
