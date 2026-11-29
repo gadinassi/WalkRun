@@ -121,6 +121,8 @@ class SettingsRepository(private val context: Context) {
         val AUTO_PAUSE = booleanPreferencesKey("auto_pause")
         val HEALTH_CONNECT = booleanPreferencesKey("health_connect")
         val DRIVE_BACKUP = booleanPreferencesKey("drive_backup")
+        /** Version of the one-time recalculation of saved workouts (climb, max speed, trend text). */
+        val STATS_FIX = intPreferencesKey("stats_fix_version")
         val CURRENT_SHOE = longPreferencesKey("current_shoe_id")
         val PLAN_ACTIVE = booleanPreferencesKey("plan_active")
         val HR_ADDRESS = stringPreferencesKey("hr_device_address")
@@ -240,6 +242,12 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setDriveBackup(on: Boolean) {
         context.dataStore.edit { it[Keys.DRIVE_BACKUP] = on }
+    }
+
+    val statsFixVersion: Flow<Int> = context.dataStore.data.map { it[Keys.STATS_FIX] ?: 0 }
+
+    suspend fun setStatsFixVersion(v: Int) {
+        context.dataStore.edit { it[Keys.STATS_FIX] = v }
     }
 
     suspend fun setLastBackup(ms: Long) {

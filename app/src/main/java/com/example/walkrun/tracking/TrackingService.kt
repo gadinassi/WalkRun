@@ -77,6 +77,10 @@ class TrackingService : LifecycleService(), SensorEventListener {
         private const val MAX_ACCURACY_M = 25f
         private const val MIN_STEP_M = 2.0
         private const val MAX_SPEED_MPS = 12.0
+        // Climb thresholds. The barometer at 1 m counted 84 m of climb on a walk whose altitude
+        // varied by only 18 m (pressure noise, sampled 5 times a second). Now one sample per point.
+        const val BARO_CLIMB_THRESHOLD_M = 3.0
+        const val GPS_CLIMB_THRESHOLD_M = 4.0
         private const val GHOST_TOLERANCE_MS = 5_000L
         private const val ALERT_INTERVAL_MS = 60_000L
         private const val OFF_ROUTE_M = 50f
@@ -131,7 +135,7 @@ class TrackingService : LifecycleService(), SensorEventListener {
     private var segment = 0
     private var distanceM = 0.0
     private var currentSpeed = 0f
-    private var maxSpeed = 0.0
+    private var speedWindow = SpeedWindow()
     private var activeKcal = 0.0
     private var lastLoc: Location? = null
     private var lastAlt: Double? = null
@@ -149,7 +153,7 @@ class TrackingService : LifecycleService(), SensorEventListener {
     // Altitude
     private var hasBarometer = false
     private var baroAlt: Double? = null
-    private var elevation = ElevationGainTracker(4.0)
+    private var elevation = ElevationGainTracker(GPS_CLIMB_THRESHOLD_M)
 
     // Announcements and comparison
     private var nextAnnounceDistance = 0.0
@@ -258,11 +262,11 @@ class TrackingService : LifecycleService(), SensorEventListener {
 
     private fun reset() {
         ghost = null; ghostId = null; routeId = null; routeTitle = null
-        activeAccumMs = 0; segment = 0; distanceM = 0.0; currentSpeed = 0f; maxSpeed = 0.0; activeKcal = 0.0
+        activeAccumMs = 0; segment = 0; distanceM = 0.0; currentSpeed = 0f; speedWindow = SpeedWindow(); activeKcal = 0.0
         lastLoc = null; lastAlt = null; lastAcceptRealtime = 0L
         points.clear(); segments.clear(); segments.add(mutableListOf()); refreshSegmentsSnapshot()
         useStepSensor = false; stepsAccum = 0; lastStepCounter = null
-        hasBarometer = false; baroAlt = null; elevation = ElevationGainTracker(4.0)
+        hasBarometer = false; baroAlt = null; elevation = ElevationGainTracker(GPS_CLIMB_THRESHOLD_M)
         ghostState = 0; lastGhostAlert = 0L; lastOffRouteAlert = 0L; lastStatusAnnounce = 0L
         goalM = 0.0; weekDoneM = 0.0; goalAnnounced = false
         monthGoalM = 0.0; monthDoneM = 0.0; monthGoalAnnounced = false
@@ -440,6 +444,7 @@ class TrackingService : LifecycleService(), SensorEventListener {
         lastLoc = null
         lastAlt = null
         elevation.reset()
+        speedWindow.reset()
         status = TrackingStatus.RECORDING
         voice.speak("האימון חודש.")
         publish()
@@ -491,7 +496,7 @@ class TrackingService : LifecycleService(), SensorEventListener {
             calories = totalCalories(duration),
             elevationGainM = elevation.gain,
             avgSpeedMps = if (duration > 0) distanceM / (duration / 1000.0) else 0.0,
-            maxSpeedMps = maxSpeed,
+            maxSpeedMps = speedWindow.max,
             routeId = routeId,
             ghostWorkoutId = ghostId,
             title = routeTitle
@@ -593,7 +598,6 @@ class TrackingService : LifecycleService(), SensorEventListener {
         val grade = if (alt != null && prevAlt != null) ((alt - prevAlt) / d).coerceIn(0.0, 0.2) else 0.0
         activeKcal += Metrics.activeKcal(type, v, grade, dt, profile.weightKg)
         distanceM += d
-        if (v > maxSpeed) maxSpeed = v
 
         accept(loc, alt, elapsed, v)
         checkGhost(loc)
@@ -605,7 +609,8 @@ class TrackingService : LifecycleService(), SensorEventListener {
         lastLoc = loc
         lastAlt = alt
         lastAcceptRealtime = SystemClock.elapsedRealtime()
-        if (!hasBarometer && alt != null) elevation.add(alt)
+        if (alt != null) elevation.add(alt)
+        speedWindow.add(elapsed, distanceM)
         currentSpeed = if (loc.hasSpeed()) loc.speed else speed.toFloat()
         segments.last().add(LatLon(loc.latitude, loc.longitude))
         refreshSegmentsSnapshot()
@@ -656,7 +661,7 @@ class TrackingService : LifecycleService(), SensorEventListener {
         val pressure = sensorManager.getDefaultSensor(Sensor.TYPE_PRESSURE)
         if (pressure != null && sensorManager.registerListener(this, pressure, SensorManager.SENSOR_DELAY_NORMAL)) {
             hasBarometer = true
-            elevation = ElevationGainTracker(1.0)
+            elevation = ElevationGainTracker(BARO_CLIMB_THRESHOLD_M)
         }
     }
 
@@ -678,7 +683,6 @@ class TrackingService : LifecycleService(), SensorEventListener {
                 val prev = baroAlt
                 val smoothed = if (prev == null) alt else prev + 0.1 * (alt - prev)
                 baroAlt = smoothed
-                if (status == TrackingStatus.RECORDING) elevation.add(smoothed)
             }
         }
     }

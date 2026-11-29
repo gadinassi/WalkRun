@@ -77,6 +77,13 @@ fun AppNav(app: WalkRunApp) {
         WeeklyReportReceiver.schedule(context)
         // Best times of workouts saved before personal records existed.
         runCatching { app.workouts.backfillBests() }
+        // One time: climb, max speed and trend text of workouts saved before the 29.11.2026 fix.
+        runCatching {
+            if (app.settings.statsFixVersion.first() < 1) {
+                app.workouts.recalcStats()
+                app.settings.setStatsFixVersion(1)
+            }
+        }
     }
 
     NavHost(navController = nav, startDestination = startRoute) {

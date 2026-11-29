@@ -30,6 +30,45 @@ object Metrics {
         p.heightCm / 100.0 * (if (type == WorkoutType.RUN) 0.65 else 0.415)
 }
 
+/**
+ * Maximum speed held for at least [windowMs], not between two GPS points.
+ * A single GPS jump between two points (2 s apart) gave 29 km/h on a walk; over 20 s it averages out.
+ */
+class SpeedWindow(private val windowMs: Long = 20_000L) {
+    private val samples = ArrayDeque<Pair<Long, Double>>()
+    var max = 0.0
+        private set
+
+    /** [timeMs] is active time (pauses excluded), [distanceM] the total distance so far. */
+    fun add(timeMs: Long, distanceM: Double) {
+        samples.addLast(timeMs to distanceM)
+        // Keep the newest sample that is at least windowMs old, drop older ones.
+        while (samples.size > 2 && timeMs - samples[1].first >= windowMs) samples.removeFirst()
+        val (t0, d0) = samples.first()
+        val dt = timeMs - t0
+        if (dt >= windowMs) {
+            val v = (distanceM - d0) / (dt / 1000.0)
+            if (v > max) max = v
+        }
+    }
+
+    /** After a pause: do not measure across it. */
+    fun reset() = samples.clear()
+
+    companion object {
+        /** Max speed of saved points ([timeMs] active time, [distanceM] cumulative, [segment]). */
+        fun of(points: List<Triple<Long, Double, Int>>, windowMs: Long = 20_000L): Double {
+            val w = SpeedWindow(windowMs)
+            var seg: Int? = null
+            for ((t, d, s) in points) {
+                if (s != seg) { w.reset(); seg = s }
+                w.add(t, d)
+            }
+            return w.max
+        }
+    }
+}
+
 /** Counts climb only when the altitude change is more than [threshold] meters. This removes noise. */
 class ElevationGainTracker(private val threshold: Double) {
     private var reference: Double? = null

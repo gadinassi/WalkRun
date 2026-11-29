@@ -53,6 +53,27 @@ class WorkoutRepository(private val db: AppDatabase) {
         }
     }
 
+    /**
+     * Recalculates climb, max speed and trend text of saved workouts from their points.
+     * Workouts before this fix had barometer noise counted as climb (84 m on a flat walk),
+     * a 2-point GPS jump as max speed (29 km/h walking), and route time for a partly walked route.
+     */
+    suspend fun recalcStats() {
+        val all = dao.allOnce()
+        for (w in all) {
+            val points = dao.getPoints(w.id)
+            if (points.size < 2) continue
+            val fixed = withContext(Dispatchers.Default) { StatsRecalc.apply(w, points) }
+            val prev = w.comparedToId?.let { id -> all.firstOrNull { it.id == id } }
+            val out = if (prev != null) {
+                val prevFixed = StatsRecalc.apply(prev, dao.getPoints(prev.id))
+                val (trend, text) = TrendCalculator.compare(fixed, prevFixed)
+                fixed.copy(trend = trend.name, trendText = text)
+            } else fixed
+            if (out != w) dao.updateWorkout(out)
+        }
+    }
+
     suspend fun ofType(type: String): List<WorkoutEntity> = dao.ofType(type)
 
     suspend fun allOnce(): List<WorkoutEntity> = dao.allOnce()
@@ -175,16 +196,43 @@ object TrendCalculator {
                 else -> "אין שינוי משמעותי בקצב הממוצע."
             }
         )
-        if (current.routeId != null) {
+        // Time and calories are compared only for about the same distance. A route walked only in part
+        // (3.9 of 5.9 km) once showed "route time -1195 seconds, calories -190" as if it were better.
+        val sameDistance = abs(current.distanceM - previous.distanceM) <= previous.distanceM * SAME_DISTANCE
+        if (current.routeId != null && sameDistance) {
             val timeDiffSec = (current.durationMs - previous.durationMs) / 1000.0
             sb.append(" זמן המסלול: ${signed(timeDiffSec, 0)} שניות.")
+        } else if (current.routeId != null && current.distanceM < previous.distanceM) {
+            sb.append(" המסלול לא הושלם: ${km(current.distanceM)} מתוך ${km(previous.distanceM)} קילומטר.")
         } else {
             sb.append(" מרחק: ${signed((current.distanceM - previous.distanceM) / 1000.0, 2)} קילומטר.")
         }
-        sb.append(" קלוריות: ${signed(current.calories - previous.calories, 0)}.")
+        if (sameDistance) sb.append(" קלוריות: ${signed(current.calories - previous.calories, 0)}.")
         return trend to sb.toString()
     }
 
+    /** Distances within 10% count as the same distance (GPS differs a little between passes). */
+    private const val SAME_DISTANCE = 0.10
+
+    private fun km(m: Double): String = String.format(Locale.US, "%.2f", m / 1000.0)
+
     private fun signed(value: Double, decimals: Int): String =
         String.format(Locale.US, "%+.${decimals}f", value)
+}
+
+/** Climb and max speed of a saved workout, calculated the same way as during recording. */
+object StatsRecalc {
+    fun apply(w: WorkoutEntity, points: List<TrackPointEntity>): WorkoutEntity {
+        if (points.size < 2) return w
+        var climb = 0.0
+        for (seg in points.groupBy { it.segment }.values) {
+            val t = com.example.walkrun.tracking.ElevationGainTracker(
+                com.example.walkrun.tracking.TrackingService.BARO_CLIMB_THRESHOLD_M
+            )
+            seg.forEach { p -> p.altitude?.let { t.add(it) } }
+            climb += t.gain
+        }
+        val max = com.example.walkrun.tracking.SpeedWindow.of(points.map { Triple(it.elapsedMs, it.distanceM, it.segment) })
+        return w.copy(elevationGainM = climb, maxSpeedMps = max)
+    }
 }
