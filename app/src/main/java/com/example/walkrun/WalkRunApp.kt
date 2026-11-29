@@ -20,8 +20,8 @@ class WalkRunApp : Application() {
         Configuration.getInstance().apply {
             // The OSM tile policy requires a User-Agent that identifies the app.
             // Generic values (like the default "com.example..." package name) can be blocked.
-            // Before publishing, add contact details here, for example "WalkRun/1.0 (+https://your.site)".
-            userAgentValue = "WalkRun/${BuildConfig.VERSION_NAME} (Android; personal use)"
+            // Identified by the Play app id. A contact page can be added after "; ".
+            userAgentValue = "WalkRun/${BuildConfig.VERSION_NAME} (Android; com.gadinassi.walkrun)"
             osmdroidBasePath = File(cacheDir, "osmdroid")
             osmdroidTileCache = File(cacheDir, "osmdroid/tiles")
         }

@@ -27,7 +27,7 @@ android {
         manifestPlaceholders["admobAppId"] = "ca-app-pub-8028256336722063~2670130329"
         buildConfigField("String", "AD_UNIT_APP_OPEN", "\"ca-app-pub-8028256336722063/1768112192\"")
 
-        // Where "שליחת הצעות והערות" sends to. Empty = the button explains that it is not set yet.
+        // Where "הצעות לשיפור והערות" sends to. Empty = the button explains that it is not set yet.
         buildConfigField("String", "FEEDBACK_EMAIL", "\"gnassi@gmail.com\"")
 
         buildConfigField("String", "WEB_CLIENT_ID", "\"246895549277-cupplv185nkdj0iaids9139b6f9rek5c.apps.googleusercontent.com\"")
@@ -83,6 +83,8 @@ android {
     }
     kotlinOptions {
         jvmTarget = "17"
+        // play-services-ads 25 is built with a newer Kotlin; its API is plain Java-style, so reading it is safe.
+        freeCompilerArgs += listOf("-Xskip-metadata-version-check")
     }
     buildFeatures {
         compose = true
@@ -130,8 +132,8 @@ dependencies {
     implementation("com.google.android.gms:play-services-wearable:18.2.0")
 
     // Google ad when the app opens (app open ad), with the Google consent form (UMP) where the law asks for one.
-    implementation("com.google.android.gms:play-services-ads:23.6.0")
-    implementation("com.google.android.ump:user-messaging-platform:3.1.0")
+    implementation("com.google.android.gms:play-services-ads:25.5.0")
+    implementation("com.google.android.ump:user-messaging-platform:3.2.0")
 
     testImplementation("junit:junit:4.13.2")
 }

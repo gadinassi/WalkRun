@@ -46,7 +46,6 @@ import com.example.walkrun.data.TrainingSettings
 import com.example.walkrun.tracking.IntervalPlanner
 import com.example.walkrun.data.Sex
 import com.example.walkrun.report.Reports
-import com.example.walkrun.report.GmailSender
 import com.example.walkrun.report.HealthSync
 import com.example.walkrun.report.DriveBackup
 import com.example.walkrun.report.WalkRunWidget
@@ -121,7 +120,6 @@ fun SettingsScreen(app: WalkRunApp, onBack: () -> Unit, onSignedOut: () -> Unit,
     var ivTotalMin by remember { mutableStateOf("") }
     var ivWarmup by remember { mutableStateOf("") }
     var ivCooldown by remember { mutableStateOf("") }
-    var autoGmail by remember { mutableStateOf(false) }
     val healthOn by app.settings.healthConnect.collectAsStateWithLifecycle(initialValue = false)
     val driveOn by app.settings.driveBackup.collectAsStateWithLifecycle(initialValue = false)
     val lastBackup by app.settings.lastBackup.collectAsStateWithLifecycle(initialValue = 0L)
@@ -189,19 +187,6 @@ fun SettingsScreen(app: WalkRunApp, onBack: () -> Unit, onSignedOut: () -> Unit,
             Toast.makeText(context, "לא ניתנה הרשאה ל-Health Connect.", Toast.LENGTH_LONG).show()
         }
     }
-    var gmailBusy by remember { mutableStateOf(false) }
-    // The Google approval window for the gmail.send scope.
-    val approval = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { res ->
-        gmailBusy = false
-        val auth = GoogleAccess.fromApprovalResult(context, res.data)
-        if (res.resultCode == Activity.RESULT_OK && auth is GoogleAccess.Auth.Token) {
-            autoGmail = true
-            scope.launch { app.settings.setAutoGmail(true) }
-            Toast.makeText(context, "השליחה האוטומטית הופעלה.", Toast.LENGTH_SHORT).show()
-        } else {
-            Toast.makeText(context, "האישור בוטל. הדוחות ייפתחו כטיוטה ב-Gmail.", Toast.LENGTH_LONG).show()
-        }
-    }
 
     LaunchedEffect(Unit) {
         val p = app.settings.profile.first()
@@ -223,7 +208,6 @@ fun SettingsScreen(app: WalkRunApp, onBack: () -> Unit, onSignedOut: () -> Unit,
         repImprove = r.onImprovement
         goalKm = if (r.weeklyGoalKm > 0) r.weeklyGoalKm.toString() else "0"
         monthGoalKm = if (r.monthlyGoalKm > 0) r.monthlyGoalKm.toString() else "0"
-        autoGmail = r.autoGmail
         val tr = app.settings.training.first()
         autoPause = tr.autoPause
         paceAlert = tr.paceAlert
@@ -463,50 +447,10 @@ fun SettingsScreen(app: WalkRunApp, onBack: () -> Unit, onSignedOut: () -> Unit,
                 Checkbox(checked = repImprove, onCheckedChange = { repImprove = it })
                 Text("דוח במייל כשיש שיפור או שיא אישי")
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("שליחה אוטומטית דרך Gmail")
-                    Text(
-                        if (autoGmail) "הדוחות נשלחים ישירות לכתובת שלך."
-                        else "כבוי: הדוח נפתח כטיוטה ב-Gmail ושולחים ידנית.",
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
-                Switch(
-                    checked = autoGmail,
-                    enabled = !gmailBusy,
-                    onCheckedChange = { on ->
-                        if (!on) {
-                            autoGmail = false
-                            scope.launch { app.settings.setAutoGmail(false) }
-                            return@Switch
-                        }
-                        val email = account?.email?.takeIf { it != Account.GUEST.email && it.contains('@') }
-                        if (email == null) {
-                            Toast.makeText(context, "יש להתחבר עם Google קודם.", Toast.LENGTH_LONG).show()
-                            return@Switch
-                        }
-                        gmailBusy = true
-                        scope.launch {
-                            try {
-                                when (val auth = GmailSender.authorize(context, email)) {
-                                    is GoogleAccess.Auth.Token -> {
-                                        gmailBusy = false
-                                        autoGmail = true
-                                        app.settings.setAutoGmail(true)
-                                    }
-                                    is GoogleAccess.Auth.NeedsApproval ->
-                                        approval.launch(IntentSenderRequest.Builder(auth.intent).build())
-                                }
-                            } catch (e: Exception) {
-                                gmailBusy = false
-                                Log.w("GmailSender", "Authorize failed", e)
-                                Toast.makeText(context, "ההרשאה נכשלה: ${e.message}", Toast.LENGTH_LONG).show()
-                            }
-                        }
-                    }
-                )
-            }
+            Text(
+                "הדוח מגיע כהתראה. לחיצה עליה פותחת מייל מוכן עם הגרפים, ושולחים בלחיצה.",
+                style = MaterialTheme.typography.bodySmall
+            )
             OutlinedButton(
                 onClick = { scope.launch { Reports.openWeeklyEmail(context, app) } },
                 modifier = Modifier.fillMaxWidth()
@@ -670,7 +614,7 @@ fun SettingsScreen(app: WalkRunApp, onBack: () -> Unit, onSignedOut: () -> Unit,
                     )
                     app.settings.saveReports(ReportSettings(
                         minSaveKm = m!!, weekly = repWeekly, onImprovement = repImprove,
-                        weeklyGoalKm = g!!, monthlyGoalKm = mg!!, autoGmail = autoGmail
+                        weeklyGoalKm = g!!, monthlyGoalKm = mg!!
                     ))
                     WalkRunWidget.refresh(context)
                     Toast.makeText(context, "ההגדרות נשמרו.", Toast.LENGTH_SHORT).show()
@@ -719,7 +663,6 @@ fun SettingsScreen(app: WalkRunApp, onBack: () -> Unit, onSignedOut: () -> Unit,
                 onClick = {
                     scope.launch {
                         runCatching { GoogleAuth.signOut(context) }
-                        app.settings.setAutoGmail(false)
                         app.settings.saveAccount(null)
                         onSignedOut()
                     }
