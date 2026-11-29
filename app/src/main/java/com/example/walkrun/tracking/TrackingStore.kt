@@ -36,7 +36,9 @@ data class TrackingSnapshot(
     val heartRate: Int? = null,
     val hrZone: Int = 0,
     /** Planned route guidance, for example "בעוד 120 מ' פנה ימינה". Null = no planned route. */
-    val navText: String? = null
+    val navText: String? = null,
+    /** Part of the followed route done, 0..1 (repeated workout or planned route). Null = no route. */
+    val routeProgress: Float? = null
 )
 
 /** Shared state between TrackingService and the UI. */

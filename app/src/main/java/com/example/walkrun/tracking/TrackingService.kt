@@ -969,6 +969,17 @@ class TrackingService : LifecycleService(), SensorEventListener {
         return if (distanceM / (e / 1000.0) >= RUN_SPEED_MPS) WorkoutType.RUN else WorkoutType.WALK
     }
 
+    /**
+     * Repeated workout: distance done against the reference distance.
+     * Planned route: the furthest point reached along the route (so a detour does not count).
+     */
+    private fun routeProgress(): Float? {
+        ghost?.let { g -> if (g.totalDistance > 0) return (distanceM / g.totalDistance).toFloat().coerceIn(0f, 1f) }
+        val r = route ?: return null
+        if (r.lengthM <= 0) return null
+        return (routeAlongM / r.lengthM).toFloat().coerceIn(0f, 1f)
+    }
+
     private fun publish() {
         type = autoType()
         val elapsed = elapsedMs()
@@ -991,7 +1002,8 @@ class TrackingService : LifecycleService(), SensorEventListener {
                 intervalLabel = intervalLabel(),
                 heartRate = HeartRateHub.current(),
                 hrZone = HeartRateHub.current()?.let { HrZones.zone(it, userMaxHr) } ?: 0,
-                navText = navText
+                navText = navText,
+                routeProgress = routeProgress()
             )
         TrackingStore.update(snapshot)
         WearBridge.push(this, snapshot)

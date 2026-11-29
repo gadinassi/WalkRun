@@ -52,6 +52,7 @@ fun RecordScreen(keepScreenOn: Boolean, onBack: () -> Unit) {
         TrackingStatus.IDLE -> "ממתין"
     }
 
+    androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onBack) { Text("חזרה") }
@@ -149,6 +150,8 @@ fun RecordScreen(keepScreenOn: Boolean, onBack: () -> Unit) {
                 TrackingStatus.IDLE -> Text("אין אימון פעיל.")
             }
         }
+    }
+        s.routeProgress?.let { RouteProgressFrame(it, behind = (s.ghostDiffMs ?: 0) > 0) }
     }
 
     if (confirmStop) {
