@@ -73,7 +73,12 @@ data class TrainingSettings(
     val intervals: Boolean = false,
     val workSec: Int = 120,
     val restSec: Int = 60,
-    val repeats: Int = 8
+    val repeats: Int = 8,
+    /** Intervals by total time: the rounds and the rest are calculated (IntervalPlanner). */
+    val intervalsByTime: Boolean = false,
+    val totalMin: Int = 40,
+    val warmupSec: Int = 300,
+    val cooldownSec: Int = 300
 )
 
 enum class ThemeMode(val label: String) { SYSTEM("לפי המכשיר"), LIGHT("בהיר"), DARK("כהה") }
@@ -136,6 +141,10 @@ class SettingsRepository(private val context: Context) {
         val WORK_SEC = intPreferencesKey("interval_work_sec")
         val REST_SEC = intPreferencesKey("interval_rest_sec")
         val REPEATS = intPreferencesKey("interval_repeats")
+        val IV_BY_TIME = booleanPreferencesKey("interval_by_time")
+        val IV_TOTAL_MIN = intPreferencesKey("interval_total_min")
+        val IV_WARMUP = intPreferencesKey("interval_warmup_sec")
+        val IV_COOLDOWN = intPreferencesKey("interval_cooldown_sec")
         val NAME = stringPreferencesKey("account_name")
         val EMAIL = stringPreferencesKey("account_email")
     }
@@ -205,7 +214,11 @@ class SettingsRepository(private val context: Context) {
             intervals = p[Keys.INTERVALS] ?: td.intervals,
             workSec = p[Keys.WORK_SEC] ?: td.workSec,
             restSec = p[Keys.REST_SEC] ?: td.restSec,
-            repeats = p[Keys.REPEATS] ?: td.repeats
+            repeats = p[Keys.REPEATS] ?: td.repeats,
+            intervalsByTime = p[Keys.IV_BY_TIME] ?: td.intervalsByTime,
+            totalMin = p[Keys.IV_TOTAL_MIN] ?: td.totalMin,
+            warmupSec = p[Keys.IV_WARMUP] ?: td.warmupSec,
+            cooldownSec = p[Keys.IV_COOLDOWN] ?: td.cooldownSec
         )
     }
 
@@ -219,6 +232,10 @@ class SettingsRepository(private val context: Context) {
             it[Keys.WORK_SEC] = s.workSec
             it[Keys.REST_SEC] = s.restSec
             it[Keys.REPEATS] = s.repeats
+            it[Keys.IV_BY_TIME] = s.intervalsByTime
+            it[Keys.IV_TOTAL_MIN] = s.totalMin
+            it[Keys.IV_WARMUP] = s.warmupSec
+            it[Keys.IV_COOLDOWN] = s.cooldownSec
         }
     }
 

@@ -336,7 +336,9 @@ class TrackingService : LifecycleService(), SensorEventListener {
         app.settings.hrDevice.first()?.let { (address, _) -> hrMonitor.connect(address) }
         training = app.settings.training.first()
         // A plan session has its own intervals, in place of the intervals in the settings.
-        intervals = planSession?.intervals() ?: if (training.intervals) {
+        intervals = planSession?.intervals() ?: if (training.intervals && training.intervalsByTime) {
+            IntervalPlanner.plan(training.totalMin * 60, training.workSec, training.warmupSec, training.cooldownSec)?.intervals()
+        } else if (training.intervals) {
             Intervals(training.workSec * 1000L, training.restSec * 1000L, training.repeats.coerceAtLeast(1))
         } else null
         val goals = app.settings.reports.first()
@@ -390,8 +392,9 @@ class TrackingService : LifecycleService(), SensorEventListener {
                         "ו-${Format.durationSpeech(plan.walkSec * 1000L)} הליכה.")
             )
         } else intervals?.let {
-            voice.speak("אינטרוולים: ${it.repeats} סבבים של ${Format.durationSpeech(training.workSec * 1000L)} ריצה " +
-                "ו-${Format.durationSpeech(training.restSec * 1000L)} הליכה.")
+            voice.speak("אינטרוולים: ${it.repeats} סבבים של ${Format.durationSpeech(it.workMs)} ריצה " +
+                "ו-${Format.durationSpeech(it.restMs)} הליכה." +
+                (if (it.endMs > it.totalMs) " בסוף ${Format.durationSpeech(it.cooldownMs)} הליכת שחרור." else ""))
         }
     }
 
@@ -774,11 +777,14 @@ class TrackingService : LifecycleService(), SensorEventListener {
         val p = iv.at(elapsedMs())
         if (p.index != intervalPhase) {
             intervalPhase = p.index
-            val workMs = planSession?.runSec?.times(1000L) ?: (training.workSec * 1000L)
-            val restMs = planSession?.walkSec?.times(1000L) ?: (training.restSec * 1000L)
+            val workMs = iv.workMs
+            val restMs = iv.restMs
             voice.speak(
                 when {
                     p.warmup -> "חימום: הליכה ${Format.durationSpeech(p.remainingMs ?: 0)}."
+                    p.cooldown -> "סיימת את כל ${iv.repeats} הסבבים. כל הכבוד! " +
+                        "עכשיו ${Format.durationSpeech(p.remainingMs ?: 0)} הליכת שחרור."
+                    p.remainingMs == null && iv.cooldownMs > 0 -> "סיום השחרור. האימון הושלם."
                     p.remainingMs == null -> "סיימת את כל ${iv.repeats} הסבבים. כל הכבוד!" +
                         (planSession?.let { " עכשיו ${Format.durationSpeech(it.cooldownSec * 1000L)} הליכת שחרור." } ?: "")
                     p.work -> "ריצה! ${Format.durationSpeech(workMs)}. סבב ${p.round} מתוך ${iv.repeats}."
@@ -800,6 +806,7 @@ class TrackingService : LifecycleService(), SensorEventListener {
         val p = iv.at(elapsedMs())
         val left = p.remainingMs ?: return if (planSession != null) "שחרור: הליכה" else "אינטרוולים: הסתיים"
         if (p.warmup) return "חימום · הליכה · ${Format.duration(left + 999)}"
+        if (p.cooldown) return "שחרור · הליכה · ${Format.duration(left + 999)}"
         return "${if (p.work) "ריצה" else "הליכה"} · סבב ${p.round}/${iv.repeats} · ${Format.duration(left + 999)}"
     }
 

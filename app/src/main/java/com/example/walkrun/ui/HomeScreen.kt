@@ -137,7 +137,13 @@ fun HomeScreen(
                         if (training.intervals) {
                             fun t(s: Int) = "${s / 60}:${(s % 60).toString().padStart(2, '0')}"
                             Text(
-                                "אינטרוולים: ${training.repeats} × ריצה ${t(training.workSec)} / הליכה ${t(training.restSec)}",
+                                if (training.intervalsByTime) {
+                                    com.example.walkrun.tracking.IntervalPlanner.plan(
+                                        training.totalMin * 60, training.workSec, training.warmupSec, training.cooldownSec
+                                    )?.let { p ->
+                                        "אינטרוולים ${training.totalMin} דק': ${p.repeats} × ריצה ${t(p.workSec)} / הליכה ${t(p.restSec)}"
+                                    } ?: "אינטרוולים: הזמן קצר מדי"
+                                } else "אינטרוולים: ${training.repeats} × ריצה ${t(training.workSec)} / הליכה ${t(training.restSec)}",
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.primary

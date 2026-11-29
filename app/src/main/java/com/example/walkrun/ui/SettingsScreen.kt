@@ -43,6 +43,7 @@ import com.example.walkrun.data.ReportSettings
 import com.example.walkrun.data.DisplaySettings
 import com.example.walkrun.data.ThemeMode
 import com.example.walkrun.data.TrainingSettings
+import com.example.walkrun.tracking.IntervalPlanner
 import com.example.walkrun.data.Sex
 import com.example.walkrun.report.Reports
 import com.example.walkrun.report.GmailSender
@@ -116,6 +117,10 @@ fun SettingsScreen(app: WalkRunApp, onBack: () -> Unit, onSignedOut: () -> Unit,
     var workTime by remember { mutableStateOf("") }
     var restTime by remember { mutableStateOf("") }
     var repeats by remember { mutableStateOf("") }
+    var ivByTime by remember { mutableStateOf(false) }
+    var ivTotalMin by remember { mutableStateOf("") }
+    var ivWarmup by remember { mutableStateOf("") }
+    var ivCooldown by remember { mutableStateOf("") }
     var autoGmail by remember { mutableStateOf(false) }
     val healthOn by app.settings.healthConnect.collectAsStateWithLifecycle(initialValue = false)
     val driveOn by app.settings.driveBackup.collectAsStateWithLifecycle(initialValue = false)
@@ -228,6 +233,10 @@ fun SettingsScreen(app: WalkRunApp, onBack: () -> Unit, onSignedOut: () -> Unit,
         workTime = mmss(tr.workSec)
         restTime = mmss(tr.restSec)
         repeats = tr.repeats.toString()
+        ivByTime = tr.intervalsByTime
+        ivTotalMin = tr.totalMin.toString()
+        ivWarmup = mmss(tr.warmupSec)
+        ivCooldown = mmss(tr.cooldownSec)
         loaded = true
     }
 
@@ -315,10 +324,44 @@ fun SettingsScreen(app: WalkRunApp, onBack: () -> Unit, onSignedOut: () -> Unit,
                 Text("אינטרוולים (ריצה והליכה לסירוגין)")
             }
             if (intervalsOn) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Box(Modifier.weight(1f)) { TimeField("ריצה (דק':שנ')", workTime) { workTime = it } }
-                    Box(Modifier.weight(1f)) { TimeField("הליכה (דק':שנ')", restTime) { restTime = it } }
-                    Box(Modifier.weight(0.7f)) { NumberField("סבבים", repeats, min = 1.0, max = 50.0) { repeats = it } }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(selected = !ivByTime, onClick = { ivByTime = false })
+                    Text("סבבים קבועים")
+                    Spacer(Modifier.width(12.dp))
+                    RadioButton(selected = ivByTime, onClick = { ivByTime = true })
+                    Text("לפי זמן כולל")
+                }
+                if (!ivByTime) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Box(Modifier.weight(1f)) { TimeField("ריצה (דק':שנ')", workTime) { workTime = it } }
+                        Box(Modifier.weight(1f)) { TimeField("הליכה (דק':שנ')", restTime) { restTime = it } }
+                        Box(Modifier.weight(0.7f)) { NumberField("סבבים", repeats, min = 1.0, max = 50.0) { repeats = it } }
+                    }
+                } else {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Box(Modifier.weight(1f)) { NumberField("זמן כולל (דק')", ivTotalMin, min = 10.0, max = 180.0) { ivTotalMin = it } }
+                        Box(Modifier.weight(1f)) { TimeField("ריצה (דק':שנ')", workTime, stepSec = 5) { workTime = it } }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Box(Modifier.weight(1f)) { TimeField("חימום (דק':שנ')", ivWarmup, stepSec = 30, minSec = 0, maxSec = 1800) { ivWarmup = it } }
+                        Box(Modifier.weight(1f)) { TimeField("שחרור (דק':שנ')", ivCooldown, stepSec = 30, minSec = 0, maxSec = 1800) { ivCooldown = it } }
+                    }
+                    val preview = run {
+                        val total = ivTotalMin.toIntOrNull()
+                        val work = parseMmss(workTime)
+                        val wu = parseMmss(ivWarmup)
+                        val cd = parseMmss(ivCooldown)
+                        if (total == null || work == null || wu == null || cd == null) null
+                        else IntervalPlanner.plan(total * 60, work, wu, cd)
+                    }
+                    Text(
+                        preview?.let {
+                            "${it.repeats} סבבים: ${mmss(it.workSec)} ריצה · ${mmss(it.restSec)} הליכה. " +
+                                "חימום ${mmss(it.warmupSec)}, שחרור ${mmss(it.cooldownSec)}. סה\"כ ${mmss(it.totalSec)}."
+                        } ?: "הזמן קצר מדי לשני סבבים לפחות.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (preview == null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+                    )
                 }
                 Text("האינטרוולים פועלים בכל אימון כל עוד האפשרות מסומנת.", style = MaterialTheme.typography.bodySmall)
             }
@@ -511,6 +554,10 @@ fun SettingsScreen(app: WalkRunApp, onBack: () -> Unit, onSignedOut: () -> Unit,
                 val work = parseMmss(workTime)
                 val rest = parseMmss(restTime)
                 val rep = repeats.toIntOrNull()
+                val ivTotal = ivTotalMin.toIntOrNull()
+                val wu = parseMmss(ivWarmup)
+                val cd = parseMmss(ivCooldown)
+                val byTime = intervalsOn && ivByTime
                 // A hidden (unchecked) field is not validated. Its last valid value is kept.
                 val error = when {
                     h == null || h !in 100..230 -> "גובה: ערך בין 100 ל-230 ס\"מ."
@@ -526,9 +573,15 @@ fun SettingsScreen(app: WalkRunApp, onBack: () -> Unit, onSignedOut: () -> Unit,
                     paceAlert && (slow == null || fast == null || slow !in 120..1800 || fast !in 120..1800) ->
                         "התראת קצב: כתוב קצב בצורה 8:00, בין 2:00 ל-30:00."
                     paceAlert && fast!! >= slow!! -> "התראת קצב: הקצב המהיר צריך להיות קטן מהאיטי."
-                    intervalsOn && (work == null || rest == null || work !in 10..3600 || rest !in 10..3600) ->
+                    byTime && (ivTotal == null || ivTotal !in 10..180) -> "אינטרוולים: זמן כולל בין 10 ל-180 דקות."
+                    byTime && (work == null || work !in 10..3600) -> "אינטרוולים: זמן ריצה בצורה 0:45, בין 0:10 ל-60:00."
+                    byTime && (wu == null || cd == null || wu !in 0..1800 || cd !in 0..1800) ->
+                        "אינטרוולים: חימום ושחרור בצורה 5:00, עד 30:00."
+                    byTime && IntervalPlanner.plan(ivTotal!! * 60, work!!, wu!!, cd!!) == null ->
+                        "אינטרוולים: הזמן הכולל קצר מדי לשני סבבים לפחות."
+                    intervalsOn && !ivByTime && (work == null || rest == null || work !in 10..3600 || rest !in 10..3600) ->
                         "אינטרוולים: זמנים בצורה 2:00, בין 0:10 ל-60:00."
-                    intervalsOn && (rep == null || rep !in 1..50) -> "אינטרוולים: מספר סבבים בין 1 ל-50."
+                    intervalsOn && !ivByTime && (rep == null || rep !in 1..50) -> "אינטרוולים: מספר סבבים בין 1 ל-50."
                     else -> null
                 }
                 if (error != null) {
@@ -558,8 +611,12 @@ fun SettingsScreen(app: WalkRunApp, onBack: () -> Unit, onSignedOut: () -> Unit,
                             fastPaceSec = fast?.takeIf { paceAlert } ?: oldTr.fastPaceSec,
                             intervals = intervalsOn,
                             workSec = work?.takeIf { intervalsOn } ?: oldTr.workSec,
-                            restSec = rest?.takeIf { intervalsOn } ?: oldTr.restSec,
-                            repeats = rep?.takeIf { intervalsOn } ?: oldTr.repeats
+                            restSec = rest?.takeIf { intervalsOn && !ivByTime } ?: oldTr.restSec,
+                            repeats = rep?.takeIf { intervalsOn && !ivByTime } ?: oldTr.repeats,
+                            intervalsByTime = ivByTime,
+                            totalMin = ivTotal?.takeIf { byTime } ?: oldTr.totalMin,
+                            warmupSec = wu?.takeIf { byTime } ?: oldTr.warmupSec,
+                            cooldownSec = cd?.takeIf { byTime } ?: oldTr.cooldownSec
                         )
                     )
                     app.settings.saveReports(ReportSettings(
