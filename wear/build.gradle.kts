@@ -17,7 +17,8 @@ android {
         // Debug builds keep the old id, like the phone app (see androidComponents below).
         minSdk = 30
         targetSdk = 36
-        versionCode = 1
+        // Play needs a different versionCode for each bundle of the same app id: watch = 1,000,000 + phone.
+        versionCode = 1_000_001
         versionName = "1.0"
     }
 
