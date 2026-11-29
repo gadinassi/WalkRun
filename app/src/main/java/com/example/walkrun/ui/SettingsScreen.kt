@@ -240,20 +240,60 @@ fun SettingsScreen(app: WalkRunApp, onBack: () -> Unit, onSignedOut: () -> Unit,
         loaded = true
     }
 
+    // The settings are split by topic: a list of topics, and one short page per topic.
+    var section by remember { mutableStateOf<SettingsSection?>(null) }
+    androidx.activity.compose.BackHandler(enabled = section != null) { section = null }
+
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("הגדרות") },
-                navigationIcon = { TextButton(onClick = onBack) { Text("חזרה") } }
+                title = { Text(section?.let { "${it.icon} ${it.title}" } ?: "הגדרות") },
+                navigationIcon = {
+                    TextButton(onClick = { if (section != null) section = null else onBack() }) { Text("חזרה") }
+                }
             )
         }
     ) { padding ->
         if (!loaded) return@Scaffold
+        val sec = section
+        if (sec == null) {
+            SettingsMenu(
+                Modifier.padding(padding),
+                summary = { s ->
+                    when (s) {
+                        SettingsSection.PROFILE -> "גובה $height · משקל $weight · גיל ${Period.between(birth, LocalDate.now()).years}"
+                        SettingsSection.TRAINING -> listOfNotNull(
+                            if (autoPause) "השהיה אוטומטית" else null,
+                            if (paceAlert) "התראת קצב" else null
+                        ).joinToString(" · ").ifEmpty { "נעליים, השהיה אוטומטית, התראת קצב" }
+                        SettingsSection.INTERVALS -> if (!intervalsOn) "כבוי"
+                            else if (ivByTime) "לפי זמן: $ivTotalMin דק', ריצה $workTime"
+                            else "$repeats × ריצה $workTime / הליכה $restTime"
+                        SettingsSection.HEART -> "רצועת דופק Bluetooth"
+                        SettingsSection.VOICE -> if (!annEnabled) "כבוי" else listOfNotNull(
+                            if (annByDistance) "כל $annDistance ק\"מ" else null,
+                            if (annByTime) "כל $annTime דק'" else null,
+                            if (kmSummary) "סיכום לכל ק\"מ" else null
+                        ).joinToString(" · ")
+                        SettingsSection.GOALS -> "שבועי $goalKm ק\"מ · חודשי $monthGoalKm ק\"מ" +
+                            (if (repWeekly || repImprove) " · דוחות במייל" else "")
+                        SettingsSection.CONNECT -> listOf(
+                            "Health Connect ${if (healthOn) "מחובר" else "כבוי"}",
+                            "גיבוי ${if (driveOn) "פעיל" else "כבוי"}"
+                        ).joinToString(" · ")
+                        SettingsSection.DISPLAY -> display.theme.label + if (display.keepScreenOn) " · מסך דלוק באימון" else ""
+                        SettingsSection.ACCOUNT -> account?.takeIf { it != Account.GUEST }?.email ?: "לא מחובר"
+                    }
+                },
+                onOpen = { section = it }
+            )
+            return@Scaffold
+        }
         Column(
             Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text("פרטים אישיים", style = MaterialTheme.typography.titleMedium)
+            if (sec == SettingsSection.PROFILE) {
             NumberField("גובה (ס\"מ)", height, min = 100.0, max = 230.0) { height = it }
             NumberField("משקל (ק\"ג)", weight, decimal = true, step = 0.5, min = 30.0, max = 250.0) { weight = it }
             // Read-only field. A tap opens the calendar.
@@ -277,11 +317,10 @@ fun SettingsScreen(app: WalkRunApp, onBack: () -> Unit, onSignedOut: () -> Unit,
                 RadioButton(selected = sex == Sex.FEMALE, onClick = { sex = Sex.FEMALE })
                 Text("נקבה")
             }
-
-            HorizontalDivider()
+            }
 
             // Display: applied at once, without the Save button.
-            Text("תצוגה", style = MaterialTheme.typography.titleMedium)
+            if (sec == SettingsSection.DISPLAY) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 ThemeMode.entries.forEach { m ->
                     RadioButton(
@@ -299,10 +338,10 @@ fun SettingsScreen(app: WalkRunApp, onBack: () -> Unit, onSignedOut: () -> Unit,
                 )
                 Text("מסך דלוק בזמן אימון")
             }
+            Text("השינויים כאן נשמרים מיד.", style = MaterialTheme.typography.bodySmall)
+            }
 
-            HorizontalDivider()
-
-            Text("אימון", style = MaterialTheme.typography.titleMedium)
+            if (sec == SettingsSection.TRAINING) {
             OutlinedButton(onClick = onShoes, modifier = Modifier.fillMaxWidth()) { Text("👟 נעליים ומעקב בלאי ›") }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(checked = autoPause, onCheckedChange = { autoPause = it })
@@ -319,6 +358,9 @@ fun SettingsScreen(app: WalkRunApp, onBack: () -> Unit, onSignedOut: () -> Unit,
                 }
                 Text("קצב לקילומטר. הודעה כשהקצב יוצא מהטווח, לכל היותר פעם בדקה.", style = MaterialTheme.typography.bodySmall)
             }
+            }
+
+            if (sec == SettingsSection.INTERVALS) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(checked = intervalsOn, onCheckedChange = { intervalsOn = it })
                 Text("אינטרוולים (ריצה והליכה לסירוגין)")
@@ -363,16 +405,19 @@ fun SettingsScreen(app: WalkRunApp, onBack: () -> Unit, onSignedOut: () -> Unit,
                         color = if (preview == null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
                     )
                 }
-                Text("האינטרוולים פועלים בכל אימון כל עוד האפשרות מסומנת.", style = MaterialTheme.typography.bodySmall)
+                Text("האינטרוולים פועלים בכל אימון כל עוד האפשרות מסומנת. כל אימון אינטרוולים מתחיל ב-5 דקות חימום.", style = MaterialTheme.typography.bodySmall)
+            }
             }
 
-            HorizontalDivider()
-
+            if (sec == SettingsSection.HEART) {
             HeartRateSettings(app)
+            Text(
+                "שעון Garmin: הדופק נכנס לאימון אחרי הסיום, דרך Health Connect (בסיכום האימון: \"ייבוא דופק מהשעון\").",
+                style = MaterialTheme.typography.bodySmall
+            )
+            }
 
-            HorizontalDivider()
-
-            Text("הודעות קוליות", style = MaterialTheme.typography.titleMedium)
+            if (sec == SettingsSection.VOICE) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("הפעלה", modifier = Modifier.weight(1f))
                 Switch(checked = annEnabled, onCheckedChange = { annEnabled = it })
@@ -400,10 +445,10 @@ fun SettingsScreen(app: WalkRunApp, onBack: () -> Unit, onSignedOut: () -> Unit,
                 Checkbox(checked = duckMusic, onCheckedChange = { duckMusic = it })
                 Text("הנמכת מוזיקה בזמן הודעה")
             }
+            Text("שינוי בהודעות משפיע על האימון הבא, לא על אימון פעיל.", style = MaterialTheme.typography.bodySmall)
+            }
 
-            HorizontalDivider()
-
-            Text("יעדים, היסטוריה ודוחות", style = MaterialTheme.typography.titleMedium)
+            if (sec == SettingsSection.GOALS) {
             NumberField("יעד שבועי, ראשון עד שבת (ק\"מ, 0 = ללא יעד)", goalKm, decimal = true, step = 1.0, min = 0.0, max = 500.0) { goalKm = it }
             NumberField("יעד חודשי (ק\"מ, 0 = ללא יעד)", monthGoalKm, decimal = true, step = 5.0, min = 0.0, max = 2000.0) { monthGoalKm = it }
             NumberField("לא לשמור אימון קצר מ- (ק\"מ)", minSaveKm, decimal = true, step = 0.1, min = 0.0, max = 20.0) { minSaveKm = it }
@@ -459,11 +504,18 @@ fun SettingsScreen(app: WalkRunApp, onBack: () -> Unit, onSignedOut: () -> Unit,
                     }
                 )
             }
+            OutlinedButton(
+                onClick = { scope.launch { Reports.openWeeklyEmail(context, app) } },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("שליחת הדוח השבועי עכשיו") }
+            }
+
+            if (sec == SettingsSection.CONNECT) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("סנכרון ל-Health Connect")
                     Text(
-                        "אימונים, מרחק, צעדים וקלוריות יופיעו גם ב-Google Fit ובאפליקציות בריאות.",
+                        "אימונים, מרחק, צעדים וקלוריות יופיעו גם ב-Google Fit ובאפליקציות בריאות. הדופק משעון Garmin נקרא משם.",
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
@@ -482,7 +534,7 @@ fun SettingsScreen(app: WalkRunApp, onBack: () -> Unit, onSignedOut: () -> Unit,
             }
             HorizontalDivider()
 
-            Text("גיבוי ל-Google Drive", style = MaterialTheme.typography.titleMedium)
+            Text("גיבוי ל-Google Drive", style = MaterialTheme.typography.titleSmall)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("גיבוי אוטומטי כל לילה")
@@ -532,15 +584,9 @@ fun SettingsScreen(app: WalkRunApp, onBack: () -> Unit, onSignedOut: () -> Unit,
                 "הגיבוי נשמר בתיקייה מוסתרת של האפליקציה ב-Drive. WalkRun לא רואה קבצים אחרים שלך.",
                 style = MaterialTheme.typography.bodySmall
             )
+            }
 
-            HorizontalDivider()
-
-            OutlinedButton(
-                onClick = { scope.launch { Reports.openWeeklyEmail(context, app) } },
-                modifier = Modifier.fillMaxWidth()
-            ) { Text("שליחת הדוח השבועי עכשיו") }
-
-            Button(onClick = {
+            if (sec.savable) Button(onClick = {
                 val h = height.toIntOrNull()
                 val w = weight.toDoubleOrNull()
                 val a = Period.between(birth, LocalDate.now()).years
@@ -625,18 +671,11 @@ fun SettingsScreen(app: WalkRunApp, onBack: () -> Unit, onSignedOut: () -> Unit,
                     ))
                     WalkRunWidget.refresh(context)
                     Toast.makeText(context, "ההגדרות נשמרו.", Toast.LENGTH_SHORT).show()
-                    onBack()
+                    section = null
                 }
             }, modifier = Modifier.fillMaxWidth()) { Text("שמירה") }
 
-            Text(
-                "שינוי בהגדרות ההודעות משפיע על האימון הבא, לא על אימון פעיל.",
-                style = MaterialTheme.typography.bodySmall
-            )
-
-            HorizontalDivider()
-
-            Text("חשבון", style = MaterialTheme.typography.titleMedium)
+            if (sec == SettingsSection.ACCOUNT) {
             val isGuest = account == null || account == Account.GUEST
             Text(
                 if (isGuest) "לא מחובר. הנתונים נשמרים במכשיר."
@@ -684,6 +723,7 @@ fun SettingsScreen(app: WalkRunApp, onBack: () -> Unit, onSignedOut: () -> Unit,
             ) { Text("התנתקות") }
             if (workoutActive && !isGuest) {
                 Text("יש לסיים את האימון הפעיל לפני התנתקות.", style = MaterialTheme.typography.bodySmall)
+            }
             }
         }
     }
@@ -765,3 +805,46 @@ private fun TimeField(
     )
 }
 private val BIRTH_FORMAT = DateTimeFormatter.ofPattern("dd/MM/yyyy")
+
+/** Settings topics. [savable] = the page has fields saved with the Save button (others apply at once). */
+enum class SettingsSection(val icon: String, val title: String, val savable: Boolean) {
+    PROFILE("👤", "פרטים אישיים", true),
+    TRAINING("🏃", "אימון", true),
+    INTERVALS("⏱️", "אינטרוולים", true),
+    VOICE("🔊", "הודעות קוליות", true),
+    HEART("❤️", "חיישן דופק", false),
+    GOALS("🎯", "יעדים ודוחות", true),
+    CONNECT("🔗", "Health Connect וגיבוי", false),
+    DISPLAY("🎨", "תצוגה", false),
+    ACCOUNT("🔑", "חשבון", false)
+}
+
+/** The first settings page: one row per topic, with a short line of its current values. */
+@Composable
+private fun SettingsMenu(modifier: Modifier, summary: (SettingsSection) -> String, onOpen: (SettingsSection) -> Unit) {
+    Column(
+        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        SettingsSection.entries.forEach { s ->
+            androidx.compose.material3.Card(
+                onClick = { onOpen(s) },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(s.icon, style = MaterialTheme.typography.headlineSmall)
+                    Spacer(Modifier.width(16.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(s.title, style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            summary(s), style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                        )
+                    }
+                    Text("›", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.outline)
+                }
+            }
+        }
+    }
+}
