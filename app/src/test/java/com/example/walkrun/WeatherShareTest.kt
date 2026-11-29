@@ -35,3 +35,12 @@ class WeatherShareTest {
         assertTrue(t, t.endsWith("WalkRun"))
     }
 }
+
+class FeedbackTest {
+    @Test
+    fun bodyAddsDeviceInfoOnlyWhenAsked() {
+        assertEquals("רעיון", com.example.walkrun.ui.Feedback.body("  רעיון \n", false))
+        val b = com.example.walkrun.ui.Feedback.body("רעיון", true)
+        assertTrue(b, b.startsWith("רעיון\n\n—\nWalkRun "))
+    }
+}

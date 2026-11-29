@@ -283,6 +283,7 @@ fun SettingsScreen(app: WalkRunApp, onBack: () -> Unit, onSignedOut: () -> Unit,
                         ).joinToString(" · ")
                         SettingsSection.DISPLAY -> display.theme.label + if (display.keepScreenOn) " · מסך דלוק באימון" else ""
                         SettingsSection.ACCOUNT -> account?.takeIf { it != Account.GUEST }?.email ?: "לא מחובר"
+                        SettingsSection.FEEDBACK -> "רעיון, תקלה או מחמאה – נשמח לשמוע"
                         SettingsSection.ABOUT -> "גרסה ${com.example.walkrun.BuildConfig.VERSION_NAME}"
                     }
                 },
@@ -678,6 +679,7 @@ fun SettingsScreen(app: WalkRunApp, onBack: () -> Unit, onSignedOut: () -> Unit,
             }, modifier = Modifier.fillMaxWidth()) { Text("שמירה") }
 
             if (sec == SettingsSection.ABOUT) AboutSection()
+            if (sec == SettingsSection.FEEDBACK) FeedbackSection()
 
             if (sec == SettingsSection.ACCOUNT) {
             val isGuest = account == null || account == Account.GUEST
@@ -821,6 +823,7 @@ enum class SettingsSection(val icon: String, val title: String, val savable: Boo
     CONNECT("🔗", "Health Connect וגיבוי", false),
     DISPLAY("🎨", "תצוגה", false),
     ACCOUNT("🔑", "חשבון", false),
+    FEEDBACK("💬", "הצעות לשיפור והערות", false),
     ABOUT("ℹ️", "אודות", false)
 }
 
