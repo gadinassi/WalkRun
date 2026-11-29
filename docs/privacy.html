@@ -14,7 +14,9 @@
   p, li { margin:6px 0; }
   .muted { color:var(--muted); font-size:.9rem; }
   section.lang { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:20px 22px; margin-top:20px; }
-  table { border-collapse:collapse; width:100%; font-size:.95rem; }
+  table { border-collapse:collapse; width:100%; font-size:.95rem; table-layout:fixed; }
+  th, td { overflow-wrap:anywhere; }
+  @media (max-width:520px) { section.lang { padding:16px 14px; } table { font-size:.85rem; } }
   th, td { border-bottom:1px solid var(--line); padding:8px 6px; text-align:start; vertical-align:top; }
   a { color:var(--accent); }
   nav a { margin-inline-end:16px; }
