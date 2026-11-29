@@ -74,6 +74,21 @@ class WorkoutRepository(private val db: AppDatabase) {
         }
     }
 
+    /**
+     * Adds heart rate from another source (a Garmin watch through Health Connect) to a saved workout.
+     * [samples] are (wall time ms, bpm). Returns the updated workout, or null when no sample fits the workout.
+     */
+    suspend fun addHeartRate(id: Long, samples: List<Pair<Long, Int>>): WorkoutEntity? {
+        val w = dao.getWorkout(id) ?: return null
+        val points = dao.getPoints(id)
+        val merged = HrMerge.apply(points, samples) ?: return null
+        db.withTransaction {
+            dao.updatePoints(merged.points)
+            dao.updateWorkout(w.copy(avgHr = merged.avg, maxHr = merged.max))
+        }
+        return dao.getWorkout(id)
+    }
+
     suspend fun ofType(type: String): List<WorkoutEntity> = dao.ofType(type)
 
     suspend fun allOnce(): List<WorkoutEntity> = dao.allOnce()
@@ -218,6 +233,51 @@ object TrendCalculator {
 
     private fun signed(value: Double, decimals: Int): String =
         String.format(Locale.US, "%+.${decimals}f", value)
+}
+
+/**
+ * Puts heart rate samples from a watch on the workout points by wall time.
+ * A Garmin watch outside a watch activity measures about every 1-2 minutes, so between two samples
+ * up to [MAX_GAP_MS] apart the value is interpolated; otherwise the nearest sample within [NEAR_MS] is used.
+ * Points that already have a heart rate (from a strap) are kept.
+ */
+object HrMerge {
+    const val MAX_GAP_MS = 5 * 60_000L
+    const val NEAR_MS = 150_000L
+
+    class Result(val points: List<TrackPointEntity>, val avg: Int, val max: Int)
+
+    fun apply(points: List<TrackPointEntity>, samples: List<Pair<Long, Int>>): Result? {
+        if (points.isEmpty()) return null
+        val s = samples.filter { it.second in 30..240 }.sortedBy { it.first }
+        if (s.isEmpty()) return null
+        val times = s.map { it.first }
+        val out = points.map { p ->
+            if (p.heartRate != null) return@map p
+            p.copy(heartRate = valueAt(p.time, s, times))
+        }
+        val hrs = out.mapNotNull { it.heartRate }
+        if (hrs.size < 3) return null
+        // Max from the real samples inside the workout, not from interpolated values.
+        val from = points.first().time
+        val to = points.last().time
+        val inside = s.filter { it.first in from..to }.map { it.second }
+        return Result(out, hrs.average().roundToInt(), maxOf(inside.maxOrNull() ?: 0, hrs.max()))
+    }
+
+    private fun valueAt(t: Long, s: List<Pair<Long, Int>>, times: List<Long>): Int? {
+        val i = times.binarySearch(t)
+        if (i >= 0) return s[i].second
+        val after = -i - 1
+        val a = s.getOrNull(after - 1)
+        val b = s.getOrNull(after)
+        if (a != null && b != null && b.first - a.first <= MAX_GAP_MS) {
+            val f = (t - a.first).toDouble() / (b.first - a.first)
+            return (a.second + (b.second - a.second) * f).roundToInt()
+        }
+        val near = listOfNotNull(a, b).minByOrNull { abs(it.first - t) } ?: return null
+        return if (abs(near.first - t) <= NEAR_MS) near.second else null
+    }
 }
 
 /** Climb and max speed of a saved workout, calculated the same way as during recording. */

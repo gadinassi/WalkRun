@@ -207,6 +207,12 @@ fun SummaryScreen(app: WalkRunApp, id: Long, onBack: () -> Unit, onRecording: ()
 
             val userProfile by app.settings.profile.collectAsStateWithLifecycle(initialValue = com.example.walkrun.data.UserProfile())
             HeartRateCard(points, w.avgHr, w.maxHr, com.example.walkrun.tracking.HrZones.maxHr(userProfile.age))
+            WatchHrImport(app, w) { updated ->
+                scope.launch {
+                    points = app.workouts.getPoints(id)
+                    workout = updated
+                }
+            }
 
             val profile = remember(points) { Analysis.elevationProfile(points) }
             ElevationCard(profile, w.elevationGainM)

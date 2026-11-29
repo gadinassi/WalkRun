@@ -343,7 +343,7 @@ fun SettingsScreen(app: WalkRunApp, onBack: () -> Unit, onSignedOut: () -> Unit,
                         Box(Modifier.weight(1f)) { TimeField("ריצה (דק':שנ')", workTime, stepSec = 5) { workTime = it } }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Box(Modifier.weight(1f)) { TimeField("חימום (דק':שנ')", ivWarmup, stepSec = 30, minSec = 0, maxSec = 1800) { ivWarmup = it } }
+                        Box(Modifier.weight(1f)) { TimeField("חימום (דק':שנ')", ivWarmup, stepSec = 30, minSec = 300, maxSec = 1800) { ivWarmup = it } }
                         Box(Modifier.weight(1f)) { TimeField("שחרור (דק':שנ')", ivCooldown, stepSec = 30, minSec = 0, maxSec = 1800) { ivCooldown = it } }
                     }
                     val preview = run {
@@ -475,7 +475,7 @@ fun SettingsScreen(app: WalkRunApp, onBack: () -> Unit, onSignedOut: () -> Unit,
                         } else if (!HealthSync.available(context)) {
                             Toast.makeText(context, "Health Connect לא זמין במכשיר.", Toast.LENGTH_LONG).show()
                         } else {
-                            healthPermission.launch(HealthSync.PERMISSIONS)
+                            healthPermission.launch(HealthSync.PERMISSIONS + HealthSync.HR_READ)
                         }
                     }
                 )
@@ -575,8 +575,8 @@ fun SettingsScreen(app: WalkRunApp, onBack: () -> Unit, onSignedOut: () -> Unit,
                     paceAlert && fast!! >= slow!! -> "התראת קצב: הקצב המהיר צריך להיות קטן מהאיטי."
                     byTime && (ivTotal == null || ivTotal !in 10..180) -> "אינטרוולים: זמן כולל בין 10 ל-180 דקות."
                     byTime && (work == null || work !in 10..3600) -> "אינטרוולים: זמן ריצה בצורה 0:45, בין 0:10 ל-60:00."
-                    byTime && (wu == null || cd == null || wu !in 0..1800 || cd !in 0..1800) ->
-                        "אינטרוולים: חימום ושחרור בצורה 5:00, עד 30:00."
+                    byTime && (wu == null || cd == null || wu !in 300..1800 || cd !in 0..1800) ->
+                        "אינטרוולים: חימום 5:00 עד 30:00, שחרור עד 30:00."
                     byTime && IntervalPlanner.plan(ivTotal!! * 60, work!!, wu!!, cd!!) == null ->
                         "אינטרוולים: הזמן הכולל קצר מדי לשני סבבים לפחות."
                     intervalsOn && !ivByTime && (work == null || rest == null || work !in 10..3600 || rest !in 10..3600) ->

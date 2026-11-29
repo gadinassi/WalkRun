@@ -6,6 +6,9 @@ import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.DistanceRecord
 import androidx.health.connect.client.records.ExerciseSessionRecord
+import androidx.health.connect.client.records.HeartRateRecord
+import androidx.health.connect.client.request.ReadRecordsRequest
+import androidx.health.connect.client.time.TimeRangeFilter
 import androidx.health.connect.client.records.StepsRecord
 import androidx.health.connect.client.records.TotalCaloriesBurnedRecord
 import androidx.health.connect.client.records.metadata.Device
@@ -32,6 +35,43 @@ object HealthSync {
         HealthPermission.getWritePermission(StepsRecord::class),
         HealthPermission.getWritePermission(TotalCaloriesBurnedRecord::class)
     )
+
+    /** Reading heart rate written by another app, for example Garmin Connect from a Garmin watch. */
+    val HR_READ = setOf(HealthPermission.getReadPermission(HeartRateRecord::class))
+
+    suspend fun canReadHr(context: Context): Boolean = available(context) &&
+        HealthConnectClient.getOrCreate(context).permissionController.getGrantedPermissions().containsAll(HR_READ)
+
+    /**
+     * Heart rate samples (wall time ms, bpm) from other apps during the workout, from 2 minutes
+     * before the start to 2 minutes after the end (so the edges can be interpolated).
+     */
+    suspend fun readHeartRate(context: Context, w: WorkoutEntity): List<Pair<Long, Int>> {
+        if (!canReadHr(context)) return emptyList()
+        val client = HealthConnectClient.getOrCreate(context)
+        val from = Instant.ofEpochMilli(w.startTime - 120_000)
+        val to = Instant.ofEpochMilli(maxOf(w.endTime, w.startTime + 1000) + 120_000)
+        val out = ArrayList<Pair<Long, Int>>()
+        var token: String? = null
+        do {
+            val res = client.readRecords(
+                ReadRecordsRequest(HeartRateRecord::class, TimeRangeFilter.between(from, to), pageToken = token)
+            )
+            for (r in res.records) {
+                if (r.metadata.dataOrigin.packageName == context.packageName) continue
+                r.samples.forEach { out += it.time.toEpochMilli() to it.beatsPerMinute.toInt() }
+            }
+            token = res.pageToken
+        } while (token != null)
+        return out
+    }
+
+    /** Reads heart rate for a saved workout and stores it. Returns the updated workout, or null when none was found. */
+    suspend fun importHeartRate(app: WalkRunApp, w: WorkoutEntity): WorkoutEntity? {
+        val samples = runCatching { readHeartRate(app, w) }.onFailure { Log.w(TAG, "HR read failed", it) }.getOrDefault(emptyList())
+        if (samples.isEmpty()) return null
+        return app.workouts.addHeartRate(w.id, samples)
+    }
 
     fun available(context: Context) =
         HealthConnectClient.getSdkStatus(context) == HealthConnectClient.SDK_AVAILABLE

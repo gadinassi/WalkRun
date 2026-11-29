@@ -341,6 +341,7 @@ class TrackingService : LifecycleService(), SensorEventListener {
         } else if (training.intervals) {
             Intervals(training.workSec * 1000L, training.restSec * 1000L, training.repeats.coerceAtLeast(1))
         } else null
+        intervals = intervals?.withMinWarmup()
         val goals = app.settings.reports.first()
         goalM = goals.weeklyGoalKm * 1000.0
         if (goalM > 0) {

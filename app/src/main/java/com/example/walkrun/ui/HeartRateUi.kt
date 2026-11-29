@@ -165,6 +165,59 @@ fun HeartRateSettings(app: WalkRunApp) {
     }
 }
 
+/**
+ * For a workout without heart rate: takes the heart rate a watch app (Garmin Connect) wrote to
+ * Health Connect. Runs once by itself when the permission is there, and has a button for later,
+ * because the watch syncs to Garmin Connect only after some minutes.
+ */
+@Composable
+fun WatchHrImport(app: WalkRunApp, w: com.example.walkrun.data.WorkoutEntity, onImported: (com.example.walkrun.data.WorkoutEntity) -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    if (w.avgHr != null || !com.example.walkrun.report.HealthSync.available(context)) return
+    var busy by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf<String?>(null) }
+
+    suspend fun run(manual: Boolean) {
+        busy = true
+        val updated = com.example.walkrun.report.HealthSync.importHeartRate(app, w)
+        busy = false
+        if (updated != null) {
+            onImported(updated)
+            if (manual) Toast.makeText(context, "הדופק מהשעון נוסף לאימון.", Toast.LENGTH_SHORT).show()
+        } else if (manual) {
+            message = "לא נמצא דופק בזמן האימון. אם השעון עוד לא סונכרן, פתח את Garmin Connect ונסה שוב."
+        }
+    }
+
+    val ask = rememberLauncherForActivityResult(
+        androidx.health.connect.client.PermissionController.createRequestPermissionResultContract()
+    ) { granted ->
+        if (granted.containsAll(com.example.walkrun.report.HealthSync.HR_READ)) scope.launch { run(true) }
+        else Toast.makeText(context, "לא ניתנה הרשאה לקרוא דופק.", Toast.LENGTH_LONG).show()
+    }
+
+    androidx.compose.runtime.LaunchedEffect(w.id) {
+        if (com.example.walkrun.report.HealthSync.canReadHr(context)) run(false)
+    }
+
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("❤ דופק מהשעון", fontWeight = FontWeight.Bold)
+            Text(
+                message ?: "שעון Garmin: הדופק עובר דרך Garmin Connect ל-Health Connect, וממנו לאימון.",
+                style = MaterialTheme.typography.bodySmall
+            )
+            OutlinedButton(enabled = !busy, onClick = {
+                scope.launch {
+                    if (com.example.walkrun.report.HealthSync.canReadHr(context)) run(true)
+                    else ask.launch(com.example.walkrun.report.HealthSync.HR_READ)
+                }
+            }) { Text(if (busy) "קורא..." else "ייבוא דופק מהשעון") }
+        }
+    }
+}
+
 /** Summary card: heart rate over time, average and max, and the time in each zone. */
 @Composable
 fun HeartRateCard(points: List<TrackPointEntity>, avgHr: Int?, maxHr: Int?, userMaxHr: Int) {

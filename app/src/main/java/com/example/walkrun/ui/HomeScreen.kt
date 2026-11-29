@@ -143,7 +143,7 @@ fun HomeScreen(
                                     )?.let { p ->
                                         "אינטרוולים ${training.totalMin} דק': ${p.repeats} × ריצה ${t(p.workSec)} / הליכה ${t(p.restSec)}"
                                     } ?: "אינטרוולים: הזמן קצר מדי"
-                                } else "אינטרוולים: ${training.repeats} × ריצה ${t(training.workSec)} / הליכה ${t(training.restSec)}",
+                                } else "אינטרוולים: חימום 5:00, ${training.repeats} × ריצה ${t(training.workSec)} / הליכה ${t(training.restSec)}",
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.primary

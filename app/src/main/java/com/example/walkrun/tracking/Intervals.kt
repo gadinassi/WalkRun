@@ -22,6 +22,15 @@ class Intervals(
         val warmup: Boolean = false, val cooldown: Boolean = false
     )
 
+    /** Every interval workout starts with at least [MIN_WARMUP_MS] of walking (the user's rule). */
+    fun withMinWarmup(): Intervals =
+        if (warmupMs >= MIN_WARMUP_MS) this else Intervals(workMs, restMs, repeats, MIN_WARMUP_MS, cooldownMs)
+
+    companion object {
+        const val MIN_WARMUP_SEC = 300
+        const val MIN_WARMUP_MS = MIN_WARMUP_SEC * 1000L
+    }
+
     /** End of the last round (the cool-down is not included). */
     val totalMs: Long get() = warmupMs + repeats * workMs + (repeats - 1) * restMs
 
@@ -69,6 +78,7 @@ object IntervalPlanner {
     /** Null when the work time does not fit even twice in the time left after warm-up and cool-down. */
     fun plan(totalSec: Int, workSec: Int, warmupSec: Int = 300, cooldownSec: Int = 300): Plan? {
         if (workSec <= 0) return null
+        val warmupSec = warmupSec.coerceAtLeast(Intervals.MIN_WARMUP_SEC)
         val middle = totalSec - warmupSec - cooldownSec
         val minRest = maxOf(MIN_REST_SEC, (workSec * restRatio(workSec) / 2).toInt())
         if (middle < 2 * workSec + minRest) return null

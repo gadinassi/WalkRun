@@ -23,6 +23,9 @@ interface WorkoutDao {
     @Update
     suspend fun updateWorkout(workout: WorkoutEntity)
 
+    @Update
+    suspend fun updatePoints(points: List<TrackPointEntity>)
+
     @Query("SELECT * FROM workouts ORDER BY startTime DESC")
     fun observeAll(): Flow<List<WorkoutEntity>>
 
