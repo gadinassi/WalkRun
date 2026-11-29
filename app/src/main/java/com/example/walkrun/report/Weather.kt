@@ -11,88 +11,101 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 /**
- * Current weather from Open-Meteo (free, no key). Only the location rounded to about 1 km is sent.
+ * Weather from MET Norway (api.met.no, the Norwegian Meteorological Institute): free, worldwide,
+ * commercial use allowed (CC BY 4.0, credit shown in Settings → About). Only the location rounded
+ * to about 1 km is sent. MET asks for a User-Agent that names the app and a contact page.
  */
 object Weather {
     private const val TAG = "Weather"
+    private val USER_AGENT = "WalkRun/${com.example.walkrun.BuildConfig.VERSION_NAME} github.com/gadinassi/WalkRun"
 
     data class Now(val tempC: Double, val feelsC: Double, val humidity: Int, val windKmh: Double, val code: Int)
 
     /** Null when there is no internet or the answer is not readable. Never throws. */
-    suspend fun current(lat: Double, lon: Double): Now? = withContext(Dispatchers.IO) {
+    suspend fun current(lat: Double, lon: Double): Now? = at(lat, lon, System.currentTimeMillis())
+
+    /**
+     * Weather of the forecast hour nearest to [timeMs]. MET has no history: only times from about
+     * the current hour on are available, so older times give null.
+     */
+    suspend fun at(lat: Double, lon: Double, timeMs: Long): Now? = withContext(Dispatchers.IO) {
         runCatching {
             val url = URL(
                 String.format(
-                    Locale.US,
-                    "https://api.open-meteo.com/v1/forecast?latitude=%.2f&longitude=%.2f" +
-                        "&current=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code",
-                    lat, lon
+                    Locale.US, "https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=%.2f&lon=%.2f", lat, lon
                 )
             )
             val c = url.openConnection() as HttpURLConnection
+            c.setRequestProperty("User-Agent", USER_AGENT)
             c.connectTimeout = 8000
             c.readTimeout = 8000
             try {
                 if (c.responseCode != 200) return@runCatching null
-                parse(c.inputStream.bufferedReader().readText())
+                parse(c.inputStream.bufferedReader().readText(), timeMs)
             } finally {
                 c.disconnect()
             }
         }.onFailure { Log.w(TAG, "Weather failed", it) }.getOrNull()
     }
 
-    /**
-     * Weather at a past time, from the hourly history (Open-Meteo keeps about 3 months in this API).
-     * Used for workouts saved without weather (no internet at the start, or before this feature).
-     */
-    suspend fun at(lat: Double, lon: Double, timeMs: Long): Now? = withContext(Dispatchers.IO) {
-        runCatching {
-            val day = java.time.Instant.ofEpochMilli(timeMs).atZone(java.time.ZoneOffset.UTC).toLocalDate()
-            val url = URL(
-                String.format(
-                    Locale.US,
-                    "https://api.open-meteo.com/v1/forecast?latitude=%.2f&longitude=%.2f&timezone=GMT&timeformat=unixtime" +
-                        "&hourly=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code" +
-                        "&start_date=%s&end_date=%s",
-                    lat, lon, day, day
-                )
-            )
-            val c = url.openConnection() as HttpURLConnection
-            c.connectTimeout = 8000
-            c.readTimeout = 8000
-            try {
-                if (c.responseCode != 200) return@runCatching null
-                parseHourly(c.inputStream.bufferedReader().readText(), timeMs)
-            } finally {
-                c.disconnect()
-            }
-        }.onFailure { Log.w(TAG, "Weather history failed", it) }.getOrNull()
-    }
-
-    private fun parseHourly(json: String, timeMs: Long): Now? {
-        val h = JSONObject(json).optJSONObject("hourly") ?: return null
-        val times = h.getJSONArray("time")
-        if (times.length() == 0) return null
-        var best = 0
-        for (i in 0 until times.length()) {
-            if (kotlin.math.abs(times.getLong(i) * 1000 - timeMs) < kotlin.math.abs(times.getLong(best) * 1000 - timeMs)) best = i
+    /** The timeseries entry nearest to [timeMs], when it is within 90 minutes. */
+    fun parse(json: String, timeMs: Long): Now? {
+        val series = JSONObject(json).optJSONObject("properties")?.optJSONArray("timeseries") ?: return null
+        var best: JSONObject? = null
+        var bestDiff = Long.MAX_VALUE
+        for (i in 0 until series.length()) {
+            val e = series.getJSONObject(i)
+            val t = java.time.Instant.parse(e.getString("time")).toEpochMilli()
+            val d = kotlin.math.abs(t - timeMs)
+            if (d < bestDiff) { bestDiff = d; best = e }
+            if (t > timeMs + 3 * 3600_000L) break
         }
-        fun d(name: String) = h.getJSONArray(name).optDouble(best, Double.NaN)
-        val t = d("temperature_2m")
-        if (t.isNaN()) return null
-        return Now(t, d("apparent_temperature").takeIf { !it.isNaN() } ?: t, d("relative_humidity_2m").toInt(),
-            d("wind_speed_10m"), d("weather_code").toInt())
+        if (best == null || bestDiff > 90 * 60_000L) return null
+        val data = best.getJSONObject("data")
+        val d = data.getJSONObject("instant").getJSONObject("details")
+        val temp = d.getDouble("air_temperature")
+        val rh = d.optDouble("relative_humidity", 50.0)
+        val windMs = d.optDouble("wind_speed", 0.0)
+        val symbol = (data.optJSONObject("next_1_hours") ?: data.optJSONObject("next_6_hours"))
+            ?.optJSONObject("summary")?.optString("symbol_code")
+        return Now(
+            tempC = temp,
+            feelsC = apparent(temp, rh, windMs),
+            humidity = rh.roundToInt(),
+            windKmh = windMs * 3.6,
+            code = symbol?.let { wmoCode(it) } ?: -1
+        )
     }
 
-    fun parse(json: String): Now? {
-        val cur = JSONObject(json).optJSONObject("current") ?: return null
-        return Now(
-            tempC = cur.getDouble("temperature_2m"),
-            feelsC = cur.getDouble("apparent_temperature"),
-            humidity = cur.getInt("relative_humidity_2m"),
-            windKmh = cur.getDouble("wind_speed_10m"),
-            code = cur.getInt("weather_code")
-        )
+    /**
+     * Felt temperature (Australian apparent temperature, Steadman): air temperature, humidity and wind.
+     * Works for heat and for cold wind.
+     */
+    fun apparent(tempC: Double, rh: Double, windMs: Double): Double {
+        val e = rh / 100.0 * 6.105 * kotlin.math.exp(17.27 * tempC / (237.7 + tempC))
+        return tempC + 0.33 * e - 0.70 * windMs - 4.00
+    }
+
+    /**
+     * MET symbol code (for example "partlycloudy_day", "lightrainshowersandthunder_night") to the WMO weather
+     * code that the saved workouts and the icons use.
+     */
+    fun wmoCode(symbol: String): Int {
+        val s = symbol.substringBefore('_')
+        return when {
+            "thunder" in s -> 95
+            s == "clearsky" -> 0
+            s == "fair" -> 1
+            s == "partlycloudy" -> 2
+            s == "cloudy" -> 3
+            s == "fog" -> 45
+            "sleet" in s -> 66
+            "snowshowers" in s -> if (s.startsWith("heavy")) 86 else 85
+            "snow" in s -> if (s.startsWith("light")) 71 else if (s.startsWith("heavy")) 75 else 73
+            "rainshowers" in s -> if (s.startsWith("light")) 80 else if (s.startsWith("heavy")) 82 else 81
+            "rain" in s -> if (s.startsWith("light")) 61 else if (s.startsWith("heavy")) 65 else 63
+            else -> -1
+        }
     }
 
     /** Spoken at the start when it is hot. Null = no warning. */

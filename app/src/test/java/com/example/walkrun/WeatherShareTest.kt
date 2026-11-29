@@ -44,3 +44,41 @@ class FeedbackTest {
         assertTrue(b, b.startsWith("רעיון\n\n—\nWalkRun "))
     }
 }
+
+class MetWeatherTest {
+    // Shortened from a real api.met.no answer (Oslo, 29.11.2026).
+    private val json = """{"type":"Feature","properties":{"timeseries":[
+        {"time":"2026-11-29T12:00:00Z","data":{"instant":{"details":{"air_temperature":0.9,"relative_humidity":81.7,"wind_speed":3.4}},
+         "next_1_hours":{"summary":{"symbol_code":"lightsnow"}},"next_6_hours":{"summary":{"symbol_code":"snow"}}}},
+        {"time":"2026-11-29T13:00:00Z","data":{"instant":{"details":{"air_temperature":1.5,"relative_humidity":80.0,"wind_speed":2.0}},
+         "next_1_hours":{"summary":{"symbol_code":"partlycloudy_day"}}}}]}}"""
+    private fun ms(iso: String) = java.time.Instant.parse(iso).toEpochMilli()
+
+    @Test
+    fun nearestHourIsUsed() {
+        val n = com.example.walkrun.report.Weather.parse(json, ms("2026-11-29T12:10:00Z"))!!
+        assertEquals(0.9, n.tempC, 0.001)
+        assertEquals(82, n.humidity)
+        assertEquals(12.24, n.windKmh, 0.01)
+        assertEquals(71, n.code) // light snow
+        assertTrue(n.feelsC < n.tempC) // cold wind
+        assertEquals(2, com.example.walkrun.report.Weather.parse(json, ms("2026-11-29T12:50:00Z"))!!.code)
+    }
+
+    @Test
+    fun tooFarFromTheForecastIsNull() {
+        assertNull(com.example.walkrun.report.Weather.parse(json, ms("2026-11-28T08:00:00Z")))
+    }
+
+    @Test
+    fun symbolsAndFeelsLike() {
+        val w = com.example.walkrun.report.Weather
+        assertEquals(0, w.wmoCode("clearsky_night"))
+        assertEquals(95, w.wmoCode("lightrainshowersandthunder_day"))
+        assertEquals(82, w.wmoCode("heavyrainshowers_day"))
+        assertEquals(63, w.wmoCode("rain"))
+        assertEquals(45, w.wmoCode("fog"))
+        // Hot and humid with little wind feels hotter: 32° at 60% -> about 37°.
+        assertEquals(37.0, w.apparent(32.0, 60.0, 1.0), 1.0)
+    }
+}

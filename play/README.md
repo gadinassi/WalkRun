@@ -15,7 +15,6 @@ the bundle is built to `app/build/outputs/bundle/release/app-release.aab`.
 | Google Cloud OAuth: remove `gmail.send` | you | APIs & Services → OAuth consent screen → Data access: remove the Gmail scope. The app no longer uses it. Keep `drive.appdata`. |
 | Google Cloud OAuth: Play signing key | you, after the first upload | Play Console → Test and release → App integrity → App signing: copy the **App signing key SHA-1**. In Google Cloud → Credentials → Create OAuth client ID → Android, package `com.gadinassi.walkrun`, that SHA-1. Also add one for the **upload key** SHA-1 `FE:92:94:D3:BA:0E:AA:56:90:12:CA:D6:DF:B3:78:B2:14:EE:83:03` (for testing a locally built release). Without this, sign-in and Drive backup fail for Play installs. |
 | OAuth consent screen → Publish app | you | Status "In production". `drive.appdata` is not a sensitive scope, so no review. |
-| Weather service | you decide | Open-Meteo free API is for non-commercial use; with ads the app is commercial. Either a paid Open-Meteo plan, or I switch to another source. |
 | AdMob | you, after publishing | AdMob → Apps → WalkRun → link to the Play listing. |
 
 ---
@@ -91,7 +90,7 @@ Encrypted in transit: **Yes** (all network calls are HTTPS). Users can request d
 
 | Data type | Collected | Shared | Optional | Purpose | Notes |
 |---|---|---|---|---|---|
-| Location → Approximate | Yes | Yes (Open-Meteo weather, AdMob by IP) | No | App functionality; Advertising | Weather request is processed ephemerally |
+| Location → Approximate | Yes | Yes (MET Norway weather, AdMob by IP) | No | App functionality; Advertising | Weather request is processed ephemerally |
 | Location → Precise | Yes | No | Yes (only during a workout) | App functionality | Only to the user's own Drive backup |
 | Personal info → Name, Email | Yes | No | Yes | Account management; App functionality | Only when signing in / backup |
 | Health and fitness → Health info (weight), Fitness info (heart rate, steps, workouts) | Yes | No | Yes | App functionality | Only to the user's own Drive backup |

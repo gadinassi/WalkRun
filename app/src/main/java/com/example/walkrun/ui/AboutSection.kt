@@ -70,7 +70,7 @@ fun AboutSection() {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text("מקורות", fontWeight = FontWeight.Bold)
             Text("מפות: © תורמי OpenStreetMap", style = MaterialTheme.typography.bodySmall)
-            Text("מזג אוויר: Open-Meteo.com (CC BY 4.0)", style = MaterialTheme.typography.bodySmall)
+            Text("מזג אוויר: MET Norway – המכון המטאורולוגי הנורבגי (CC BY 4.0)", style = MaterialTheme.typography.bodySmall)
             Text("נתוני בריאות: Health Connect, באישורך בלבד", style = MaterialTheme.typography.bodySmall)
             Text("פרסומות: Google AdMob, פעם אחת בכניסה לאפליקציה", style = MaterialTheme.typography.bodySmall)
         }

@@ -61,7 +61,7 @@ data class WorkoutEntity(
     /** Heart rate (bpm). Null = no heart rate sensor in this workout. */
     val avgHr: Int? = null,
     val maxHr: Int? = null,
-    /** Weather at the start (Open-Meteo). Null = not fetched (no internet, or an older workout). */
+    /** Weather at the start (MET Norway). Null = not fetched (no internet, or an older workout). */
     val tempC: Double? = null,
     val feelsC: Double? = null,
     val humidity: Int? = null,
