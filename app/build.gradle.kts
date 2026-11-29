@@ -22,6 +22,11 @@ android {
 
         // OAuth 2.0 *Web application* client ID from Google Cloud Console.
         // An Android client with this package name and the signing SHA-1 must exist in the same project.
+        // AdMob. These are Google's TEST ids: they always show a "Test Ad" and earn nothing.
+        // Before publishing, replace both with the ids of the WalkRun app in the AdMob account.
+        manifestPlaceholders["admobAppId"] = "ca-app-pub-3940256099942544~3347511713"
+        buildConfigField("String", "AD_UNIT_APP_OPEN", "\"ca-app-pub-3940256099942544/9257395921\"")
+
         buildConfigField("String", "WEB_CLIENT_ID", "\"246895549277-cupplv185nkdj0iaids9139b6f9rek5c.apps.googleusercontent.com\"")
     }
 
@@ -117,6 +122,10 @@ dependencies {
     implementation("androidx.health.connect:connect-client:1.1.0-alpha12")
     // Wear OS watch app: live data to the watch, pause/resume/stop from the watch.
     implementation("com.google.android.gms:play-services-wearable:18.2.0")
+
+    // Google ad when the app opens (app open ad), with the Google consent form (UMP) where the law asks for one.
+    implementation("com.google.android.gms:play-services-ads:23.6.0")
+    implementation("com.google.android.ump:user-messaging-platform:3.1.0")
 
     testImplementation("junit:junit:4.13.2")
 }

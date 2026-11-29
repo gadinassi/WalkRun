@@ -283,6 +283,7 @@ fun SettingsScreen(app: WalkRunApp, onBack: () -> Unit, onSignedOut: () -> Unit,
                         ).joinToString(" · ")
                         SettingsSection.DISPLAY -> display.theme.label + if (display.keepScreenOn) " · מסך דלוק באימון" else ""
                         SettingsSection.ACCOUNT -> account?.takeIf { it != Account.GUEST }?.email ?: "לא מחובר"
+                        SettingsSection.ABOUT -> "גרסה ${com.example.walkrun.BuildConfig.VERSION_NAME}"
                     }
                 },
                 onOpen = { section = it }
@@ -676,6 +677,8 @@ fun SettingsScreen(app: WalkRunApp, onBack: () -> Unit, onSignedOut: () -> Unit,
                 }
             }, modifier = Modifier.fillMaxWidth()) { Text("שמירה") }
 
+            if (sec == SettingsSection.ABOUT) AboutSection()
+
             if (sec == SettingsSection.ACCOUNT) {
             val isGuest = account == null || account == Account.GUEST
             Text(
@@ -817,7 +820,8 @@ enum class SettingsSection(val icon: String, val title: String, val savable: Boo
     GOALS("🎯", "יעדים ודוחות", true),
     CONNECT("🔗", "Health Connect וגיבוי", false),
     DISPLAY("🎨", "תצוגה", false),
-    ACCOUNT("🔑", "חשבון", false)
+    ACCOUNT("🔑", "חשבון", false),
+    ABOUT("ℹ️", "אודות", false)
 }
 
 /** The first settings page: one row per topic, with a short line of its current values. */

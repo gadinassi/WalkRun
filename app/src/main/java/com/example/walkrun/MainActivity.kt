@@ -30,6 +30,10 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val app = application as WalkRunApp
         takeStartRequest(intent)
+        // A Google ad when the app is opened (not after a rotation, not when the widget starts a workout).
+        if (savedInstanceState == null) {
+            com.example.walkrun.ads.StartAd.onAppOpened(this, skip = StartRequest.pending.value)
+        }
         setContent {
             val display by app.settings.display.collectAsStateWithLifecycle(initialValue = DisplaySettings())
             WalkRunTheme(display.theme) {
