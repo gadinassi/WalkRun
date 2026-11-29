@@ -89,6 +89,20 @@ class WorkoutRepository(private val db: AppDatabase) {
         return dao.getWorkout(id)
     }
 
+    /** Fills weather for workouts of the last 90 days that have none. Stops at the first network failure. */
+    suspend fun backfillWeather() {
+        val from = System.currentTimeMillis() - 90L * 86_400_000L
+        for (w in dao.allOnce().filter { it.tempC == null && it.startTime >= from }) {
+            val p = dao.getPoints(w.id).firstOrNull() ?: continue
+            val now = com.example.walkrun.report.Weather.at(p.lat, p.lon, w.startTime) ?: return
+            dao.updateWorkout(
+                (dao.getWorkout(w.id) ?: continue).copy(
+                    tempC = now.tempC, feelsC = now.feelsC, humidity = now.humidity, windKmh = now.windKmh, weatherCode = now.code
+                )
+            )
+        }
+    }
+
     suspend fun ofType(type: String): List<WorkoutEntity> = dao.ofType(type)
 
     suspend fun allOnce(): List<WorkoutEntity> = dao.allOnce()

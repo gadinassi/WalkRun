@@ -129,7 +129,7 @@ interface WorkoutDao {
 
 @Database(
     entities = [WorkoutEntity::class, TrackPointEntity::class, SegmentEntity::class, ShoeEntity::class, PlannedRouteEntity::class],
-    version = 6,
+    version = 7,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -192,9 +192,20 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** Version 7: weather at the start of the workout. Older workouts have none. */
+        private val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE workouts ADD COLUMN tempC REAL")
+                db.execSQL("ALTER TABLE workouts ADD COLUMN feelsC REAL")
+                db.execSQL("ALTER TABLE workouts ADD COLUMN humidity INTEGER")
+                db.execSQL("ALTER TABLE workouts ADD COLUMN windKmh REAL")
+                db.execSQL("ALTER TABLE workouts ADD COLUMN weatherCode INTEGER")
+            }
+        }
+
         fun build(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "walkrun.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
                 .build()
     }
 }

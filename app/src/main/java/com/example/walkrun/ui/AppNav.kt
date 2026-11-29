@@ -84,6 +84,8 @@ fun AppNav(app: WalkRunApp) {
                 app.settings.setStatsFixVersion(1)
             }
         }
+        // Weather for recent workouts saved without it (no internet at the start, or older workouts).
+        runCatching { app.workouts.backfillWeather() }
     }
 
     NavHost(navController = nav, startDestination = startRoute) {

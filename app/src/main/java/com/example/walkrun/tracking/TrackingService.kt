@@ -185,6 +185,10 @@ class TrackingService : LifecycleService(), SensorEventListener {
 
     // Heart rate
     private val hrMonitor by lazy { HeartRateMonitor(this) }
+    /** Weather at the start, asked once at the first location. */
+    private var weather: com.example.walkrun.report.Weather.Now? = null
+    private var weatherAsked = false
+
     private var hrSum = 0L
     private var hrCount = 0
     private var hrMax = 0
@@ -329,6 +333,8 @@ class TrackingService : LifecycleService(), SensorEventListener {
                 routeTitle = r.name
             }
         }
+        weather = null
+        weatherAsked = false
         profile = app.settings.profile.first()
         announce = app.settings.announce.first()
         voice.duckMusic = announce.duckMusic
@@ -503,7 +509,12 @@ class TrackingService : LifecycleService(), SensorEventListener {
             maxSpeedMps = speedWindow.max,
             routeId = routeId,
             ghostWorkoutId = ghostId,
-            title = routeTitle
+            title = routeTitle,
+            tempC = weather?.tempC,
+            feelsC = weather?.feelsC,
+            humidity = weather?.humidity,
+            windKmh = weather?.windKmh,
+            weatherCode = weather?.code
         )
         val id = app.workouts.save(workout, points.toList())
         val saved = app.workouts.getWorkout(id)
@@ -613,6 +624,14 @@ class TrackingService : LifecycleService(), SensorEventListener {
         lastLoc = loc
         lastAlt = alt
         lastAcceptRealtime = SystemClock.elapsedRealtime()
+        if (!weatherAsked) {
+            weatherAsked = true
+            lifecycleScope.launch {
+                val now = com.example.walkrun.report.Weather.current(loc.latitude, loc.longitude) ?: return@launch
+                weather = now
+                com.example.walkrun.report.Weather.heatWarning(now)?.let { voice.speak(it) }
+            }
+        }
         if (alt != null) elevation.add(alt)
         speedWindow.add(elapsed, distanceM)
         currentSpeed = if (loc.hasSpeed()) loc.speed else speed.toFloat()

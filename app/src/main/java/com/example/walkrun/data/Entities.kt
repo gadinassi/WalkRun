@@ -60,7 +60,14 @@ data class WorkoutEntity(
     val shoeId: Long? = null,
     /** Heart rate (bpm). Null = no heart rate sensor in this workout. */
     val avgHr: Int? = null,
-    val maxHr: Int? = null
+    val maxHr: Int? = null,
+    /** Weather at the start (Open-Meteo). Null = not fetched (no internet, or an older workout). */
+    val tempC: Double? = null,
+    val feelsC: Double? = null,
+    val humidity: Int? = null,
+    val windKmh: Double? = null,
+    /** WMO weather code (0 = clear, 61 = rain...). */
+    val weatherCode: Int? = null
 ) {
     fun bestMs(kind: RecordKind): Long? = when (kind) {
         RecordKind.KM1 -> best1kMs

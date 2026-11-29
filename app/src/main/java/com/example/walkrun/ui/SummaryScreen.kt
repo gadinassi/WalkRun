@@ -159,6 +159,7 @@ fun SummaryScreen(app: WalkRunApp, id: Long, onBack: () -> Unit, onRecording: ()
                 "${WorkoutType.from(w.type).label} · ${Format.date(w.startTime)}",
                 style = MaterialTheme.typography.titleMedium
             )
+            com.example.walkrun.report.Weather.line(w)?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
             StatGrid(
                 listOf(
                     "זמן" to Format.duration(w.durationMs),
@@ -225,6 +226,12 @@ fun SummaryScreen(app: WalkRunApp, id: Long, onBack: () -> Unit, onRecording: ()
                 enabled = tracking.status == TrackingStatus.IDLE && segments.isNotEmpty(),
                 modifier = Modifier.fillMaxWidth().height(56.dp)
             ) { Text("חזור על המסלול והשווה") }
+
+            Button(
+                onClick = { scope.launch { com.example.walkrun.report.ShareCard.toWhatsApp(context, w, points) } },
+                colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color(0xFF25D366), contentColor = Color.White),
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("שיתוף ב-WhatsApp") }
 
             if (points.size > 1) {
                 OutlinedButton(
