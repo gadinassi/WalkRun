@@ -82,6 +82,7 @@ fun RecordsScreen(app: WalkRunApp, onBack: () -> Unit, onOpenWorkout: (Long) -> 
                         }
                     }
                 }
+                PredictionCard(list)
             }
             Text(
                 "זמן שיא הוא הזמן המהיר ביותר למרחק בכל מקום באימון, לא רק מההתחלה. עצירות לא נספרות.",

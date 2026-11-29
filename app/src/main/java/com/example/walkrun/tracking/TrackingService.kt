@@ -149,6 +149,8 @@ class TrackingService : LifecycleService(), SensorEventListener {
     private var useStepSensor = false
     private var stepsAccum = 0
     private var lastStepCounter: Float? = null
+    /** (realtime ms, steps) of the last 30 seconds of sensor events, for the live cadence. */
+    private val stepTimes = ArrayDeque<Pair<Long, Int>>()
 
     // Altitude
     private var hasBarometer = false
@@ -269,7 +271,7 @@ class TrackingService : LifecycleService(), SensorEventListener {
         activeAccumMs = 0; segment = 0; distanceM = 0.0; currentSpeed = 0f; speedWindow = SpeedWindow(); activeKcal = 0.0
         lastLoc = null; lastAlt = null; lastAcceptRealtime = 0L
         points.clear(); segments.clear(); segments.add(mutableListOf()); refreshSegmentsSnapshot()
-        useStepSensor = false; stepsAccum = 0; lastStepCounter = null
+        useStepSensor = false; stepsAccum = 0; lastStepCounter = null; stepTimes.clear()
         hasBarometer = false; baroAlt = null; elevation = ElevationGainTracker(GPS_CLIMB_THRESHOLD_M)
         ghostState = 0; lastGhostAlert = 0L; lastOffRouteAlert = 0L; lastStatusAnnounce = 0L
         goalM = 0.0; weekDoneM = 0.0; goalAnnounced = false
@@ -448,6 +450,7 @@ class TrackingService : LifecycleService(), SensorEventListener {
     private fun resume() {
         if (status != TrackingStatus.PAUSED) return
         autoPaused = false
+        stepTimes.clear()
         segmentStartRealtime = SystemClock.elapsedRealtime()
         segment++
         segments.add(mutableListOf())
@@ -698,6 +701,9 @@ class TrackingService : LifecycleService(), SensorEventListener {
                 val last = lastStepCounter
                 if (last != null && status == TrackingStatus.RECORDING) {
                     stepsAccum += (value - last).toInt().coerceAtLeast(0)
+                    val now = SystemClock.elapsedRealtime()
+                    stepTimes.addLast(now to stepsAccum)
+                    while (stepTimes.size > 1 && now - stepTimes.first().first > 30_000) stepTimes.removeFirst()
                 }
                 lastStepCounter = value
             }
@@ -733,6 +739,16 @@ class TrackingService : LifecycleService(), SensorEventListener {
     private fun stepsInfo(): Pair<Int, Boolean> {
         if (useStepSensor && (stepsAccum > 0 || distanceM < 200)) return stepsAccum to false
         return (distanceM / Metrics.strideM(profile, type)).toInt() to true
+    }
+
+    /** Steps per minute over the last 10..30 seconds, from the step sensor. Null = no sensor or standing. */
+    private fun cadence(): Int? {
+        if (!useStepSensor || status != TrackingStatus.RECORDING || stepTimes.size < 2) return null
+        val now = SystemClock.elapsedRealtime()
+        val (t0, s0) = stepTimes.first()
+        val (t1, s1) = stepTimes.last()
+        if (now - t1 > 5_000 || t1 - t0 < 10_000) return null
+        return ((s1 - s0) * 60_000L / (t1 - t0)).toInt()
     }
 
     private fun ghostDiffMs(elapsed: Long): Long? {
@@ -1005,7 +1021,8 @@ class TrackingService : LifecycleService(), SensorEventListener {
                 heartRate = HeartRateHub.current(),
                 hrZone = HeartRateHub.current()?.let { HrZones.zone(it, userMaxHr) } ?: 0,
                 navText = navText,
-                routeProgress = routeProgress()
+                routeProgress = routeProgress(),
+                cadence = cadence()
             )
         TrackingStore.update(snapshot)
         WearBridge.push(this, snapshot)

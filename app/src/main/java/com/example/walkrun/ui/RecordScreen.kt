@@ -103,7 +103,7 @@ fun RecordScreen(keepScreenOn: Boolean, onBack: () -> Unit) {
                     (if (s.stepsEstimated) "צעדים (הערכה)" else "צעדים") to s.steps.toString(),
                     "קלוריות" to s.calories.roundToInt().toString(),
                     "טיפוס (מ')" to s.elevationGainM.roundToInt().toString()
-                )
+                ) + listOfNotNull(s.cadence?.let { "צעדים לדקה" to it.toString() })
             )
             s.heartRate?.let { hr ->
                 Text(
@@ -117,6 +117,8 @@ fun RecordScreen(keepScreenOn: Boolean, onBack: () -> Unit) {
                 Text("🧭 $it", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             }
             s.ghostDiffMs?.let { GhostLine(it) }
+
+            if (active) MusicControls()
 
             when (s.status) {
                 TrackingStatus.RECORDING, TrackingStatus.PAUSED -> {

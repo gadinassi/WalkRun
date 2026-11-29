@@ -73,6 +73,8 @@ fun StatsScreen(app: WalkRunApp, onBack: () -> Unit) {
                 }
             }
 
+            TrainingLoadCard(app, workouts)
+
             val byDay = Analysis.kmByDay(workouts)
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {

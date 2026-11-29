@@ -169,8 +169,9 @@ fun SummaryScreen(app: WalkRunApp, id: Long, onBack: () -> Unit, onRecording: ()
                     (if (w.stepsEstimated) "צעדים (הערכה)" else "צעדים") to w.steps.toString(),
                     "קלוריות (הערכה)" to w.calories.roundToInt().toString(),
                     "טיפוס (מ')" to w.elevationGainM.roundToInt().toString()
-                )
+                ) + listOfNotNull(com.example.walkrun.data.Training.cadence(w)?.let { "צעדים לדקה" to it.toString() })
             )
+            WorkoutLoadLine(app, w)
 
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {

@@ -24,7 +24,7 @@ import androidx.compose.ui.unit.dp
 val StartGreen = Color(0xFF2E7D32)
 val StopRed = Color(0xFFC62828)
 
-enum class Glyph { PLAY, PAUSE, STOP }
+enum class Glyph { PLAY, PAUSE, STOP, NEXT, PREV, PLAY_PAUSE }
 
 /**
  * Round button with a media symbol: ▶ start/resume, ‖ pause, ■ stop.
@@ -76,6 +76,32 @@ private fun DrawScope.drawGlyph(glyph: Glyph, color: Color) {
             val r = CornerRadius(barW * 0.2f)
             drawRoundRect(color, Offset(w * 0.1f, 0f), Size(barW, h), r)
             drawRoundRect(color, Offset(w * 0.6f, 0f), Size(barW, h), r)
+        }
+        Glyph.NEXT, Glyph.PREV -> {
+            // ▶| and |◀. Drawn the same way, mirrored for PREV.
+            val next = glyph == Glyph.NEXT
+            fun x(f: Float) = if (next) w * f else w * (1 - f)
+            val path = Path().apply {
+                moveTo(x(0.05f), 0f)
+                lineTo(x(0.05f), h)
+                lineTo(x(0.75f), h / 2f)
+                close()
+            }
+            drawPath(path, color)
+            val barW = w * 0.16f
+            drawRect(color, Offset(if (next) w * 0.8f else w * 0.2f - barW, 0f), Size(barW, h))
+        }
+        Glyph.PLAY_PAUSE -> {
+            val path = Path().apply {
+                moveTo(0f, h * 0.1f)
+                lineTo(0f, h * 0.9f)
+                lineTo(w * 0.5f, h / 2f)
+                close()
+            }
+            drawPath(path, color)
+            val barW = w * 0.14f
+            drawRect(color, Offset(w * 0.6f, h * 0.1f), Size(barW, h * 0.8f))
+            drawRect(color, Offset(w * 0.86f, h * 0.1f), Size(barW, h * 0.8f))
         }
         Glyph.STOP -> {
             val inset = w * 0.08f
