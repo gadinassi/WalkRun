@@ -296,6 +296,7 @@ fun SettingsScreen(app: WalkRunApp, onBack: () -> Unit, onSignedOut: () -> Unit,
             if (sec == SettingsSection.PROFILE) {
             NumberField("גובה (ס\"מ)", height, min = 100.0, max = 230.0) { height = it }
             NumberField("משקל (ק\"ג)", weight, decimal = true, step = 0.5, min = 30.0, max = 250.0) { weight = it }
+            ExternalWeightRow(app) { weight = it.toString() }
             // Read-only field. A tap opens the calendar.
             Box(Modifier.fillMaxWidth()) {
                 OutlinedTextField(
@@ -527,7 +528,7 @@ fun SettingsScreen(app: WalkRunApp, onBack: () -> Unit, onSignedOut: () -> Unit,
                         } else if (!HealthSync.available(context)) {
                             Toast.makeText(context, "Health Connect לא זמין במכשיר.", Toast.LENGTH_LONG).show()
                         } else {
-                            healthPermission.launch(HealthSync.PERMISSIONS + HealthSync.HR_READ)
+                            healthPermission.launch(HealthSync.PERMISSIONS + HealthSync.HR_READ + HealthSync.WEIGHT_READ)
                         }
                     }
                 )
@@ -846,5 +847,47 @@ private fun SettingsMenu(modifier: Modifier, summary: (SettingsSection) -> Strin
                 }
             }
         }
+    }
+}
+
+/**
+ * Weight from a scale or health app through Health Connect. Shows where the current weight came from,
+ * and a button that takes the newest weighing now (asks for the permission the first time).
+ */
+@Composable
+private fun ExternalWeightRow(app: com.example.walkrun.WalkRunApp, onWeight: (Double) -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    if (!HealthSync.available(context)) return
+    val (time, source) = app.settings.externalWeight.collectAsStateWithLifecycle(initialValue = 0L to null).value
+    var busy by remember { mutableStateOf(false) }
+
+    suspend fun take() {
+        busy = true
+        val w = HealthSync.syncWeight(app, force = true)
+        busy = false
+        if (w != null) {
+            onWeight(Math.round(w.kg * 10) / 10.0)
+            Toast.makeText(context, "המשקל עודכן: ${String.format(java.util.Locale.US, "%.1f", w.kg)} ק\"ג (${w.source}).", Toast.LENGTH_LONG).show()
+        } else {
+            Toast.makeText(context, "לא נמצאה שקילה ב-Health Connect בשנה האחרונה.", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    val ask = rememberLauncherForActivityResult(PermissionController.createRequestPermissionResultContract()) { granted ->
+        if (granted.containsAll(HealthSync.WEIGHT_READ)) scope.launch { take() }
+        else Toast.makeText(context, "לא ניתנה הרשאה לקרוא משקל.", Toast.LENGTH_LONG).show()
+    }
+
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            if (time > 0) "משקל מ-${source ?: "אפליקציה חיצונית"}, ${Format.date(time)}. מתעדכן לבד בכל שקילה חדשה."
+            else "אפשר לקבל את המשקל ממשקל חכם או מאפליקציית בריאות, דרך Health Connect.",
+            style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.weight(1f)
+        )
+        TextButton(enabled = !busy, onClick = {
+            scope.launch { if (HealthSync.canReadWeight(context)) take() else ask.launch(HealthSync.WEIGHT_READ) }
+        }) { Text(if (busy) "קורא..." else "עדכון משקל") }
     }
 }

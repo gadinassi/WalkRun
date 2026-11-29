@@ -335,6 +335,8 @@ class TrackingService : LifecycleService(), SensorEventListener {
         }
         weather = null
         weatherAsked = false
+        // Calories use the weight: take a new weighing from a scale app first.
+        com.example.walkrun.report.HealthSync.syncWeight(app)
         profile = app.settings.profile.first()
         announce = app.settings.announce.first()
         voice.duckMusic = announce.duckMusic

@@ -128,6 +128,8 @@ class SettingsRepository(private val context: Context) {
         val DRIVE_BACKUP = booleanPreferencesKey("drive_backup")
         /** Version of the one-time recalculation of saved workouts (climb, max speed, trend text). */
         val STATS_FIX = intPreferencesKey("stats_fix_version")
+        val WEIGHT_TIME = longPreferencesKey("weight_external_time")
+        val WEIGHT_SOURCE = stringPreferencesKey("weight_external_source")
         val CURRENT_SHOE = longPreferencesKey("current_shoe_id")
         val PLAN_ACTIVE = booleanPreferencesKey("plan_active")
         val HR_ADDRESS = stringPreferencesKey("hr_device_address")
@@ -262,6 +264,19 @@ class SettingsRepository(private val context: Context) {
     }
 
     val statsFixVersion: Flow<Int> = context.dataStore.data.map { it[Keys.STATS_FIX] ?: 0 }
+
+    /** Time and app of the last weight taken from Health Connect. 0 = never. */
+    val externalWeight: Flow<Pair<Long, String?>> =
+        context.dataStore.data.map { (it[Keys.WEIGHT_TIME] ?: 0L) to it[Keys.WEIGHT_SOURCE] }
+
+    /** Sets the profile weight from another app, and remembers which measurement it was. */
+    suspend fun setExternalWeight(kg: Double, timeMs: Long, source: String) {
+        context.dataStore.edit {
+            it[Keys.WEIGHT] = kg
+            it[Keys.WEIGHT_TIME] = timeMs
+            it[Keys.WEIGHT_SOURCE] = source
+        }
+    }
 
     suspend fun setStatsFixVersion(v: Int) {
         context.dataStore.edit { it[Keys.STATS_FIX] = v }

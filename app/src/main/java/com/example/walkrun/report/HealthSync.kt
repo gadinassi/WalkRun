@@ -7,6 +7,7 @@ import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.DistanceRecord
 import androidx.health.connect.client.records.ExerciseSessionRecord
 import androidx.health.connect.client.records.HeartRateRecord
+import androidx.health.connect.client.records.WeightRecord
 import androidx.health.connect.client.request.ReadRecordsRequest
 import androidx.health.connect.client.time.TimeRangeFilter
 import androidx.health.connect.client.records.StepsRecord
@@ -71,6 +72,49 @@ object HealthSync {
         val samples = runCatching { readHeartRate(app, w) }.onFailure { Log.w(TAG, "HR read failed", it) }.getOrDefault(emptyList())
         if (samples.isEmpty()) return null
         return app.workouts.addHeartRate(w.id, samples)
+    }
+
+    /** Reading body weight written by a scale or health app (Samsung Health, Garmin Connect, Fit...). */
+    val WEIGHT_READ = setOf(HealthPermission.getReadPermission(WeightRecord::class))
+
+    suspend fun canReadWeight(context: Context): Boolean = available(context) &&
+        HealthConnectClient.getOrCreate(context).permissionController.getGrantedPermissions().containsAll(WEIGHT_READ)
+
+    data class Weight(val kg: Double, val timeMs: Long, val source: String)
+
+    /** The newest weight of the last year, or null. */
+    suspend fun latestWeight(context: Context): Weight? {
+        if (!canReadWeight(context)) return null
+        val client = HealthConnectClient.getOrCreate(context)
+        val now = Instant.now()
+        val res = client.readRecords(
+            ReadRecordsRequest(
+                WeightRecord::class,
+                TimeRangeFilter.between(now.minus(java.time.Duration.ofDays(365)), now),
+                ascendingOrder = false,
+                pageSize = 1
+            )
+        )
+        val r = res.records.firstOrNull() ?: return null
+        return Weight(r.weight.inKilograms, r.time.toEpochMilli(), appName(context, r.metadata.dataOrigin.packageName))
+    }
+
+    private fun appName(context: Context, pkg: String): String = runCatching {
+        val pm = context.packageManager
+        pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
+    }.getOrDefault(pkg)
+
+    /**
+     * Takes the newest weight when it is newer than the last one taken, so a weight typed by hand
+     * stays until the next weighing. Returns the weight that was set, or null.
+     */
+    suspend fun syncWeight(app: WalkRunApp, force: Boolean = false): Weight? {
+        val w = runCatching { latestWeight(app) }.onFailure { Log.w(TAG, "Weight read failed", it) }.getOrNull() ?: return null
+        if (w.kg !in 30.0..250.0) return null
+        val (lastTime, _) = app.settings.externalWeight.first()
+        if (!force && w.timeMs <= lastTime) return null
+        app.settings.setExternalWeight(Math.round(w.kg * 10) / 10.0, w.timeMs, w.source)
+        return w
     }
 
     fun available(context: Context) =

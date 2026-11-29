@@ -86,6 +86,8 @@ fun AppNav(app: WalkRunApp) {
         }
         // Weather for recent workouts saved without it (no internet at the start, or older workouts).
         runCatching { app.workouts.backfillWeather() }
+        // The newest weight from a scale or health app, when there is a new weighing.
+        runCatching { com.example.walkrun.report.HealthSync.syncWeight(app) }
     }
 
     NavHost(navController = nav, startDestination = startRoute) {
