@@ -53,6 +53,7 @@ import com.example.walkrun.data.WorkoutWizard
 import com.example.walkrun.tracking.HrZones
 import com.example.walkrun.tracking.TrackingStatus
 import com.example.walkrun.tracking.TrackingStore
+import com.example.walkrun.util.t
 import kotlinx.coroutines.launch
 
 /** In the wizard: turn the chosen goal and time into a program of several weeks. */
@@ -62,21 +63,25 @@ fun ProgramCreateCard(goal: WizardGoal, minutes: Int, onCreate: (weeks: Int, per
     var perWeek by rememberSaveable { mutableStateOf(3) }
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("📅 תוכנית של כמה שבועות", fontWeight = FontWeight.Bold)
+            Text(t("📅 תוכנית של כמה שבועות", "📅 A multi-week program"), fontWeight = FontWeight.Bold)
             Text(
-                "\"${goal.label}\", $minutes דקות. העומס עולה בהדרגה, כל שבוע רביעי קל יותר, " +
-                    "ובכל שבוע אימון קל אחד" + (if (goal.name in RACE_NAMES) " ואימון ארוך אחד." else "."),
+                t(
+                    "\"${goal.label}\", $minutes דקות. העומס עולה בהדרגה, כל שבוע רביעי קל יותר, " +
+                        "ובכל שבוע אימון קל אחד" + (if (goal.name in RACE_NAMES) " ואימון ארוך אחד." else "."),
+                    "\"${goal.label}\", $minutes min. The load builds up gradually, every fourth week is easier, " +
+                        "and each week has one easy workout" + (if (goal.name in RACE_NAMES) " and one long workout." else ".")
+                ),
                 style = MaterialTheme.typography.bodySmall
             )
-            Text("כמה שבועות", style = MaterialTheme.typography.labelLarge)
+            Text(t("כמה שבועות", "How many weeks"), style = MaterialTheme.typography.labelLarge)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 WizardProgram.WEEKS.forEach { w -> FilterChip(selected = weeks == w, onClick = { weeks = w }, label = { Text("$w") }) }
             }
-            Text("אימונים בשבוע", style = MaterialTheme.typography.labelLarge)
+            Text(t("אימונים בשבוע", "Workouts per week"), style = MaterialTheme.typography.labelLarge)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 WizardProgram.PER_WEEK.forEach { d -> FilterChip(selected = perWeek == d, onClick = { perWeek = d }, label = { Text("$d") }) }
             }
-            OutlinedButton(onClick = { onCreate(weeks, perWeek) }, modifier = Modifier.fillMaxWidth()) { Text("יצירת התוכנית") }
+            OutlinedButton(onClick = { onCreate(weeks, perWeek) }, modifier = Modifier.fillMaxWidth()) { Text(t("יצירת התוכנית", "Create program")) }
         }
     }
 }
@@ -99,15 +104,15 @@ fun ProgramHomeCard(app: WalkRunApp, onOpen: () -> Unit, onRecording: () -> Unit
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("📅 ${p.title}", fontWeight = FontWeight.Bold)
-                if (next == null) Text("🎉 התוכנית הושלמה!")
+                if (next == null) Text(t("🎉 התוכנית הושלמה!", "🎉 Program complete!"))
                 else {
                     val w = p.session(next, WorkoutWizard.level(workouts, HrZones.maxHr(profile.age)), profile)
-                    Text("${w.sessionTitle}, אימון ${next.substringAfter('-')}: ${w.main}", style = MaterialTheme.typography.bodySmall)
+                    Text(t("${w.sessionTitle}, אימון ${next.substringAfter('-')}: ${w.main}", "${w.sessionTitle}, workout ${next.substringAfter('-')}: ${w.main}"), style = MaterialTheme.typography.bodySmall)
                 }
             }
             if (next != null) {
                 RoundIconButton(
-                    glyph = Glyph.PLAY, color = StartGreen, size = 48.dp, description = "התחלת האימון הבא בתוכנית",
+                    glyph = Glyph.PLAY, color = StartGreen, size = 48.dp, description = t("התחלת האימון הבא בתוכנית", "Start the next workout in the program"),
                     enabled = tracking.status == TrackingStatus.IDLE
                 ) {
                     val w = p.session(next, WorkoutWizard.level(workouts, HrZones.maxHr(profile.age)), profile)
@@ -133,7 +138,7 @@ fun ProgramScreen(app: WalkRunApp, onBack: () -> Unit, onRecording: () -> Unit) 
     val idle = tracking.status == TrackingStatus.IDLE
 
     Scaffold(topBar = {
-        TopAppBar(title = { Text("התוכנית שלי") }, navigationIcon = { TextButton(onClick = onBack) { Text("חזרה") } })
+        TopAppBar(title = { Text(t("התוכנית שלי", "My program")) }, navigationIcon = { TextButton(onClick = onBack) { Text(t("חזרה", "Back")) } })
     }) { padding ->
         val p = program
         Column(
@@ -141,34 +146,34 @@ fun ProgramScreen(app: WalkRunApp, onBack: () -> Unit, onRecording: () -> Unit) 
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             if (p == null) {
-                Text("אין תוכנית פעילה. אפשר ליצור אחת באשף האימון.")
+                Text(t("אין תוכנית פעילה. אפשר ליצור אחת באשף האימון.", "No active program. You can create one in the workout wizard."))
                 return@Column
             }
             val level = WorkoutWizard.level(workouts, HrZones.maxHr(profile.age))
             Text("${p.goal.icon} ${p.title}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            Text("${p.perWeek} אימונים בשבוע, ${p.minutes} דקות. כל אימון נבנה מחדש לפי הקצב העדכני שלך.",
+            Text(t("${p.perWeek} אימונים בשבוע, ${p.minutes} דקות. כל אימון נבנה מחדש לפי הקצב העדכני שלך.", "${p.perWeek} workouts a week, ${p.minutes} min. Each workout is rebuilt from your current pace."),
                 style = MaterialTheme.typography.bodySmall)
             val count = p.ids.count { it in done }
             LinearProgressIndicator(
                 progress = { count / p.ids.size.toFloat() },
                 modifier = Modifier.fillMaxWidth().height(10.dp), strokeCap = StrokeCap.Round, drawStopIndicator = {}
             )
-            Text("הושלמו $count מתוך ${p.ids.size} אימונים", style = MaterialTheme.typography.bodySmall)
+            Text(t("הושלמו $count מתוך ${p.ids.size} אימונים", "$count of ${p.ids.size} workouts done"), style = MaterialTheme.typography.bodySmall)
             val next = p.next(done)
             if (next != null) {
                 val w = p.session(next, level, profile)
-                Text("האימון הבא · ${w.sessionTitle}, אימון ${next.substringAfter('-')}", fontWeight = FontWeight.Bold)
+                Text(t("האימון הבא · ${w.sessionTitle}, אימון ${next.substringAfter('-')}", "Next workout · ${w.sessionTitle}, workout ${next.substringAfter('-')}"), fontWeight = FontWeight.Bold)
                 WizardWorkoutCard(w)
                 Button(
                     enabled = idle, onClick = { start(w.type, null, w.key) },
                     colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = StartGreen),
                     modifier = Modifier.fillMaxWidth().height(52.dp)
-                ) { Text("▶ התחלת האימון") }
-            } else Text("🎉 סיימת את כל התוכנית!", fontWeight = FontWeight.Bold)
+                ) { Text(t("▶ התחלת האימון", "▶ Start workout")) }
+            } else Text(t("🎉 סיימת את כל התוכנית!", "🎉 You finished the whole program!"), fontWeight = FontWeight.Bold)
 
             (1..p.weeks).forEach { wk ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("שבוע $wk" + if (wk % 4 == 0 && wk < p.weeks) " (קל)" else "", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    Text(t("שבוע $wk", "Week $wk") + if (wk % 4 == 0 && wk < p.weeks) t(" (קל)", " (easy)") else "", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                     (1..p.perWeek).forEach { d ->
                         val id = "$wk-$d"
                         Spacer(Modifier.width(6.dp))
@@ -185,26 +190,26 @@ fun ProgramScreen(app: WalkRunApp, onBack: () -> Unit, onRecording: () -> Unit) 
                     }
                 }
             }
-            OutlinedButton(onClick = { confirmStop = true }, modifier = Modifier.fillMaxWidth()) { Text("הפסקת התוכנית") }
+            OutlinedButton(onClick = { confirmStop = true }, modifier = Modifier.fillMaxWidth()) { Text(t("הפסקת התוכנית", "Stop program")) }
         }
         chosen?.let { id ->
             val p2 = program ?: return@let
             val w = p2.session(id, WorkoutWizard.level(workouts, HrZones.maxHr(profile.age)), profile)
             AlertDialog(
                 onDismissRequest = { chosen = null },
-                title = { Text("${w.sessionTitle}, אימון ${id.substringAfter('-')}") },
-                text = { Text("${w.main}\n${(w.totalSec + 30) / 60} דקות עם חימום ושחרור.") },
-                confirmButton = { TextButton(enabled = idle, onClick = { chosen = null; start(w.type, null, w.key) }) { Text("התחלת האימון") } },
-                dismissButton = { TextButton(onClick = { chosen = null }) { Text("סגירה") } }
+                title = { Text(t("${w.sessionTitle}, אימון ${id.substringAfter('-')}", "${w.sessionTitle}, workout ${id.substringAfter('-')}")) },
+                text = { Text(t("${w.main}\n${(w.totalSec + 30) / 60} דקות עם חימום ושחרור.", "${w.main}\n${(w.totalSec + 30) / 60} min with warm-up and cool-down.")) },
+                confirmButton = { TextButton(enabled = idle, onClick = { chosen = null; start(w.type, null, w.key) }) { Text(t("התחלת האימון", "Start workout")) } },
+                dismissButton = { TextButton(onClick = { chosen = null }) { Text(t("סגירה", "Close")) } }
             )
         }
         if (confirmStop) {
             AlertDialog(
                 onDismissRequest = { confirmStop = false },
-                title = { Text("להפסיק את התוכנית?") },
-                text = { Text("סימוני ההתקדמות יימחקו. האימונים עצמם נשארים בהיסטוריה.") },
-                confirmButton = { TextButton(onClick = { confirmStop = false; scope.launch { app.settings.setWizardProgram(null); onBack() } }) { Text("הפסקה") } },
-                dismissButton = { TextButton(onClick = { confirmStop = false }) { Text("ביטול") } }
+                title = { Text(t("להפסיק את התוכנית?", "Stop the program?")) },
+                text = { Text(t("סימוני ההתקדמות יימחקו. האימונים עצמם נשארים בהיסטוריה.", "Your progress marks will be deleted. The workouts themselves stay in your history.")) },
+                confirmButton = { TextButton(onClick = { confirmStop = false; scope.launch { app.settings.setWizardProgram(null); onBack() } }) { Text(t("הפסקה", "Stop")) } },
+                dismissButton = { TextButton(onClick = { confirmStop = false }) { Text(t("ביטול", "Cancel")) } }
             )
         }
     }

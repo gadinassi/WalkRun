@@ -14,6 +14,7 @@ import com.example.walkrun.data.WorkoutEntity
 import com.example.walkrun.data.WorkoutType
 import com.example.walkrun.tracking.HrZones
 import com.example.walkrun.util.Format
+import com.example.walkrun.util.t
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -40,42 +41,53 @@ object AiCoach {
     ): String = buildString {
         val maxHr = HrZones.maxHr(profile.age)
         val sorted = workouts.sortedByDescending { it.startTime }
-        appendLine("אתה מאמן הליכה וריצה. הנה הנתונים שלי מאפליקציית WalkRun.")
-        appendLine("תן לי בעברית, בקצרה ובנקודות: 1) הערכה של המצב שלי, 2) מה טוב ומה כדאי לשפר, " +
-            "3) תוכנית לשבוע הבא (ימים, סוג אימון, מרחק או זמן, קצב), 4) דגשים לבריאות ולמניעת פציעות.")
+        appendLine(t("אתה מאמן הליכה וריצה. הנה הנתונים שלי מאפליקציית WalkRun.",
+            "You are a walking and running coach. Here is my data from the WalkRun app."))
+        appendLine(t("תן לי בעברית, בקצרה ובנקודות: 1) הערכה של המצב שלי, 2) מה טוב ומה כדאי לשפר, " +
+            "3) תוכנית לשבוע הבא (ימים, סוג אימון, מרחק או זמן, קצב), 4) דגשים לבריאות ולמניעת פציעות.",
+            "Answer in English, briefly and in bullet points: 1) an assessment of where I stand, 2) what is good and what to improve, " +
+            "3) a plan for next week (days, workout type, distance or time, pace), 4) tips for health and injury prevention."))
         appendLine()
 
         if (options.personal) {
-            appendLine("## פרטים אישיים")
-            appendLine("גיל ${profile.age}, ${if (profile.sex == Sex.FEMALE) "אישה" else "גבר"}, " +
-                "גובה ${profile.heightCm} ס\"מ, משקל ${fmt1(profile.weightKg)} ק\"ג.")
-            if (options.heartRate) appendLine("דופק מרבי משוער: $maxHr.")
+            appendLine(t("## פרטים אישיים", "## Personal details"))
+            appendLine(t("גיל ${profile.age}, ${if (profile.sex == Sex.FEMALE) "אישה" else "גבר"}, " +
+                "גובה ${profile.heightCm} ס\"מ, משקל ${fmt1(profile.weightKg)} ק\"ג.",
+                "Age ${profile.age}, ${if (profile.sex == Sex.FEMALE) "female" else "male"}, " +
+                "height ${profile.heightCm} cm, weight ${fmt1(profile.weightKg)} kg."))
+            if (options.heartRate) appendLine(t("דופק מרבי משוער: $maxHr.", "Estimated max heart rate: $maxHr bpm."))
             appendLine()
         }
 
-        appendLine("## יעדים והגדרות")
+        appendLine(t("## יעדים והגדרות", "## Goals and settings"))
         val week = Week.currentRange()
         val weekKm = workouts.filter { it.startTime in week.first until week.second }.sumOf { it.distanceM } / 1000
         val month = Week.monthRange()
         val monthKm = workouts.filter { it.startTime in month.first until month.second }.sumOf { it.distanceM } / 1000
-        if (goals.weeklyGoalKm > 0) appendLine("יעד שבועי ${fmt1(goals.weeklyGoalKm)} ק\"מ (השבוע עד עכשיו ${fmt1(weekKm)}).")
-        if (goals.monthlyGoalKm > 0) appendLine("יעד חודשי ${fmt1(goals.monthlyGoalKm)} ק\"מ (החודש עד עכשיו ${fmt1(monthKm)}).")
+        if (goals.weeklyGoalKm > 0) appendLine(t("יעד שבועי ${fmt1(goals.weeklyGoalKm)} ק\"מ (השבוע עד עכשיו ${fmt1(weekKm)}).",
+            "Weekly goal ${fmt1(goals.weeklyGoalKm)} km (${fmt1(weekKm)} so far this week)."))
+        if (goals.monthlyGoalKm > 0) appendLine(t("יעד חודשי ${fmt1(goals.monthlyGoalKm)} ק\"מ (החודש עד עכשיו ${fmt1(monthKm)}).",
+            "Monthly goal ${fmt1(goals.monthlyGoalKm)} km (${fmt1(monthKm)} so far this month)."))
         if (training.intervals) {
             appendLine(
-                if (training.intervalsByTime) "אינטרוולים לפי זמן: ${training.totalMin} דקות, ריצות של ${training.workSec} שניות."
-                else "אינטרוולים: ${training.repeats} × ריצה ${training.workSec} שניות / הליכה ${training.restSec} שניות, אחרי 5 דקות חימום."
+                if (training.intervalsByTime) t("אינטרוולים לפי זמן: ${training.totalMin} דקות, ריצות של ${training.workSec} שניות.",
+                    "Timed intervals: ${training.totalMin} min, runs of ${training.workSec} s.")
+                else t("אינטרוולים: ${training.repeats} × ריצה ${training.workSec} שניות / הליכה ${training.restSec} שניות, אחרי 5 דקות חימום.",
+                    "Intervals: ${training.repeats} × run ${training.workSec} s / walk ${training.restSec} s, after a 5-minute warm-up.")
             )
         }
         appendLine()
 
         val st = Training.status(workouts, maxHr, now)
-        appendLine("## עומס אימונים")
-        appendLine("עומס 7 ימים אחרונים ${st.week.roundToInt()}, שבוע רגיל ${st.usualWeek.roundToInt()}" +
-            (st.ratio?.let { " (${(it * 100).roundToInt()}% מהרגיל)" } ?: "") + ".")
-        appendLine("עומס = דקות × עוצמה 1–5 (לפי דופק, או הערכה לפי מהירות).")
+        appendLine(t("## עומס אימונים", "## Training load"))
+        appendLine(t("עומס 7 ימים אחרונים ${st.week.roundToInt()}, שבוע רגיל ${st.usualWeek.roundToInt()}",
+            "Load in the last 7 days ${st.week.roundToInt()}, usual week ${st.usualWeek.roundToInt()}") +
+            (st.ratio?.let { t(" (${(it * 100).roundToInt()}% מהרגיל)", " (${(it * 100).roundToInt()}% of usual)") } ?: "") + ".")
+        appendLine(t("עומס = דקות × עוצמה 1–5 (לפי דופק, או הערכה לפי מהירות).",
+            "Load = minutes × intensity 1–5 (from heart rate, or estimated from speed)."))
         appendLine()
 
-        appendLine("## שיאים וזמן צפוי")
+        appendLine(t("## שיאים וזמן צפוי", "## Records and predicted times"))
         for (type in WorkoutType.entries) {
             val list = workouts.filter { it.type == type.name }
             if (list.isEmpty()) continue
@@ -84,38 +96,43 @@ object AiCoach {
             val pred = listOf(RecordKind.KM5, RecordKind.KM10).mapNotNull { k ->
                 Training.predict(list, k.distanceM!!, now = now)?.let { "${k.label} ${Format.duration(it)}" }
             }
-            if (pred.isNotEmpty()) appendLine("זמן צפוי (${type.label}): ${pred.joinToString(", ")}.")
+            if (pred.isNotEmpty()) appendLine(t("זמן צפוי (${type.label}): ${pred.joinToString(", ")}.",
+                "Predicted time (${type.label}): ${pred.joinToString(", ")}."))
         }
         appendLine()
 
-        appendLine("## 8 השבועות האחרונים")
+        appendLine(t("## 8 השבועות האחרונים", "## Last 8 weeks"))
         val weekMs = 7L * 24 * 3600_000
         for (i in 7 downTo 0) {
             val from = week.first - i * weekMs
             val l = workouts.filter { it.startTime in from until from + weekMs }
             val km = l.sumOf { it.distanceM } / 1000
             val start = Instant.ofEpochMilli(from).atZone(zone).toLocalDate().format(day)
-            appendLine("שבוע מ-$start: ${l.size} אימונים, ${fmt1(km)} ק\"מ, עומס ${l.sumOf { Training.load(it, maxHr).value }.roundToInt()}")
+            val load = l.sumOf { Training.load(it, maxHr).value }.roundToInt()
+            appendLine(t("שבוע מ-$start: ${l.size} אימונים, ${fmt1(km)} ק\"מ, עומס $load",
+                "Week of $start: ${l.size} workouts, ${fmt1(km)} km, load $load"))
         }
         appendLine()
 
-        appendLine("## 12 האימונים האחרונים")
+        appendLine(t("## 12 האימונים האחרונים", "## Last 12 workouts"))
         for (w in sorted.take(12)) {
             val parts = mutableListOf(
                 Instant.ofEpochMilli(w.startTime).atZone(zone).toLocalDate().format(day),
                 WorkoutType.from(w.type).label,
-                "${Format.km(w.distanceM)} ק\"מ",
+                "${Format.km(w.distanceM)} ${t("ק\"מ", "km")}",
                 Format.duration(w.durationMs),
-                "קצב ${Format.pace(Format.avgPace(w.durationMs, w.distanceM))}"
+                t("קצב ${Format.pace(Format.avgPace(w.durationMs, w.distanceM))}", "pace ${Format.pace(Format.avgPace(w.durationMs, w.distanceM))}")
             )
-            if (options.heartRate) w.avgHr?.let { parts += "דופק ממוצע $it" + (w.maxHr?.let { m -> " (מרבי $m)" } ?: "") }
-            Training.cadence(w)?.let { parts += "$it צעדים לדקה" }
-            if (w.elevationGainM >= 5) parts += "טיפוס ${w.elevationGainM.roundToInt()} מ'"
-            w.feelsC?.let { parts += "מורגש ${it.roundToInt()}°" }
-            parts += "עומס ${Training.load(w, maxHr).value.roundToInt()}"
+            if (options.heartRate) w.avgHr?.let {
+                parts += t("דופק ממוצע $it", "avg HR $it bpm") + (w.maxHr?.let { m -> t(" (מרבי $m)", " (max $m)") } ?: "")
+            }
+            Training.cadence(w)?.let { parts += t("$it צעדים לדקה", "$it steps/min") }
+            if (w.elevationGainM >= 5) parts += t("טיפוס ${w.elevationGainM.roundToInt()} מ'", "climb ${w.elevationGainM.roundToInt()} m")
+            w.feelsC?.let { parts += t("מורגש ${it.roundToInt()}°", "feels like ${it.roundToInt()}°") }
+            parts += t("עומס ${Training.load(w, maxHr).value.roundToInt()}", "load ${Training.load(w, maxHr).value.roundToInt()}")
             appendLine(parts.joinToString(" · "))
         }
-        if (sorted.isEmpty()) appendLine("אין עדיין אימונים.")
+        if (sorted.isEmpty()) appendLine(t("אין עדיין אימונים.", "No workouts yet."))
     }
 
     private fun fmt1(v: Double) = String.format(java.util.Locale.US, "%.1f", v)
@@ -126,6 +143,6 @@ object AiCoach {
             type = "text/plain"
             putExtra(Intent.EXTRA_TEXT, text)
         }
-        context.startActivity(Intent.createChooser(send, "שליחה ל-AI").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        context.startActivity(Intent.createChooser(send, t("שליחה ל-AI", "Send to AI")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 }

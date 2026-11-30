@@ -1,5 +1,6 @@
 package com.example.walkrun.ui
 
+import com.example.walkrun.util.t
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -41,25 +42,25 @@ import kotlin.math.roundToInt
 @Composable
 fun AchievementsScreen(app: WalkRunApp, onBack: () -> Unit) {
     val workouts by app.workouts.all.collectAsStateWithLifecycle(initialValue = emptyList())
-    val t = remember(workouts) { Achievements.totals(workouts) }
-    val earned = Achievements.ALL.filter { it.value(t) >= it.target }
+    val totals = remember(workouts) { Achievements.totals(workouts) }
+    val earned = Achievements.ALL.filter { it.value(totals) >= it.target }
     Scaffold(topBar = {
-        TopAppBar(title = { Text("🏅 הישגים") }, navigationIcon = { TextButton(onClick = onBack) { Text("חזרה") } })
+        TopAppBar(title = { Text(t("🏅 הישגים", "🏅 Badges")) }, navigationIcon = { TextButton(onClick = onBack) { Text(t("חזרה", "Back")) } })
     }) { padding ->
         Column(
             Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text("${earned.size} מתוך ${Achievements.ALL.size} הישגים", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text(t("${earned.size} מתוך ${Achievements.ALL.size} הישגים", "${earned.size} of ${Achievements.ALL.size} badges"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             LinearProgressIndicator(
                 progress = { earned.size / Achievements.ALL.size.toFloat() },
                 modifier = Modifier.fillMaxWidth().height(8.dp), strokeCap = StrokeCap.Round, drawStopIndicator = {}
             )
             // Earned first, then the closest to being earned.
-            val order = Achievements.ALL.sortedWith(compareByDescending<Badge> { it.value(t) >= it.target }.thenByDescending { Achievements.progress(it, t) })
+            val order = Achievements.ALL.sortedWith(compareByDescending<Badge> { it.value(totals) >= it.target }.thenByDescending { Achievements.progress(it, totals) })
             order.chunked(2).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    row.forEach { b -> BadgeTile(b, t, Modifier.weight(1f)) }
+                    row.forEach { b -> BadgeTile(b, totals, Modifier.weight(1f)) }
                     if (row.size == 1) Spacer(Modifier.weight(1f))
                 }
             }
@@ -68,8 +69,8 @@ fun AchievementsScreen(app: WalkRunApp, onBack: () -> Unit) {
 }
 
 @Composable
-private fun BadgeTile(b: Badge, t: Achievements.Totals, modifier: Modifier) {
-    val done = b.value(t) >= b.target
+private fun BadgeTile(b: Badge, totals: Achievements.Totals, modifier: Modifier) {
+    val done = b.value(totals) >= b.target
     Card(
         modifier,
         colors = if (done) CardDefaults.cardColors(containerColor = Color(0xFFFFF3C4), contentColor = Color(0xFF3A2E00))
@@ -82,11 +83,11 @@ private fun BadgeTile(b: Badge, t: Achievements.Totals, modifier: Modifier) {
             Text(b.about, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
             if (!done) {
                 LinearProgressIndicator(
-                    progress = { Achievements.progress(b, t) },
+                    progress = { Achievements.progress(b, totals) },
                     modifier = Modifier.fillMaxWidth().height(6.dp), strokeCap = StrokeCap.Round, drawStopIndicator = {}
                 )
-                Text("${(Achievements.progress(b, t) * 100).roundToInt()}%", style = MaterialTheme.typography.labelSmall)
-            } else Text("✓ הושג", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                Text("${(Achievements.progress(b, totals) * 100).roundToInt()}%", style = MaterialTheme.typography.labelSmall)
+            } else Text(t("✓ הושג", "✓ Earned"), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -96,14 +97,14 @@ private fun BadgeTile(b: Badge, t: Achievements.Totals, modifier: Modifier) {
 fun NewBadgesCard(app: WalkRunApp, w: WorkoutEntity) {
     val all by app.workouts.all.collectAsStateWithLifecycle(initialValue = emptyList())
     if (all.none { it.id == w.id }) return
-    val fresh = remember(all, w.id) { Achievements.newIn(w, all) }
+    val fresh = remember(all, w.id, com.example.walkrun.util.Lang.choice) { Achievements.newIn(w, all) }
     if (fresh.isEmpty()) return
     Card(
         Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF3C4), contentColor = Color(0xFF3A2E00))
     ) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("🏅 הישג חדש!", fontWeight = FontWeight.Bold)
+            Text(t("🏅 הישג חדש!", "🏅 New badge!"), fontWeight = FontWeight.Bold)
             fresh.forEach { Text("${it.icon} ${it.title} – ${it.about}") }
         }
     }

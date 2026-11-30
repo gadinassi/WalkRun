@@ -168,21 +168,21 @@ private fun Screen(s: WatchActivity.State, send: (String) -> Unit) {
         if (s.status == "IDLE" || s.status == "SAVING") {
             Text("WalkRun", fontWeight = FontWeight.Bold, fontSize = 18.sp)
             Text(
-                if (s.status == "SAVING") "שומר את האימון..." else "התחל אימון באפליקציה בטלפון. הנתונים יופיעו כאן.",
+                if (s.status == "SAVING") t("שומר את האימון...", "Saving the workout...") else t("התחל אימון באפליקציה בטלפון. הנתונים יופיעו כאן.", "Start a workout in the phone app. The data will appear here."),
                 textAlign = TextAlign.Center,
                 fontSize = 13.sp
             )
             return@Column
         }
         if (s.interval.isNotEmpty()) {
-            Text(s.interval, fontSize = 12.sp, color = if (s.interval.startsWith("ריצה")) Color(0xFFFF6E6E) else Color(0xFF7CD992))
+            Text(s.interval, fontSize = 12.sp, color = if (s.interval.startsWith("ריצה") || s.interval.startsWith("Run", ignoreCase = true)) Color(0xFFFF6E6E) else Color(0xFF7CD992))
         }
         Text(s.time, fontSize = 34.sp, fontWeight = FontWeight.Bold)
-        Text("${s.km} ק\"מ", fontSize = 20.sp)
-        Text("קצב ${s.pace} · ממוצע ${s.avg}", fontSize = 12.sp)
+        Text(t("${s.km} ק\"מ", "${s.km} km"), fontSize = 20.sp)
+        Text(t("קצב ${s.pace} · ממוצע ${s.avg}", "Pace ${s.pace} · Avg ${s.avg}"), fontSize = 12.sp)
         s.hr?.let { Text("❤ $it", fontSize = 14.sp, color = Color(0xFFFF6E6E)) }
         if (s.nav.isNotEmpty()) Text(s.nav, fontSize = 11.sp, textAlign = TextAlign.Center)
-        if (s.status == "PAUSED") Text(if (s.auto) "עצירה אוטומטית" else "מושהה", fontSize = 12.sp, color = Color(0xFFF9A825))
+        if (s.status == "PAUSED") Text(if (s.auto) t("עצירה אוטומטית", "Auto-paused") else t("מושהה", "Paused"), fontSize = 12.sp, color = Color(0xFFF9A825))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             val paused = s.status == "PAUSED"
             Button(
@@ -199,7 +199,7 @@ private fun Screen(s: WatchActivity.State, send: (String) -> Unit) {
                 modifier = Modifier.size(ButtonDefaults.SmallButtonSize)
             ) { Text(if (confirmStop) "✓" else "■") }
         }
-        if (confirmStop) Text("לחץ שוב לסיום", fontSize = 11.sp)
+        if (confirmStop) Text(t("לחץ שוב לסיום", "Tap again to finish"), fontSize = 11.sp)
     }
     LaunchedEffect(confirmStop) {
         if (confirmStop) { delay(3000); confirmStop = false }

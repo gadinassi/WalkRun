@@ -1,5 +1,6 @@
 package com.example.walkrun.data
 
+import com.example.walkrun.util.t
 import kotlin.math.pow
 
 /**
@@ -32,10 +33,10 @@ object Training {
 
     /** Words for the load of one workout. */
     fun loadLabel(v: Double): String = when {
-        v < 50 -> "קל"
-        v < 120 -> "בינוני"
-        v < 200 -> "גבוה"
-        else -> "גבוה מאוד"
+        v < 50 -> t("קל", "Easy")
+        v < 120 -> t("בינוני", "Moderate")
+        v < 200 -> t("גבוה", "High")
+        else -> t("גבוה מאוד", "Very high")
     }
 
     data class Status(
@@ -63,13 +64,13 @@ object Training {
         val avgWorkout = if (n > 0) month / n else 0.0
         val hardYesterday = lastDay >= 120 && lastDay >= avgWorkout * 1.4
         val advice = when {
-            ratio != null && ratio > 1.5 -> "עומס חריג השבוע לעומת הרגיל. כדאי יום מנוחה או הליכה קלה וקצרה."
-            hardYesterday -> "אימון קשה ב-24 השעות האחרונות. היום כדאי אימון קל או מנוחה."
-            ratio != null && ratio > 1.3 -> "העומס עולה מהר. כדאי שהאימון הבא יהיה קל."
-            ratio != null && ratio < 0.8 -> "עומס נמוך מהרגיל. אפשר להגביר בהדרגה."
-            ratio != null -> "עומס מאוזן. אפשר להמשיך כרגיל."
-            week == 0.0 -> "אין אימונים בשבוע האחרון."
-            else -> "צריך שבועיים של אימונים כדי להשוות לעומס הרגיל."
+            ratio != null && ratio > 1.5 -> t("עומס חריג השבוע לעומת הרגיל. כדאי יום מנוחה או הליכה קלה וקצרה.", "Unusually high load this week. Take a rest day or a short, easy walk.")
+            hardYesterday -> t("אימון קשה ב-24 השעות האחרונות. היום כדאי אימון קל או מנוחה.", "Hard workout in the last 24 hours. Go easy or rest today.")
+            ratio != null && ratio > 1.3 -> t("העומס עולה מהר. כדאי שהאימון הבא יהיה קל.", "Load is rising fast. Make your next workout an easy one.")
+            ratio != null && ratio < 0.8 -> t("עומס נמוך מהרגיל. אפשר להגביר בהדרגה.", "Load is lower than usual. You can build up gradually.")
+            ratio != null -> t("עומס מאוזן. אפשר להמשיך כרגיל.", "Balanced load. Keep going as usual.")
+            week == 0.0 -> t("אין אימונים בשבוע האחרון.", "No workouts in the last week.")
+            else -> t("צריך שבועיים של אימונים כדי להשוות לעומס הרגיל.", "Two weeks of workouts are needed to compare with your usual load.")
         }
         return Status(week, usual, ratio, lastDay, advice)
     }

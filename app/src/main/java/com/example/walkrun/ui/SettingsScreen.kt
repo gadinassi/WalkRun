@@ -51,6 +51,7 @@ import com.example.walkrun.report.DriveBackup
 import com.example.walkrun.report.WalkRunWidget
 import com.example.walkrun.report.GoogleAccess
 import com.example.walkrun.util.Format
+import com.example.walkrun.util.Lang
 import com.example.walkrun.util.TimeText
 import androidx.compose.material3.AlertDialog
 import androidx.health.connect.client.PermissionController
@@ -78,6 +79,7 @@ import androidx.compose.material3.rememberDatePickerState
 import java.time.LocalDate
 import java.time.Period
 import java.time.format.DateTimeFormatter
+import com.example.walkrun.util.t
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -136,7 +138,7 @@ fun SettingsScreen(app: WalkRunApp, onBack: () -> Unit, onSignedOut: () -> Unit,
             scope.launch { next(auth.value) }
         } else {
             driveBusy = null
-            Toast.makeText(context, "האישור ל-Google Drive בוטל.", Toast.LENGTH_LONG).show()
+            Toast.makeText(context, t("האישור ל-Google Drive בוטל.", "Google Drive approval was cancelled."), Toast.LENGTH_LONG).show()
         }
     }
 
@@ -144,7 +146,7 @@ fun SettingsScreen(app: WalkRunApp, onBack: () -> Unit, onSignedOut: () -> Unit,
     fun withDrive(busyText: String, action: suspend (String) -> Unit) {
         val email = account?.email?.takeIf { it != Account.GUEST.email && it.contains('@') }
         if (email == null) {
-            Toast.makeText(context, "יש להתחבר עם Google קודם.", Toast.LENGTH_LONG).show()
+            Toast.makeText(context, t("יש להתחבר עם Google קודם.", "Please sign in with Google first."), Toast.LENGTH_LONG).show()
             return
         }
         driveBusy = busyText
@@ -153,7 +155,7 @@ fun SettingsScreen(app: WalkRunApp, onBack: () -> Unit, onSignedOut: () -> Unit,
                 action(token)
             } catch (e: Exception) {
                 Log.w("DriveBackup", "Drive action failed", e)
-                Toast.makeText(context, "הפעולה נכשלה: ${e.message?.take(120)}", Toast.LENGTH_LONG).show()
+                Toast.makeText(context, t("הפעולה נכשלה: ${e.message?.take(120)}", "The action failed: ${e.message?.take(120)}"), Toast.LENGTH_LONG).show()
             } finally {
                 driveBusy = null
             }
@@ -170,7 +172,7 @@ fun SettingsScreen(app: WalkRunApp, onBack: () -> Unit, onSignedOut: () -> Unit,
             } catch (e: Exception) {
                 driveBusy = null
                 Log.w("DriveBackup", "Authorize failed", e)
-                Toast.makeText(context, "ההרשאה נכשלה: ${e.message?.take(120)}", Toast.LENGTH_LONG).show()
+                Toast.makeText(context, t("ההרשאה נכשלה: ${e.message?.take(120)}", "Authorization failed: ${e.message?.take(120)}"), Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -182,10 +184,10 @@ fun SettingsScreen(app: WalkRunApp, onBack: () -> Unit, onSignedOut: () -> Unit,
             scope.launch {
                 app.settings.setHealthConnect(true)
                 val n = HealthSync.writeAll(app)
-                Toast.makeText(context, "Health Connect מחובר. נכתבו $n אימונים.", Toast.LENGTH_LONG).show()
+                Toast.makeText(context, t("Health Connect מחובר. נכתבו $n אימונים.", "Health Connect connected. $n workouts written."), Toast.LENGTH_LONG).show()
             }
         } else {
-            Toast.makeText(context, "לא ניתנה הרשאה ל-Health Connect.", Toast.LENGTH_LONG).show()
+            Toast.makeText(context, t("לא ניתנה הרשאה ל-Health Connect.", "Health Connect permission was not granted."), Toast.LENGTH_LONG).show()
         }
     }
 
@@ -233,9 +235,9 @@ fun SettingsScreen(app: WalkRunApp, onBack: () -> Unit, onSignedOut: () -> Unit,
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(section?.let { "${it.icon} ${it.title}" } ?: "הגדרות") },
+                title = { Text(section?.let { "${it.icon} ${it.title}" } ?: t("הגדרות", "Settings")) },
                 navigationIcon = {
-                    TextButton(onClick = { if (section != null) section = null else onBack() }) { Text("חזרה") }
+                    TextButton(onClick = { if (section != null) section = null else onBack() }) { Text(t("חזרה", "Back")) }
                 }
             )
         }
@@ -247,31 +249,35 @@ fun SettingsScreen(app: WalkRunApp, onBack: () -> Unit, onSignedOut: () -> Unit,
                 Modifier.padding(padding),
                 summary = { s ->
                     when (s) {
-                        SettingsSection.PROFILE -> "גובה $height · משקל $weight · גיל ${Period.between(birth, LocalDate.now()).years}"
+                        SettingsSection.PROFILE -> t(
+                            "גובה $height · משקל $weight · גיל ${Period.between(birth, LocalDate.now()).years}",
+                            "Height $height · Weight $weight · Age ${Period.between(birth, LocalDate.now()).years}"
+                        )
                         SettingsSection.TRAINING -> listOfNotNull(
-                            if (autoPause) "השהיה אוטומטית" else null,
-                            if (paceAlert) "התראת קצב" else null
-                        ).joinToString(" · ").ifEmpty { "נעליים, השהיה אוטומטית, התראת קצב" }
-                        SettingsSection.INTERVALS -> if (!intervalsOn) "כבוי"
-                            else if (ivByTime) "לפי זמן: $ivTotalMin דק', ריצה $workTime"
-                            else "$repeats × ריצה $workTime / הליכה $restTime"
-                        SettingsSection.HEART -> "רצועת דופק Bluetooth"
-                        SettingsSection.VOICE -> if (!annEnabled) "כבוי" else listOfNotNull(
-                            if (annByDistance) "כל $annDistance ק\"מ" else null,
-                            if (annByTime) "כל $annTime דק'" else null,
-                            if (kmSummary) "סיכום לכל ק\"מ" else null
+                            if (autoPause) t("השהיה אוטומטית", "Auto-pause") else null,
+                            if (paceAlert) t("התראת קצב", "Pace alert") else null
+                        ).joinToString(" · ").ifEmpty { t("נעליים, השהיה אוטומטית, התראת קצב", "Shoes, auto-pause, pace alert") }
+                        SettingsSection.INTERVALS -> if (!intervalsOn) t("כבוי", "Off")
+                            else if (ivByTime) t("לפי זמן: $ivTotalMin דק', ריצה $workTime", "By time: $ivTotalMin min, run $workTime")
+                            else t("$repeats × ריצה $workTime / הליכה $restTime", "$repeats × run $workTime / walk $restTime")
+                        SettingsSection.HEART -> t("רצועת דופק Bluetooth", "Bluetooth heart rate strap")
+                        SettingsSection.VOICE -> if (!annEnabled) t("כבוי", "Off") else listOfNotNull(
+                            if (annByDistance) t("כל $annDistance ק\"מ", "Every $annDistance km") else null,
+                            if (annByTime) t("כל $annTime דק'", "Every $annTime min") else null,
+                            if (kmSummary) t("סיכום לכל ק\"מ", "Summary every km") else null
                         ).joinToString(" · ")
-                        SettingsSection.GOALS -> "שבועי $goalKm ק\"מ · חודשי $monthGoalKm ק\"מ" +
-                            (if (repWeekly || repImprove) " · דוחות במייל" else "")
+                        SettingsSection.GOALS -> t("שבועי $goalKm ק\"מ · חודשי $monthGoalKm ק\"מ", "Weekly $goalKm km · Monthly $monthGoalKm km") +
+                            (if (repWeekly || repImprove) t(" · דוחות במייל", " · Email reports") else "")
                         SettingsSection.CONNECT -> listOf(
-                            "Health Connect ${if (healthOn) "מחובר" else "כבוי"}",
-                            "גיבוי ${if (driveOn) "פעיל" else "כבוי"}"
+                            if (healthOn) t("Health Connect מחובר", "Health Connect on") else t("Health Connect כבוי", "Health Connect off"),
+                            if (driveOn) t("גיבוי פעיל", "Backup on") else t("גיבוי כבוי", "Backup off")
                         ).joinToString(" · ")
-                        SettingsSection.DISPLAY -> display.theme.label + if (display.keepScreenOn) " · מסך דלוק באימון" else ""
-                        SettingsSection.ACCOUNT -> account?.takeIf { it != Account.GUEST }?.email ?: "לא מחובר"
-                        SettingsSection.FEEDBACK -> "רעיון, תקלה או מחמאה – נשמח לשמוע"
-                        SettingsSection.SHARE -> "המלצה לחברים ב-WhatsApp, במייל או בכל אפליקציה"
-                        SettingsSection.ABOUT -> "גרסה ${com.example.walkrun.BuildConfig.VERSION_NAME}"
+                        SettingsSection.DISPLAY -> display.theme.label + " · " + languageLabel(Lang.choice) +
+                            if (display.keepScreenOn) t(" · מסך דלוק באימון", " · Screen on during workout") else ""
+                        SettingsSection.ACCOUNT -> account?.takeIf { it != Account.GUEST }?.email ?: t("לא מחובר", "Not signed in")
+                        SettingsSection.FEEDBACK -> t("רעיון, תקלה או מחמאה – נשמח לשמוע", "Idea, bug or compliment – we'd love to hear it")
+                        SettingsSection.SHARE -> t("המלצה לחברים ב-WhatsApp, במייל או בכל אפליקציה", "Recommend to friends via WhatsApp, email or any app")
+                        SettingsSection.ABOUT -> t("גרסה ${com.example.walkrun.BuildConfig.VERSION_NAME}", "Version ${com.example.walkrun.BuildConfig.VERSION_NAME}")
                     }
                 },
                 // Share opens the share sheet directly; the other topics open their page.
@@ -284,8 +290,8 @@ fun SettingsScreen(app: WalkRunApp, onBack: () -> Unit, onSignedOut: () -> Unit,
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             if (sec == SettingsSection.PROFILE) {
-            NumberField("גובה (ס\"מ)", height, min = 100.0, max = 230.0) { height = it }
-            NumberField("משקל (ק\"ג)", weight, decimal = true, step = 0.5, min = 30.0, max = 250.0) { weight = it }
+            NumberField(t("גובה (ס\"מ)", "Height (cm)"), height, min = 100.0, max = 230.0) { height = it }
+            NumberField(t("משקל (ק\"ג)", "Weight (kg)"), weight, decimal = true, step = 0.5, min = 30.0, max = 250.0) { weight = it }
             ExternalWeightRow(app) { weight = it.toString() }
             // Read-only field. A tap opens the calendar.
             Box(Modifier.fillMaxWidth()) {
@@ -293,20 +299,20 @@ fun SettingsScreen(app: WalkRunApp, onBack: () -> Unit, onSignedOut: () -> Unit,
                     value = birth.format(BIRTH_FORMAT),
                     onValueChange = {},
                     readOnly = true,
-                    label = { Text("תאריך לידה") },
-                    supportingText = { Text("גיל: ${Period.between(birth, LocalDate.now()).years}") },
+                    label = { Text(t("תאריך לידה", "Date of birth")) },
+                    supportingText = { Text(t("גיל: ${Period.between(birth, LocalDate.now()).years}", "Age: ${Period.between(birth, LocalDate.now()).years}")) },
                     trailingIcon = { Icon(Icons.Filled.DateRange, contentDescription = null) },
                     modifier = Modifier.fillMaxWidth()
                 )
                 Box(Modifier.matchParentSize().clickable { pickBirth = true })
             }
-            Text("מין")
+            Text(t("מין", "Sex"))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 RadioButton(selected = sex == Sex.MALE, onClick = { sex = Sex.MALE })
-                Text("זכר")
+                Text(t("זכר", "Male"))
                 Spacer(Modifier.width(24.dp))
                 RadioButton(selected = sex == Sex.FEMALE, onClick = { sex = Sex.FEMALE })
-                Text("נקבה")
+                Text(t("נקבה", "Female"))
             }
             }
 
@@ -322,62 +328,72 @@ fun SettingsScreen(app: WalkRunApp, onBack: () -> Unit, onSignedOut: () -> Unit,
                     Spacer(Modifier.width(8.dp))
                 }
             }
+            Text(t("שפה", "Language"), style = MaterialTheme.typography.titleSmall)
+            listOf(Lang.AUTO, Lang.HE, Lang.EN).forEach { l ->
+                Row(
+                    Modifier.fillMaxWidth().clickable { Lang.set(context, l) },
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    RadioButton(selected = Lang.choice == l, onClick = { Lang.set(context, l) })
+                    Text(languageLabel(l, long = true))
+                }
+            }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(
                     checked = display.keepScreenOn,
                     onCheckedChange = { on -> scope.launch { app.settings.saveDisplay(display.copy(keepScreenOn = on)) } }
                 )
-                Text("מסך דלוק בזמן אימון")
+                Text(t("מסך דלוק בזמן אימון", "Keep screen on during workouts"))
             }
-            Text("השינויים כאן נשמרים מיד.", style = MaterialTheme.typography.bodySmall)
+            Text(t("השינויים כאן נשמרים מיד.", "Changes here are saved immediately."), style = MaterialTheme.typography.bodySmall)
             }
 
             if (sec == SettingsSection.TRAINING) {
-            OutlinedButton(onClick = onShoes, modifier = Modifier.fillMaxWidth()) { Text("👟 נעליים ומעקב בלאי ›") }
+            OutlinedButton(onClick = onShoes, modifier = Modifier.fillMaxWidth()) { Text(t("👟 נעליים ומעקב בלאי ›", "👟 Shoes and wear tracking ›")) }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(checked = autoPause, onCheckedChange = { autoPause = it })
-                Text("השהיה אוטומטית בעצירה (רמזור, מנוחה)")
+                Text(t("השהיה אוטומטית בעצירה (רמזור, מנוחה)", "Auto-pause when you stop (traffic light, rest)"))
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(checked = paceAlert, onCheckedChange = { paceAlert = it })
-                Text("התראת קצב")
+                Text(t("התראת קצב", "Pace alert"))
             }
             if (paceAlert) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Box(Modifier.weight(1f)) { TimeField("איטי מ- (דק':שנ')", slowPace, stepSec = 5, minSec = 120, maxSec = 1800) { slowPace = it } }
-                    Box(Modifier.weight(1f)) { TimeField("מהיר מ- (דק':שנ')", fastPace, stepSec = 5, minSec = 120, maxSec = 1800) { fastPace = it } }
+                    Box(Modifier.weight(1f)) { TimeField(t("איטי מ- (דק':שנ')", "Slower than (min:sec)"), slowPace, stepSec = 5, minSec = 120, maxSec = 1800) { slowPace = it } }
+                    Box(Modifier.weight(1f)) { TimeField(t("מהיר מ- (דק':שנ')", "Faster than (min:sec)"), fastPace, stepSec = 5, minSec = 120, maxSec = 1800) { fastPace = it } }
                 }
-                Text("קצב לקילומטר. הודעה כשהקצב יוצא מהטווח, לכל היותר פעם בדקה.", style = MaterialTheme.typography.bodySmall)
+                Text(t("קצב לקילומטר. הודעה כשהקצב יוצא מהטווח, לכל היותר פעם בדקה.", "Pace per km. You are alerted when the pace leaves the range, at most once a minute."), style = MaterialTheme.typography.bodySmall)
             }
             }
 
             if (sec == SettingsSection.INTERVALS) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(checked = intervalsOn, onCheckedChange = { intervalsOn = it })
-                Text("אינטרוולים (ריצה והליכה לסירוגין)")
+                Text(t("אינטרוולים (ריצה והליכה לסירוגין)", "Intervals (alternate running and walking)"))
             }
             if (intervalsOn) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     RadioButton(selected = !ivByTime, onClick = { ivByTime = false })
-                    Text("סבבים קבועים")
+                    Text(t("סבבים קבועים", "Fixed rounds"))
                     Spacer(Modifier.width(12.dp))
                     RadioButton(selected = ivByTime, onClick = { ivByTime = true })
-                    Text("לפי זמן כולל")
+                    Text(t("לפי זמן כולל", "By total time"))
                 }
                 if (!ivByTime) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Box(Modifier.weight(1f)) { TimeField("ריצה (דק':שנ')", workTime) { workTime = it } }
-                        Box(Modifier.weight(1f)) { TimeField("הליכה (דק':שנ')", restTime) { restTime = it } }
-                        Box(Modifier.weight(0.7f)) { NumberField("סבבים", repeats, min = 1.0, max = 50.0) { repeats = it } }
+                        Box(Modifier.weight(1f)) { TimeField(t("ריצה (דק':שנ')", "Run (min:sec)"), workTime) { workTime = it } }
+                        Box(Modifier.weight(1f)) { TimeField(t("הליכה (דק':שנ')", "Walk (min:sec)"), restTime) { restTime = it } }
+                        Box(Modifier.weight(0.7f)) { NumberField(t("סבבים", "Rounds"), repeats, min = 1.0, max = 50.0) { repeats = it } }
                     }
                 } else {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Box(Modifier.weight(1f)) { NumberField("זמן כולל (דק')", ivTotalMin, min = 10.0, max = 180.0) { ivTotalMin = it } }
-                        Box(Modifier.weight(1f)) { TimeField("ריצה (דק':שנ')", workTime, stepSec = 5) { workTime = it } }
+                        Box(Modifier.weight(1f)) { NumberField(t("זמן כולל (דק')", "Total time (min)"), ivTotalMin, min = 10.0, max = 180.0) { ivTotalMin = it } }
+                        Box(Modifier.weight(1f)) { TimeField(t("ריצה (דק':שנ')", "Run (min:sec)"), workTime, stepSec = 5) { workTime = it } }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Box(Modifier.weight(1f)) { TimeField("חימום (דק':שנ')", ivWarmup, stepSec = 30, minSec = 300, maxSec = 1800) { ivWarmup = it } }
-                        Box(Modifier.weight(1f)) { TimeField("שחרור (דק':שנ')", ivCooldown, stepSec = 30, minSec = 0, maxSec = 1800) { ivCooldown = it } }
+                        Box(Modifier.weight(1f)) { TimeField(t("חימום (דק':שנ')", "Warm-up (min:sec)"), ivWarmup, stepSec = 30, minSec = 300, maxSec = 1800) { ivWarmup = it } }
+                        Box(Modifier.weight(1f)) { TimeField(t("שחרור (דק':שנ')", "Cool-down (min:sec)"), ivCooldown, stepSec = 30, minSec = 0, maxSec = 1800) { ivCooldown = it } }
                     }
                     val preview = run {
                         val total = ivTotalMin.toIntOrNull()
@@ -389,85 +405,89 @@ fun SettingsScreen(app: WalkRunApp, onBack: () -> Unit, onSignedOut: () -> Unit,
                     }
                     Text(
                         preview?.let {
-                            "${it.repeats} סבבים: ${mmss(it.workSec)} ריצה · ${mmss(it.restSec)} הליכה. " +
-                                "חימום ${mmss(it.warmupSec)}, שחרור ${mmss(it.cooldownSec)}. סה\"כ ${mmss(it.totalSec)}."
-                        } ?: "הזמן קצר מדי לשני סבבים לפחות.",
+                            t(
+                                "${it.repeats} סבבים: ${mmss(it.workSec)} ריצה · ${mmss(it.restSec)} הליכה. " +
+                                    "חימום ${mmss(it.warmupSec)}, שחרור ${mmss(it.cooldownSec)}. סה\"כ ${mmss(it.totalSec)}.",
+                                "${it.repeats} rounds: ${mmss(it.workSec)} run · ${mmss(it.restSec)} walk. " +
+                                    "Warm-up ${mmss(it.warmupSec)}, cool-down ${mmss(it.cooldownSec)}. Total ${mmss(it.totalSec)}."
+                            )
+                        } ?: t("הזמן קצר מדי לשני סבבים לפחות.", "Too short for at least two rounds."),
                         style = MaterialTheme.typography.bodyMedium,
                         color = if (preview == null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
                     )
                 }
-                Text("האינטרוולים פועלים בכל אימון כל עוד האפשרות מסומנת. כל אימון אינטרוולים מתחיל ב-5 דקות חימום.", style = MaterialTheme.typography.bodySmall)
+                Text(t("האינטרוולים פועלים בכל אימון כל עוד האפשרות מסומנת. כל אימון אינטרוולים מתחיל ב-5 דקות חימום.", "Intervals run in every workout while this option is checked. Every interval workout starts with a 5-minute warm-up."), style = MaterialTheme.typography.bodySmall)
             }
             }
 
             if (sec == SettingsSection.HEART) {
             HeartRateSettings(app)
             Text(
-                "שעון Garmin: הדופק נכנס לאימון אחרי הסיום, דרך Health Connect (בסיכום האימון: \"ייבוא דופק מהשעון\").",
+                t("שעון Garmin: הדופק נכנס לאימון אחרי הסיום, דרך Health Connect (בסיכום האימון: \"ייבוא דופק מהשעון\").", "Garmin watch: heart rate is added to the workout after it ends, through Health Connect (in the workout summary: \"Import heart rate from watch\")."),
                 style = MaterialTheme.typography.bodySmall
             )
             }
 
             if (sec == SettingsSection.VOICE) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("הפעלה", modifier = Modifier.weight(1f))
+                Text(t("הפעלה", "On"), modifier = Modifier.weight(1f))
                 Switch(checked = annEnabled, onCheckedChange = { annEnabled = it })
             }
             // Distance and time are independent. Both can be on together.
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(checked = annByDistance, onCheckedChange = { annByDistance = it }, enabled = annEnabled)
-                Text("לפי מרחק")
+                Text(t("לפי מרחק", "By distance"))
             }
             if (annByDistance) {
-                NumberField("כל כמה ק\"מ", annDistance, decimal = true, step = 0.5, min = 0.5, max = 50.0) { annDistance = it }
+                NumberField(t("כל כמה ק\"מ", "Every how many km"), annDistance, decimal = true, step = 0.5, min = 0.5, max = 50.0) { annDistance = it }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(checked = annByTime, onCheckedChange = { annByTime = it }, enabled = annEnabled)
-                Text("לפי זמן")
+                Text(t("לפי זמן", "By time"))
             }
             if (annByTime) {
-                NumberField("כל כמה דקות", annTime, min = 1.0, max = 120.0) { annTime = it }
+                NumberField(t("כל כמה דקות", "Every how many minutes"), annTime, min = 1.0, max = 120.0) { annTime = it }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(checked = kmSummary, onCheckedChange = { kmSummary = it }, enabled = annEnabled)
-                Text("סיכום אחרי כל ק\"מ (זמן ושינוי מהק\"מ הקודם)")
+                Text(t("סיכום אחרי כל ק\"מ (זמן ושינוי מהק\"מ הקודם)", "Summary after every km (time and change from the previous km)"))
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(checked = duckMusic, onCheckedChange = { duckMusic = it })
-                Text("הנמכת מוזיקה בזמן הודעה")
+                Text(t("הנמכת מוזיקה בזמן הודעה", "Lower music during announcements"))
             }
-            Text("שינוי בהודעות משפיע על האימון הבא, לא על אימון פעיל.", style = MaterialTheme.typography.bodySmall)
+            Text(t("שינוי בהודעות משפיע על האימון הבא, לא על אימון פעיל.", "Changes apply from the next workout, not to an active one."), style = MaterialTheme.typography.bodySmall)
             }
 
             if (sec == SettingsSection.GOALS) {
-            NumberField("יעד שבועי, ראשון עד שבת (ק\"מ, 0 = ללא יעד)", goalKm, decimal = true, step = 1.0, min = 0.0, max = 500.0) { goalKm = it }
-            NumberField("יעד חודשי (ק\"מ, 0 = ללא יעד)", monthGoalKm, decimal = true, step = 5.0, min = 0.0, max = 2000.0) { monthGoalKm = it }
-            NumberField("יעד צעדים יומי (0 = ללא יעד)", stepsGoal, step = 500.0, min = 0.0, max = 50000.0) { stepsGoal = it }
-            NumberField("לא לשמור אימון קצר מ- (ק\"מ)", minSaveKm, decimal = true, step = 0.1, min = 0.0, max = 20.0) { minSaveKm = it }
+            NumberField(t("יעד שבועי, ראשון עד שבת (ק\"מ, 0 = ללא יעד)", "Weekly goal, Sunday to Saturday (km, 0 = no goal)"), goalKm, decimal = true, step = 1.0, min = 0.0, max = 500.0) { goalKm = it }
+            NumberField(t("יעד חודשי (ק\"מ, 0 = ללא יעד)", "Monthly goal (km, 0 = no goal)"), monthGoalKm, decimal = true, step = 5.0, min = 0.0, max = 2000.0) { monthGoalKm = it }
+            NumberField(t("יעד צעדים יומי (0 = ללא יעד)", "Daily steps goal (0 = no goal)"), stepsGoal, step = 500.0, min = 0.0, max = 50000.0) { stepsGoal = it }
+            NumberField(t("לא לשמור אימון קצר מ- (ק\"מ)", "Don't save workouts shorter than (km)"), minSaveKm, decimal = true, step = 0.1, min = 0.0, max = 20.0) { minSaveKm = it }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(checked = repWeekly, onCheckedChange = { repWeekly = it })
-                Text("דוח שבועי במייל (יום ראשון בבוקר)")
+                Text(t("דוח שבועי במייל (יום ראשון בבוקר)", "Weekly email report (Sunday morning)"))
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(checked = repImprove, onCheckedChange = { repImprove = it })
-                Text("דוח במייל כשיש שיפור או שיא אישי")
+                Text(t("דוח במייל כשיש שיפור או שיא אישי", "Email report on an improvement or personal record"))
             }
             Text(
-                "הדוח מגיע כהתראה. לחיצה עליה פותחת מייל מוכן עם הגרפים, ושולחים בלחיצה.",
+                t("הדוח מגיע כהתראה. לחיצה עליה פותחת מייל מוכן עם הגרפים, ושולחים בלחיצה.", "The report arrives as a notification. Tapping it opens a ready email with the charts, sent with one tap."),
                 style = MaterialTheme.typography.bodySmall
             )
             OutlinedButton(
                 onClick = { scope.launch { Reports.openWeeklyEmail(context, app) } },
                 modifier = Modifier.fillMaxWidth()
-            ) { Text("שליחת הדוח השבועי עכשיו") }
+            ) { Text(t("שליחת הדוח השבועי עכשיו", "Send the weekly report now")) }
             }
 
             if (sec == SettingsSection.CONNECT) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("סנכרון ל-Health Connect")
+                    Text(t("סנכרון ל-Health Connect", "Sync to Health Connect"))
                     Text(
-                        "אימונים, מרחק, צעדים וקלוריות יופיעו גם ב-Google Fit ובאפליקציות בריאות. הדופק משעון Garmin נקרא משם.",
+                        t("אימונים, מרחק, צעדים וקלוריות יופיעו גם ב-Google Fit ובאפליקציות בריאות. הדופק משעון Garmin נקרא משם.", "Workouts, distance, steps and calories also appear in Google Fit and health apps. Heart rate from a Garmin watch is read from there."),
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
@@ -477,7 +497,7 @@ fun SettingsScreen(app: WalkRunApp, onBack: () -> Unit, onSignedOut: () -> Unit,
                         if (!on) {
                             scope.launch { app.settings.setHealthConnect(false) }
                         } else if (!HealthSync.available(context)) {
-                            Toast.makeText(context, "Health Connect לא זמין במכשיר.", Toast.LENGTH_LONG).show()
+                            Toast.makeText(context, t("Health Connect לא זמין במכשיר.", "Health Connect is not available on this device."), Toast.LENGTH_LONG).show()
                         } else {
                             healthPermission.launch(HealthSync.PERMISSIONS + HealthSync.HR_READ + HealthSync.WEIGHT_READ + HealthSync.STEPS_READ)
                         }
@@ -486,12 +506,12 @@ fun SettingsScreen(app: WalkRunApp, onBack: () -> Unit, onSignedOut: () -> Unit,
             }
             HorizontalDivider()
 
-            Text("גיבוי ל-Google Drive", style = MaterialTheme.typography.titleSmall)
+            Text(t("גיבוי ל-Google Drive", "Backup to Google Drive"), style = MaterialTheme.typography.titleSmall)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("גיבוי אוטומטי כל לילה")
+                    Text(t("גיבוי אוטומטי כל לילה", "Automatic nightly backup"))
                     Text(
-                        if (lastBackup > 0) "גיבוי אחרון: ${Format.date(lastBackup)}" else "עדיין אין גיבוי.",
+                        if (lastBackup > 0) t("גיבוי אחרון: ${Format.date(lastBackup)}", "Last backup: ${Format.date(lastBackup)}") else t("עדיין אין גיבוי.", "No backup yet."),
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
@@ -500,10 +520,10 @@ fun SettingsScreen(app: WalkRunApp, onBack: () -> Unit, onSignedOut: () -> Unit,
                     enabled = driveBusy == null,
                     onCheckedChange = { on ->
                         if (!on) scope.launch { app.settings.setDriveBackup(false) }
-                        else withDrive("מגבה...") { token ->
+                        else withDrive(t("מגבה...", "Backing up...")) { token ->
                             DriveBackup.backup(app, token)
                             app.settings.setDriveBackup(true)
-                            Toast.makeText(context, "הגיבוי הופעל ונשמר גיבוי ראשון.", Toast.LENGTH_LONG).show()
+                            Toast.makeText(context, t("הגיבוי הופעל ונשמר גיבוי ראשון.", "Backup is on, and a first backup was saved."), Toast.LENGTH_LONG).show()
                         }
                     }
                 )
@@ -512,28 +532,28 @@ fun SettingsScreen(app: WalkRunApp, onBack: () -> Unit, onSignedOut: () -> Unit,
                 OutlinedButton(
                     enabled = driveBusy == null,
                     onClick = {
-                        withDrive("מגבה...") { token ->
+                        withDrive(t("מגבה...", "Backing up...")) { token ->
                             DriveBackup.backup(app, token)
-                            Toast.makeText(context, "הגיבוי נשמר ב-Google Drive.", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, t("הגיבוי נשמר ב-Google Drive.", "Backup saved to Google Drive."), Toast.LENGTH_SHORT).show()
                         }
                     },
                     modifier = Modifier.weight(1f)
-                ) { Text("גיבוי עכשיו") }
+                ) { Text(t("גיבוי עכשיו", "Back up now")) }
                 OutlinedButton(
                     enabled = driveBusy == null && tracking.status == TrackingStatus.IDLE,
                     onClick = {
-                        withDrive("בודק גיבוי...") { token ->
+                        withDrive(t("בודק גיבוי...", "Checking backup...")) { token ->
                             val info = DriveBackup.info(token)
-                            if (info == null) Toast.makeText(context, "אין גיבוי ב-Google Drive.", Toast.LENGTH_LONG).show()
+                            if (info == null) Toast.makeText(context, t("אין גיבוי ב-Google Drive.", "No backup in Google Drive."), Toast.LENGTH_LONG).show()
                             else restoreInfo = info
                         }
                     },
                     modifier = Modifier.weight(1f)
-                ) { Text("שחזור") }
+                ) { Text(t("שחזור", "Restore")) }
             }
             driveBusy?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
             Text(
-                "הגיבוי נשמר בתיקייה מוסתרת של האפליקציה ב-Drive. WalkRun לא רואה קבצים אחרים שלך.",
+                t("הגיבוי נשמר בתיקייה מוסתרת של האפליקציה ב-Drive. WalkRun לא רואה קבצים אחרים שלך.", "The backup is kept in a hidden app folder in Drive. WalkRun cannot see your other files."),
                 style = MaterialTheme.typography.bodySmall
             )
             }
@@ -543,7 +563,7 @@ fun SettingsScreen(app: WalkRunApp, onBack: () -> Unit, onSignedOut: () -> Unit,
                 val w = weight.toDoubleOrNull()
                 val a = Period.between(birth, LocalDate.now()).years
                 val d = annDistance.toDoubleOrNull()
-                val t = annTime.toIntOrNull()
+                val tMin = annTime.toIntOrNull()
                 val m = minSaveKm.toDoubleOrNull()
                 val g = goalKm.ifBlank { "0" }.toDoubleOrNull()
                 val mg = monthGoalKm.ifBlank { "0" }.toDoubleOrNull()
@@ -558,28 +578,28 @@ fun SettingsScreen(app: WalkRunApp, onBack: () -> Unit, onSignedOut: () -> Unit,
                 val byTime = intervalsOn && ivByTime
                 // A hidden (unchecked) field is not validated. Its last valid value is kept.
                 val error = when {
-                    h == null || h !in 100..230 -> "גובה: ערך בין 100 ל-230 ס\"מ."
-                    w == null || w !in 30.0..250.0 -> "משקל: ערך בין 30 ל-250 ק\"ג."
-                    a !in 10..100 -> "תאריך לידה: הגיל צריך להיות בין 10 ל-100."
+                    h == null || h !in 100..230 -> t("גובה: ערך בין 100 ל-230 ס\"מ.", "Height: a value between 100 and 230 cm.")
+                    w == null || w !in 30.0..250.0 -> t("משקל: ערך בין 30 ל-250 ק\"ג.", "Weight: a value between 30 and 250 kg.")
+                    a !in 10..100 -> t("תאריך לידה: הגיל צריך להיות בין 10 ל-100.", "Date of birth: age must be between 10 and 100.")
                     annEnabled && !annByDistance && !annByTime && !kmSummary ->
-                        "הודעות קוליות: בחר מרחק, זמן או סיכום לכל ק\"מ."
-                    annByDistance && (d == null || d !in 0.1..50.0) -> "מרחק הודעה: ערך בין 0.1 ל-50 ק\"מ."
-                    annByTime && (t == null || t !in 1..120) -> "זמן הודעה: ערך בין 1 ל-120 דקות."
-                    m == null || m !in 0.0..20.0 -> "אימון קצר: ערך בין 0 ל-20 ק\"מ."
-                    g == null || g !in 0.0..500.0 -> "יעד שבועי: ערך בין 0 ל-500 ק\"מ."
-                    mg == null || mg !in 0.0..2000.0 -> "יעד חודשי: ערך בין 0 ל-2000 ק\"מ."
+                        t("הודעות קוליות: בחר מרחק, זמן או סיכום לכל ק\"מ.", "Voice announcements: choose distance, time or a summary every km.")
+                    annByDistance && (d == null || d !in 0.1..50.0) -> t("מרחק הודעה: ערך בין 0.1 ל-50 ק\"מ.", "Announcement distance: a value between 0.1 and 50 km.")
+                    annByTime && (tMin == null || tMin !in 1..120) -> t("זמן הודעה: ערך בין 1 ל-120 דקות.", "Announcement time: a value between 1 and 120 minutes.")
+                    m == null || m !in 0.0..20.0 -> t("אימון קצר: ערך בין 0 ל-20 ק\"מ.", "Short workout: a value between 0 and 20 km.")
+                    g == null || g !in 0.0..500.0 -> t("יעד שבועי: ערך בין 0 ל-500 ק\"מ.", "Weekly goal: a value between 0 and 500 km.")
+                    mg == null || mg !in 0.0..2000.0 -> t("יעד חודשי: ערך בין 0 ל-2000 ק\"מ.", "Monthly goal: a value between 0 and 2000 km.")
                     paceAlert && (slow == null || fast == null || slow !in 120..1800 || fast !in 120..1800) ->
-                        "התראת קצב: כתוב קצב בצורה 8:00, בין 2:00 ל-30:00."
-                    paceAlert && fast!! >= slow!! -> "התראת קצב: הקצב המהיר צריך להיות קטן מהאיטי."
-                    byTime && (ivTotal == null || ivTotal !in 10..180) -> "אינטרוולים: זמן כולל בין 10 ל-180 דקות."
-                    byTime && (work == null || work !in 10..3600) -> "אינטרוולים: זמן ריצה בצורה 0:45, בין 0:10 ל-60:00."
+                        t("התראת קצב: כתוב קצב בצורה 8:00, בין 2:00 ל-30:00.", "Pace alert: enter a pace like 8:00, between 2:00 and 30:00.")
+                    paceAlert && fast!! >= slow!! -> t("התראת קצב: הקצב המהיר צריך להיות קטן מהאיטי.", "Pace alert: the fast pace must be lower than the slow pace.")
+                    byTime && (ivTotal == null || ivTotal !in 10..180) -> t("אינטרוולים: זמן כולל בין 10 ל-180 דקות.", "Intervals: total time between 10 and 180 minutes.")
+                    byTime && (work == null || work !in 10..3600) -> t("אינטרוולים: זמן ריצה בצורה 0:45, בין 0:10 ל-60:00.", "Intervals: run time like 0:45, between 0:10 and 60:00.")
                     byTime && (wu == null || cd == null || wu !in 300..1800 || cd !in 0..1800) ->
-                        "אינטרוולים: חימום 5:00 עד 30:00, שחרור עד 30:00."
+                        t("אינטרוולים: חימום 5:00 עד 30:00, שחרור עד 30:00.", "Intervals: warm-up 5:00 to 30:00, cool-down up to 30:00.")
                     byTime && IntervalPlanner.plan(ivTotal!! * 60, work!!, wu!!, cd!!) == null ->
-                        "אינטרוולים: הזמן הכולל קצר מדי לשני סבבים לפחות."
+                        t("אינטרוולים: הזמן הכולל קצר מדי לשני סבבים לפחות.", "Intervals: total time is too short for at least two rounds.")
                     intervalsOn && !ivByTime && (work == null || rest == null || work !in 10..3600 || rest !in 10..3600) ->
-                        "אינטרוולים: זמנים בצורה 2:00, בין 0:10 ל-60:00."
-                    intervalsOn && !ivByTime && (rep == null || rep !in 1..50) -> "אינטרוולים: מספר סבבים בין 1 ל-50."
+                        t("אינטרוולים: זמנים בצורה 2:00, בין 0:10 ל-60:00.", "Intervals: times like 2:00, between 0:10 and 60:00.")
+                    intervalsOn && !ivByTime && (rep == null || rep !in 1..50) -> t("אינטרוולים: מספר סבבים בין 1 ל-50.", "Intervals: number of rounds between 1 and 50.")
                     else -> null
                 }
                 if (error != null) {
@@ -595,7 +615,7 @@ fun SettingsScreen(app: WalkRunApp, onBack: () -> Unit, onSignedOut: () -> Unit,
                             byDistance = annByDistance,
                             byTime = annByTime,
                             distanceKm = d?.takeIf { it in 0.1..50.0 } ?: defaults.distanceKm,
-                            timeMin = t?.takeIf { it in 1..120 } ?: defaults.timeMin,
+                            timeMin = tMin?.takeIf { it in 1..120 } ?: defaults.timeMin,
                             duckMusic = duckMusic,
                             kmSummary = kmSummary
                         )
@@ -623,10 +643,10 @@ fun SettingsScreen(app: WalkRunApp, onBack: () -> Unit, onSignedOut: () -> Unit,
                     ))
                     app.settings.setDailyStepsGoal((stepsGoal.toIntOrNull() ?: 0).coerceIn(0, 50000))
                     WalkRunWidget.refresh(context)
-                    Toast.makeText(context, "ההגדרות נשמרו.", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, t("ההגדרות נשמרו.", "Settings saved."), Toast.LENGTH_SHORT).show()
                     section = null
                 }
-            }, modifier = Modifier.fillMaxWidth()) { Text("שמירה") }
+            }, modifier = Modifier.fillMaxWidth()) { Text(t("שמירה", "Save")) }
 
             if (sec == SettingsSection.ABOUT) AboutSection()
             if (sec == SettingsSection.FEEDBACK) FeedbackSection()
@@ -634,8 +654,8 @@ fun SettingsScreen(app: WalkRunApp, onBack: () -> Unit, onSignedOut: () -> Unit,
             if (sec == SettingsSection.ACCOUNT) {
             val isGuest = account == null || account == Account.GUEST
             Text(
-                if (isGuest) "לא מחובר. הנתונים נשמרים במכשיר."
-                else "מחובר כ: ${account?.name} (${account?.email})"
+                if (isGuest) t("לא מחובר. הנתונים נשמרים במכשיר.", "Not signed in. Your data is stored on this device.")
+                else t("מחובר כ: ${account?.name} (${account?.email})", "Signed in as: ${account?.name} (${account?.email})")
             )
             // A guest can always connect a Google account later. The saved workouts stay.
             if (isGuest) {
@@ -649,17 +669,17 @@ fun SettingsScreen(app: WalkRunApp, onBack: () -> Unit, onSignedOut: () -> Unit,
                             val signedIn = result.getOrNull()
                             if (signedIn != null) {
                                 app.settings.saveAccount(signedIn)
-                                Toast.makeText(context, "התחברת כ-${signedIn.name}.", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, t("התחברת כ-${signedIn.name}.", "Signed in as ${signedIn.name}."), Toast.LENGTH_SHORT).show()
                             } else {
                                 val e = result.exceptionOrNull()
                                 signInError = if (e is SignInCancelledException) null
-                                else e?.message ?: "ההתחברות נכשלה."
+                                else e?.message ?: t("ההתחברות נכשלה.", "Sign-in failed.")
                             }
                             signingIn = false
                         }
                     },
                     modifier = Modifier.fillMaxWidth()
-                ) { Text(if (signingIn) "מתחבר..." else "התחברות עם Google") }
+                ) { Text(if (signingIn) t("מתחבר...", "Signing in...") else t("התחברות עם Google", "Sign in with Google")) }
                 signInError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
 
@@ -675,9 +695,9 @@ fun SettingsScreen(app: WalkRunApp, onBack: () -> Unit, onSignedOut: () -> Unit,
                 },
                 enabled = !workoutActive,
                 modifier = Modifier.fillMaxWidth()
-            ) { Text("התנתקות") }
+            ) { Text(t("התנתקות", "Sign out")) }
             if (workoutActive && !isGuest) {
-                Text("יש לסיים את האימון הפעיל לפני התנתקות.", style = MaterialTheme.typography.bodySmall)
+                Text(t("יש לסיים את האימון הפעיל לפני התנתקות.", "Finish the active workout before signing out."), style = MaterialTheme.typography.bodySmall)
             }
             }
         }
@@ -686,20 +706,24 @@ fun SettingsScreen(app: WalkRunApp, onBack: () -> Unit, onSignedOut: () -> Unit,
     restoreInfo?.let { info ->
         AlertDialog(
             onDismissRequest = { restoreInfo = null },
-            title = { Text("לשחזר מהגיבוי?") },
+            title = { Text(t("לשחזר מהגיבוי?", "Restore from backup?")) },
             text = {
                 Text(
-                    "הגיבוי מ-${info.modifiedTime.take(16).replace('T', ' ')} (UTC) יחליף את כל האימונים וההגדרות " +
-                        "שבטלפון עכשיו. אימונים שנשמרו אחרי הגיבוי יימחקו. האפליקציה תיפתח מחדש."
+                    t(
+                        "הגיבוי מ-${info.modifiedTime.take(16).replace('T', ' ')} (UTC) יחליף את כל האימונים וההגדרות " +
+                            "שבטלפון עכשיו. אימונים שנשמרו אחרי הגיבוי יימחקו. האפליקציה תיפתח מחדש.",
+                        "The backup from ${info.modifiedTime.take(16).replace('T', ' ')} (UTC) will replace all workouts and settings " +
+                            "on this phone now. Workouts saved after the backup will be deleted. The app will restart."
+                    )
                 )
             },
             confirmButton = {
                 TextButton(onClick = {
                     restoreInfo = null
-                    withDrive("משחזר...") { token -> DriveBackup.restore(app, token) }
-                }) { Text("שחזור") }
+                    withDrive(t("משחזר...", "Restoring...")) { token -> DriveBackup.restore(app, token) }
+                }) { Text(t("שחזור", "Restore")) }
             },
-            dismissButton = { TextButton(onClick = { restoreInfo = null }) { Text("ביטול") } }
+            dismissButton = { TextButton(onClick = { restoreInfo = null }) { Text(t("ביטול", "Cancel")) } }
         )
     }
 
@@ -720,11 +744,11 @@ fun SettingsScreen(app: WalkRunApp, onBack: () -> Unit, onSignedOut: () -> Unit,
                 TextButton(onClick = {
                     state.selectedDateMillis?.let { birth = LocalDate.ofEpochDay(it / DAY_MS) }
                     pickBirth = false
-                }) { Text("אישור") }
+                }) { Text(t("אישור", "OK")) }
             },
-            dismissButton = { TextButton(onClick = { pickBirth = false }) { Text("ביטול") } }
+            dismissButton = { TextButton(onClick = { pickBirth = false }) { Text(t("ביטול", "Cancel")) } }
         ) {
-            DatePicker(state = state, title = { Text("תאריך לידה", Modifier.padding(start = 24.dp, top = 16.dp)) })
+            DatePicker(state = state, title = { Text(t("תאריך לידה", "Date of birth"), Modifier.padding(start = 24.dp, top = 16.dp)) })
         }
     }
 }
@@ -762,19 +786,42 @@ private fun TimeField(
 private val BIRTH_FORMAT = DateTimeFormatter.ofPattern("dd/MM/yyyy")
 
 /** Settings topics. [savable] = the page has fields saved with the Save button (others apply at once). */
-enum class SettingsSection(val icon: String, val title: String, val savable: Boolean) {
-    PROFILE("👤", "פרטים אישיים", true),
-    TRAINING("🏃", "אימון", true),
-    INTERVALS("⏱️", "אינטרוולים", true),
-    VOICE("🔊", "הודעות קוליות", true),
-    HEART("❤️", "חיישן דופק", false),
-    GOALS("🎯", "יעדים ודוחות", true),
-    CONNECT("🔗", "Health Connect וגיבוי", false),
-    DISPLAY("🎨", "תצוגה", false),
-    ACCOUNT("🔑", "חשבון", false),
-    FEEDBACK("💬", "הצעות לשיפור והערות", false),
-    SHARE("📤", "שיתוף האפליקציה", false),
-    ABOUT("ℹ️", "אודות", false)
+enum class SettingsSection(val icon: String, val savable: Boolean) {
+    PROFILE("👤", true),
+    TRAINING("🏃", true),
+    INTERVALS("⏱️", true),
+    VOICE("🔊", true),
+    HEART("❤️", false),
+    GOALS("🎯", true),
+    CONNECT("🔗", false),
+    DISPLAY("🎨", false),
+    ACCOUNT("🔑", false),
+    FEEDBACK("💬", false),
+    SHARE("📤", false),
+    ABOUT("ℹ️", false);
+
+    val title: String
+        get() = when (this) {
+            PROFILE -> t("פרטים אישיים", "Personal details")
+            TRAINING -> t("אימון", "Workout")
+            INTERVALS -> t("אינטרוולים", "Intervals")
+            VOICE -> t("הודעות קוליות", "Voice announcements")
+            HEART -> t("חיישן דופק", "Heart rate sensor")
+            GOALS -> t("יעדים ודוחות", "Goals and reports")
+            CONNECT -> t("Health Connect וגיבוי", "Health Connect and backup")
+            DISPLAY -> t("תצוגה", "Display")
+            ACCOUNT -> t("חשבון", "Account")
+            FEEDBACK -> t("הצעות לשיפור והערות", "Suggestions and feedback")
+            SHARE -> t("שיתוף האפליקציה", "Share the app")
+            ABOUT -> t("אודות", "About")
+        }
+}
+
+/** The name of an app-language choice ([Lang.AUTO], [Lang.HE], [Lang.EN]). Hebrew and English are always shown in their own language. */
+private fun languageLabel(choice: String, long: Boolean = false): String = when (choice) {
+    Lang.HE -> "עברית"
+    Lang.EN -> "English"
+    else -> if (long) t("אוטומטי (לפי הטלפון)", "Automatic (phone language)") else t("שפה אוטומטית", "Auto language")
 }
 
 /** The first settings page: one row per topic, with a short line of its current values. */
@@ -825,26 +872,32 @@ private fun ExternalWeightRow(app: com.example.walkrun.WalkRunApp, onWeight: (Do
         busy = false
         if (w != null) {
             onWeight(Math.round(w.kg * 10) / 10.0)
-            Toast.makeText(context, "המשקל עודכן: ${String.format(java.util.Locale.US, "%.1f", w.kg)} ק\"ג (${w.source}).", Toast.LENGTH_LONG).show()
+            Toast.makeText(context, t(
+                    "המשקל עודכן: ${String.format(java.util.Locale.US, "%.1f", w.kg)} ק\"ג (${w.source}).",
+                    "Weight updated: ${String.format(java.util.Locale.US, "%.1f", w.kg)} kg (${w.source})."
+                ), Toast.LENGTH_LONG).show()
         } else {
-            Toast.makeText(context, "לא נמצאה שקילה ב-Health Connect בשנה האחרונה.", Toast.LENGTH_LONG).show()
+            Toast.makeText(context, t("לא נמצאה שקילה ב-Health Connect בשנה האחרונה.", "No weigh-in found in Health Connect in the past year."), Toast.LENGTH_LONG).show()
         }
     }
 
     val ask = rememberLauncherForActivityResult(PermissionController.createRequestPermissionResultContract()) { granted ->
         if (granted.containsAll(HealthSync.WEIGHT_READ)) scope.launch { take() }
-        else Toast.makeText(context, "לא ניתנה הרשאה לקרוא משקל.", Toast.LENGTH_LONG).show()
+        else Toast.makeText(context, t("לא ניתנה הרשאה לקרוא משקל.", "Permission to read weight was not granted."), Toast.LENGTH_LONG).show()
     }
 
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
-            if (time > 0) "משקל מ-${source ?: "אפליקציה חיצונית"}, ${Format.date(time)}. מתעדכן לבד בכל שקילה חדשה."
-            else "אפשר לקבל את המשקל ממשקל חכם או מאפליקציית בריאות, דרך Health Connect.",
+            if (time > 0) t(
+                "משקל מ-${source ?: "אפליקציה חיצונית"}, ${Format.date(time)}. מתעדכן לבד בכל שקילה חדשה.",
+                "Weight from ${source ?: "an external app"}, ${Format.date(time)}. Updates automatically with every new weigh-in."
+            )
+            else t("אפשר לקבל את המשקל ממשקל חכם או מאפליקציית בריאות, דרך Health Connect.", "You can get your weight from a smart scale or health app, through Health Connect."),
             style = MaterialTheme.typography.bodySmall,
             modifier = Modifier.weight(1f)
         )
         TextButton(enabled = !busy, onClick = {
             scope.launch { if (HealthSync.canReadWeight(context)) take() else ask.launch(HealthSync.WEIGHT_READ) }
-        }) { Text(if (busy) "קורא..." else "עדכון משקל") }
+        }) { Text(if (busy) t("קורא...", "Reading...") else t("עדכון משקל", "Update weight")) }
     }
 }

@@ -1,5 +1,6 @@
 package com.example.walkrun.ui
 
+import com.example.walkrun.util.t
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -49,13 +50,17 @@ fun AiCoachCard(app: WalkRunApp, workouts: List<WorkoutEntity>) {
         colors = CardDefaults.cardColors(containerColor = Color(0xFFEDE7F6), contentColor = Color(0xFF2A1B4D))
     ) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("🤖 המלצות אימון מ-AI", fontWeight = FontWeight.Bold)
+            Text(t("🤖 המלצות אימון מ-AI", "🤖 AI training tips"), fontWeight = FontWeight.Bold)
             Text(
-                "שולחים את הנתונים שלך לאפליקציית AI (ChatGPT, Gemini, Claude...) ומקבלים הערכה ותוכנית לשבוע הבא. " +
-                    "לפני השליחה רואים בדיוק מה נשלח.",
+                t(
+                    "שולחים את הנתונים שלך לאפליקציית AI (ChatGPT, Gemini, Claude...) ומקבלים הערכה ותוכנית לשבוע הבא. " +
+                        "לפני השליחה רואים בדיוק מה נשלח.",
+                    "Send your data to an AI app (ChatGPT, Gemini, Claude...) and get an assessment and a plan for next week. " +
+                        "You see exactly what is sent before sending."
+                ),
                 style = MaterialTheme.typography.bodySmall
             )
-            Button(onClick = { open = true }, modifier = Modifier.fillMaxWidth()) { Text("הכנת הנתונים ל-AI") }
+            Button(onClick = { open = true }, modifier = Modifier.fillMaxWidth()) { Text(t("הכנת הנתונים ל-AI", "Prepare data for AI")) }
         }
     }
     if (open) AiCoachDialog(app, workouts) { open = false }
@@ -73,19 +78,19 @@ private fun AiCoachDialog(app: WalkRunApp, workouts: List<WorkoutEntity>, onClos
 
     AlertDialog(
         onDismissRequest = onClose,
-        title = { Text("מה יישלח ל-AI") },
+        title = { Text(t("מה יישלח ל-AI", "What will be sent to the AI")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = personal, onCheckedChange = { personal = it })
-                    Text("גיל, מין, גובה ומשקל")
+                    Text(t("גיל, מין, גובה ומשקל", "Age, sex, height and weight"))
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = heart, onCheckedChange = { heart = it })
-                    Text("דופק")
+                    Text(t("דופק", "Heart rate"))
                 }
                 Text(
-                    "בלי שם, מייל או מיקום. השליחה נעשית ממך, באפליקציה שתבחר.",
+                    t("בלי שם, מייל או מיקום. השליחה נעשית ממך, באפליקציה שתבחר.", "No name, email or location. You do the sending, in the app you choose."),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.outline
                 )
@@ -103,12 +108,12 @@ private fun AiCoachDialog(app: WalkRunApp, workouts: List<WorkoutEntity>, onClos
             }
         },
         confirmButton = {
-            TextButton(onClick = { AiCoach.share(context, text); onClose() }) { Text("שליחה לאפליקציית AI") }
+            TextButton(onClick = { AiCoach.share(context, text); onClose() }) { Text(t("שליחה לאפליקציית AI", "Send to an AI app")) }
         },
         dismissButton = {
             Row {
-                TextButton(onClick = { copy(context, text) }) { Text("העתקה") }
-                TextButton(onClick = onClose) { Text("ביטול") }
+                TextButton(onClick = { copy(context, text) }) { Text(t("העתקה", "Copy")) }
+                TextButton(onClick = onClose) { Text(t("ביטול", "Cancel")) }
             }
         }
     )
@@ -116,5 +121,5 @@ private fun AiCoachDialog(app: WalkRunApp, workouts: List<WorkoutEntity>, onClos
 
 private fun copy(context: Context, text: String) {
     context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("WalkRun", text))
-    Toast.makeText(context, "הועתק. אפשר להדביק בכל אפליקציית AI.", Toast.LENGTH_SHORT).show()
+    Toast.makeText(context, t("הועתק. אפשר להדביק בכל אפליקציית AI.", "Copied. You can paste it into any AI app."), Toast.LENGTH_SHORT).show()
 }

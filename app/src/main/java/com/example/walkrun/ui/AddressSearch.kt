@@ -32,11 +32,12 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.walkrun.tracking.LatLon
+import com.example.walkrun.util.Lang
+import com.example.walkrun.util.t
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
-import java.util.Locale
 import kotlin.coroutines.resume
 
 /** Address search with the phone's own geocoder (no extra service, no key). */
@@ -49,7 +50,7 @@ object AddressLookup {
      */
     suspend fun search(context: Context, query: String, near: LatLon?, max: Int = 5): List<Place> {
         if (!Geocoder.isPresent() || query.isBlank()) return emptyList()
-        val g = Geocoder(context, Locale.getDefault())
+        val g = Geocoder(context, Lang.locale)
         val local = if (near != null) find(g, query, max, near) else emptyList()
         val found = local.ifEmpty { find(g, query, max, null) }
         return found.map { a -> Place(title(a), LatLon(a.latitude, a.longitude)) }
@@ -88,7 +89,7 @@ object AddressLookup {
     /** A short name for a point (street and number, or the place), for the stops list. Null offline. */
     suspend fun nameOf(context: Context, p: LatLon): String? {
         if (!Geocoder.isPresent()) return null
-        val g = Geocoder(context, Locale.forLanguageTag("he"))
+        val g = Geocoder(context, Lang.locale)
         val a: Address? = runCatching {
             if (Build.VERSION.SDK_INT >= 33) {
                 suspendCancellableCoroutine<Address?> { c ->
@@ -120,7 +121,7 @@ object AddressLookup {
 @Composable
 fun AddressSearchBar(
     near: () -> LatLon?, onShow: (LatLon) -> Unit, onAdd: (AddressLookup.Place) -> Unit,
-    addLabel: String = "+ נקודה"
+    addLabel: String = t("+ נקודה", "+ Point")
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -145,13 +146,13 @@ fun AddressSearchBar(
                 value = query,
                 onValueChange = { query = it; if (it.isBlank()) results = null },
                 singleLine = true,
-                placeholder = { Text("חיפוש כתובת או מקום") },
+                placeholder = { Text(t("חיפוש כתובת או מקום", "Search address or place")) },
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { go() }),
                 modifier = Modifier.weight(1f)
             )
             TextButton(enabled = query.isNotBlank() && !busy, onClick = { go() }) {
-                Text(if (busy) "מחפש..." else "חיפוש")
+                Text(if (busy) t("מחפש...", "Searching...") else t("חיפוש", "Search"))
             }
         }
         results?.let { list ->
@@ -164,7 +165,7 @@ fun AddressSearchBar(
                 Column {
                     if (list.isEmpty()) {
                         Text(
-                            "לא נמצא. נסה כתובת מלאה, עם עיר.",
+                            t("לא נמצא. נסה כתובת מלאה, עם עיר.", "Not found. Try a full address with the city."),
                             modifier = Modifier.padding(12.dp),
                             style = MaterialTheme.typography.bodySmall
                         )

@@ -41,19 +41,19 @@ object Format {
         val m = (total % 3600) / 60
         val s = total % 60
         val parts = mutableListOf<String>()
-        if (h > 0) parts += "$h שעות"
-        if (m > 0) parts += "$m דקות"
-        if (s > 0 || parts.isEmpty()) parts += "$s שניות"
-        return parts.joinToString(" ו-")
+        if (h > 0) parts += t("$h שעות", if (h == 1L) "1 hour" else "$h hours")
+        if (m > 0) parts += t("$m דקות", if (m == 1L) "1 minute" else "$m minutes")
+        if (s > 0 || parts.isEmpty()) parts += t("$s שניות", if (s == 1L) "1 second" else "$s seconds")
+        return parts.joinToString(t(" ו-", " "))
     }
 
     /** Under 1 km in meters (rounded to 10 m), else km with one decimal. */
     fun distanceSpeech(meters: Double): String =
-        if (meters < 1000) "${((meters / 10).roundToInt() * 10).coerceAtLeast(10)} מטר"
-        else "${kmSpeech(meters)} קילומטר"
+        if (meters < 1000) t("${((meters / 10).roundToInt() * 10).coerceAtLeast(10)} מטר", "${((meters / 10).roundToInt() * 10).coerceAtLeast(10)} meters")
+        else t("${kmSpeech(meters)} קילומטר", "${kmSpeech(meters)} kilometers")
 
     fun paceSpeech(secPerKm: Double): String {
-        val t = secPerKm.roundToInt()
-        return "${t / 60} דקות ו-${t % 60} שניות"
+        val v = secPerKm.roundToInt()
+        return t("${v / 60} דקות ו-${v % 60} שניות", "${v / 60} minutes ${v % 60} seconds")
     }
 }

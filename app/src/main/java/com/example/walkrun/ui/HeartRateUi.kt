@@ -1,5 +1,6 @@
 package com.example.walkrun.ui
 
+import com.example.walkrun.util.t
 import android.Manifest
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothManager
@@ -78,7 +79,7 @@ fun HeartRateSettings(app: WalkRunApp) {
             override fun onScanResult(callbackType: Int, result: ScanResult) {
                 val address = result.device.address
                 if (found.none { it.first == address }) {
-                    val name = runCatching { result.device.name }.getOrNull() ?: result.scanRecord?.deviceName ?: "חיישן דופק"
+                    val name = runCatching { result.device.name }.getOrNull() ?: result.scanRecord?.deviceName ?: t("חיישן דופק", "Heart rate sensor")
                     found += address to name
                 }
             }
@@ -88,7 +89,7 @@ fun HeartRateSettings(app: WalkRunApp) {
 
     fun startScan() {
         if (scanner == null) {
-            Toast.makeText(context, "Bluetooth כבוי או לא זמין.", Toast.LENGTH_LONG).show()
+            Toast.makeText(context, t("Bluetooth כבוי או לא זמין.", "Bluetooth is off or unavailable."), Toast.LENGTH_LONG).show()
             return
         }
         found.clear()
@@ -101,7 +102,7 @@ fun HeartRateSettings(app: WalkRunApp) {
             )
         }.onFailure {
             scanning = false
-            Toast.makeText(context, "החיפוש נכשל: ${it.message}", Toast.LENGTH_LONG).show()
+            Toast.makeText(context, t("החיפוש נכשל: ${it.message}", "Search failed: ${it.message}"), Toast.LENGTH_LONG).show()
             return
         }
         scope.launch {
@@ -112,15 +113,15 @@ fun HeartRateSettings(app: WalkRunApp) {
 
     val askPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { res ->
         if (res.values.all { it }) startScan()
-        else Toast.makeText(context, "בלי הרשאת Bluetooth אי אפשר לחפש חיישן.", Toast.LENGTH_LONG).show()
+        else Toast.makeText(context, t("בלי הרשאת Bluetooth אי אפשר לחפש חיישן.", "Without Bluetooth permission the app can't search for a sensor."), Toast.LENGTH_LONG).show()
     }
 
     DisposableEffect(Unit) { onDispose { if (scanning) runCatching { scanner?.stopScan(callback) } } }
 
-    Text("חיישן דופק", style = MaterialTheme.typography.titleMedium)
+    Text(t("חיישן דופק", "Heart rate sensor"), style = MaterialTheme.typography.titleMedium)
     Text(
-        device?.let { "מחובר: ${it.second}. הדופק נמדד בכל אימון." }
-            ?: "רצועת חזה Bluetooth (Polar, Garmin, Wahoo ועוד). אפליקציית השעון של WalkRun שולחת דופק גם בלי חיישן.",
+        device?.let { t("מחובר: ${it.second}. הדופק נמדד בכל אימון.", "Connected: ${it.second}. Heart rate is measured in every workout.") }
+            ?: t("רצועת חזה Bluetooth (Polar, Garmin, Wahoo ועוד). אפליקציית השעון של WalkRun שולחת דופק גם בלי חיישן.", "Bluetooth chest strap (Polar, Garmin, Wahoo and more). The WalkRun watch app sends heart rate even without a sensor."),
         style = MaterialTheme.typography.bodySmall
     )
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -131,35 +132,35 @@ fun HeartRateSettings(app: WalkRunApp) {
                 else askPermission.launch(permissions)
             },
             modifier = Modifier.weight(1f)
-        ) { Text(if (scanning) "מחפש..." else "חיפוש חיישן") }
+        ) { Text(if (scanning) t("מחפש...", "Searching...") else t("חיפוש חיישן", "Find sensor")) }
         if (device != null) {
             OutlinedButton(
                 onClick = { scope.launch { app.settings.setHrDevice(null, null) } },
                 modifier = Modifier.weight(1f)
-            ) { Text("הסרה") }
+            ) { Text(t("הסרה", "Remove")) }
         }
     }
 
     if (scanning || found.isNotEmpty()) {
         AlertDialog(
             onDismissRequest = { runCatching { scanner?.stopScan(callback) }; scanning = false; found.clear() },
-            title = { Text(if (scanning) "מחפש חיישני דופק..." else "חיישנים שנמצאו") },
+            title = { Text(if (scanning) t("מחפש חיישני דופק...", "Searching for heart rate sensors...") else t("חיישנים שנמצאו", "Sensors found")) },
             text = {
                 Column {
-                    if (found.isEmpty()) Text("הרטב את מגעי הרצועה ולבש אותה, כדי שתתחיל לשדר.")
+                    if (found.isEmpty()) Text(t("הרטב את מגעי הרצועה ולבש אותה, כדי שתתחיל לשדר.", "Wet the strap contacts and put it on so it starts transmitting."))
                     found.forEach { (address, name) ->
                         TextButton(onClick = {
                             runCatching { scanner?.stopScan(callback) }
                             scanning = false
                             found.clear()
                             scope.launch { app.settings.setHrDevice(address, name) }
-                            Toast.makeText(context, "$name נבחר.", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, t("$name נבחר.", "$name selected."), Toast.LENGTH_SHORT).show()
                         }) { Text("$name  ($address)") }
                     }
                 }
             },
             confirmButton = {
-                TextButton(onClick = { runCatching { scanner?.stopScan(callback) }; scanning = false; found.clear() }) { Text("סגירה") }
+                TextButton(onClick = { runCatching { scanner?.stopScan(callback) }; scanning = false; found.clear() }) { Text(t("סגירה", "Close")) }
             }
         )
     }
@@ -184,9 +185,9 @@ fun WatchHrImport(app: WalkRunApp, w: com.example.walkrun.data.WorkoutEntity, on
         busy = false
         if (updated != null) {
             onImported(updated)
-            if (manual) Toast.makeText(context, "הדופק מהשעון נוסף לאימון.", Toast.LENGTH_SHORT).show()
+            if (manual) Toast.makeText(context, t("הדופק מהשעון נוסף לאימון.", "Watch heart rate added to the workout."), Toast.LENGTH_SHORT).show()
         } else if (manual) {
-            message = "לא נמצא דופק בזמן האימון. אם השעון עוד לא סונכרן, פתח את Garmin Connect ונסה שוב."
+            message = t("לא נמצא דופק בזמן האימון. אם השעון עוד לא סונכרן, פתח את Garmin Connect ונסה שוב.", "No heart rate found for the workout time. If the watch hasn't synced yet, open Garmin Connect and try again.")
         }
     }
 
@@ -194,7 +195,7 @@ fun WatchHrImport(app: WalkRunApp, w: com.example.walkrun.data.WorkoutEntity, on
         androidx.health.connect.client.PermissionController.createRequestPermissionResultContract()
     ) { granted ->
         if (granted.containsAll(com.example.walkrun.report.HealthSync.HR_READ)) scope.launch { run(true) }
-        else Toast.makeText(context, "לא ניתנה הרשאה לקרוא דופק.", Toast.LENGTH_LONG).show()
+        else Toast.makeText(context, t("לא ניתנה הרשאה לקרוא דופק.", "Permission to read heart rate was not granted."), Toast.LENGTH_LONG).show()
     }
 
     androidx.compose.runtime.LaunchedEffect(w.id) {
@@ -203,9 +204,9 @@ fun WatchHrImport(app: WalkRunApp, w: com.example.walkrun.data.WorkoutEntity, on
 
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("❤ דופק מהשעון", fontWeight = FontWeight.Bold)
+            Text(t("❤ דופק מהשעון", "❤ Watch heart rate"), fontWeight = FontWeight.Bold)
             Text(
-                message ?: "שעון Garmin: הדופק עובר דרך Garmin Connect ל-Health Connect, וממנו לאימון.",
+                message ?: t("שעון Garmin: הדופק עובר דרך Garmin Connect ל-Health Connect, וממנו לאימון.", "Garmin watch: heart rate goes through Garmin Connect to Health Connect, and from there to the workout."),
                 style = MaterialTheme.typography.bodySmall
             )
             OutlinedButton(enabled = !busy, onClick = {
@@ -213,7 +214,7 @@ fun WatchHrImport(app: WalkRunApp, w: com.example.walkrun.data.WorkoutEntity, on
                     if (com.example.walkrun.report.HealthSync.canReadHr(context)) run(true)
                     else ask.launch(com.example.walkrun.report.HealthSync.HR_READ)
                 }
-            }) { Text(if (busy) "קורא..." else "ייבוא דופק מהשעון") }
+            }) { Text(if (busy) t("קורא...", "Reading...") else t("ייבוא דופק מהשעון", "Import watch heart rate")) }
         }
     }
 }
@@ -231,8 +232,8 @@ fun HeartRateCard(points: List<TrackPointEntity>, avgHr: Int?, maxHr: Int?, user
     val zoneTotal = zones.sum().coerceAtLeast(1)
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("❤ דופק", fontWeight = FontWeight.Bold)
-            Text("ממוצע $avgHr · מרבי ${maxHr ?: "-"} · דופק מרבי משוער $userMaxHr", style = MaterialTheme.typography.bodySmall)
+            Text(t("❤ דופק", "❤ Heart rate"), fontWeight = FontWeight.Bold)
+            Text(t("ממוצע $avgHr · מרבי ${maxHr ?: "-"} · דופק מרבי משוער $userMaxHr", "Avg $avgHr · Max ${maxHr ?: "-"} · Estimated max HR $userMaxHr"), style = MaterialTheme.typography.bodySmall)
             Canvas(Modifier.fillMaxWidth().height(110.dp)) {
                 val w = size.width
                 val h = size.height
@@ -251,7 +252,7 @@ fun HeartRateCard(points: List<TrackPointEntity>, avgHr: Int?, maxHr: Int?, user
                 }
                 drawPath(path, Color(0xFFE53935), style = Stroke(width = 3f))
             }
-            Text("זמן בכל אזור", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
+            Text(t("זמן בכל אזור", "Time in each zone"), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
             for (z in 5 downTo 1) {
                 val ms = zones[z - 1]
                 Row(verticalAlignment = Alignment.CenterVertically) {

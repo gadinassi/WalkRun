@@ -1,5 +1,6 @@
 package com.example.walkrun.ui
 
+import com.example.walkrun.util.t
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.runtime.Composable
@@ -35,7 +36,7 @@ fun rememberStepsToday(app: WalkRunApp): StepsToday {
         androidx.health.connect.client.PermissionController.createRequestPermissionResultContract()
     ) { granted ->
         if (granted.containsAll(HealthSync.STEPS_READ)) refresh++
-        else Toast.makeText(context, "לא ניתנה הרשאה לקרוא צעדים.", Toast.LENGTH_LONG).show()
+        else Toast.makeText(context, t("לא ניתנה הרשאה לקרוא צעדים.", "Permission to read steps was not granted."), Toast.LENGTH_LONG).show()
     }
     // Read now, and again every minute while the screen is shown.
     LaunchedEffect(refresh, workouts.size, goal) {

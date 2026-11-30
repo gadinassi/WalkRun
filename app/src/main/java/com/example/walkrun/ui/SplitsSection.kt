@@ -1,5 +1,6 @@
 package com.example.walkrun.ui
 
+import com.example.walkrun.util.t
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -85,7 +86,7 @@ fun SplitsSection(app: WalkRunApp, workout: WorkoutEntity) {
 
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("השוואה להיסטוריה", fontWeight = FontWeight.Bold)
+            Text(t("השוואה להיסטוריה", "Compared with history"), fontWeight = FontWeight.Bold)
             ChipRow(SplitUnit.entries, unit, { it.label }) { unit = it }
             ChipRow(HistoryPeriod.entries, period, { it.label }) { period = it }
 
@@ -95,11 +96,11 @@ fun SplitsSection(app: WalkRunApp, workout: WorkoutEntity) {
                     CircularProgressIndicator()
                 }
                 d.rows.isEmpty() -> Text(
-                    if (unit == SplitUnit.KM) "הפעילות קצרה מדי לחלוקה לקילומטרים."
-                    else "הפעילות קצרה מדי לחלוקה ל-10 דקות."
+                    if (unit == SplitUnit.KM) t("הפעילות קצרה מדי לחלוקה לקילומטרים.", "The activity is too short to split into kilometers.")
+                    else t("הפעילות קצרה מדי לחלוקה ל-10 דקות.", "The activity is too short to split into 10 minutes.")
                 )
                 else -> {
-                    val typeName = if (WorkoutType.from(workout.type) == WorkoutType.RUN) "ריצות" else "הליכות"
+                    val typeName = if (WorkoutType.from(workout.type) == WorkoutType.RUN) t("ריצות", "runs") else t("הליכות", "walks")
                     HeaderLine(workout, d, typeName, period)
                     PaceChart(d.rows, unit)
                     ChangeBars(d.rows, unit)
@@ -122,16 +123,16 @@ private fun <T> ChipRow(items: List<T>, selected: T, label: (T) -> String, onSel
 @Composable
 private fun HeaderLine(workout: WorkoutEntity, d: Comparison, typeName: String, period: HistoryPeriod) {
     val when_ = when (period) {
-        HistoryPeriod.WEEK -> "בשבוע האחרון"
-        HistoryPeriod.MONTH -> "בחודש האחרון"
-        HistoryPeriod.ALL -> "בכלל"
+        HistoryPeriod.WEEK -> t("בשבוע האחרון", "in the last week")
+        HistoryPeriod.MONTH -> t("בחודש האחרון", "in the last month")
+        HistoryPeriod.ALL -> t("בכלל", "overall")
     }
     if (d.historyCount == 0 || d.historyPace == null) {
-        Text("אין $typeName קודמות $when_. הגרף מציג רק את הפעילות הזו.")
+        Text(t("אין $typeName קודמות $when_. הגרף מציג רק את הפעילות הזו.", "No previous $typeName $when_. The chart shows only this activity."))
         return
     }
     val pace = Format.avgPace(workout.durationMs, workout.distanceM)
-    Text("קצב ממוצע ${Format.pace(pace)} מול ${Format.pace(d.historyPace)} (ממוצע ${d.historyCount} $typeName $when_)")
+    Text(t("קצב ממוצע ${Format.pace(pace)} מול ${Format.pace(d.historyPace)} (ממוצע ${d.historyCount} $typeName $when_)", "Avg pace ${Format.pace(pace)} vs ${Format.pace(d.historyPace)} (average of ${d.historyCount} $typeName $when_)"))
     if (pace != null) {
         val (text, color) = changeLabel((d.historyPace - pace) / d.historyPace * 100.0)
         Text(text, color = color, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
@@ -139,9 +140,9 @@ private fun HeaderLine(workout: WorkoutEntity, d: Comparison, typeName: String, 
 }
 
 private fun changeLabel(pct: Double): Pair<String, Color> = when {
-    pct >= 2 -> "▲ מהיר ב-${pctText(pct)}" to FasterGreen
-    pct <= -2 -> "▼ איטי ב-${pctText(pct)}" to SlowerRed
-    else -> "≈ ללא שינוי משמעותי" to BaselineGray
+    pct >= 2 -> t("▲ מהיר ב-${pctText(pct)}", "▲ ${pctText(pct)} faster") to FasterGreen
+    pct <= -2 -> t("▼ איטי ב-${pctText(pct)}", "▼ ${pctText(pct)} slower") to SlowerRed
+    else -> t("≈ ללא שינוי משמעותי", "≈ No significant change") to BaselineGray
 }
 
 private fun pctText(pct: Double) = String.format(Locale.US, "%.0f%%", abs(pct))
@@ -149,10 +150,10 @@ private fun pctText(pct: Double) = String.format(Locale.US, "%.0f%%", abs(pct))
 private fun splitLabel(row: SplitRow, unit: SplitUnit): String {
     val partial = row.fraction < 0.999
     return if (unit == SplitUnit.KM) {
-        if (partial) "ק\"מ ${row.index} (${String.format(Locale.US, "%.1f", row.fraction)})" else "ק\"מ ${row.index}"
+        if (partial) t("ק\"מ ${row.index} (${String.format(Locale.US, "%.1f", row.fraction)})", "Km ${row.index} (${String.format(Locale.US, "%.1f", row.fraction)})") else t("ק\"מ ${row.index}", "Km ${row.index}")
     } else {
         val endMin = ((row.index - 1) + row.fraction) * 10
-        "${(row.index - 1) * 10}–${endMin.toInt()} ד'"
+        t("${(row.index - 1) * 10}–${endMin.toInt()} ד'", "${(row.index - 1) * 10}–${endMin.toInt()} min")
     }
 }
 
@@ -176,8 +177,8 @@ private fun PaceChart(rows: List<SplitRow>, unit: SplitUnit) {
     val gridColor = MaterialTheme.colorScheme.outlineVariant
 
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        LegendDot(lineColor); Text("פעילות זו", style = MaterialTheme.typography.bodySmall)
-        LegendDot(BaselineGray); Text("ממוצע התקופה", style = MaterialTheme.typography.bodySmall)
+        LegendDot(lineColor); Text(t("פעילות זו", "This activity"), style = MaterialTheme.typography.bodySmall)
+        LegendDot(BaselineGray); Text(t("ממוצע התקופה", "Period average"), style = MaterialTheme.typography.bodySmall)
     }
     Box(Modifier.fillMaxWidth()) {
         Canvas(Modifier.fillMaxWidth().height(170.dp).padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 8.dp)) {
@@ -236,7 +237,7 @@ private fun PaceChart(rows: List<SplitRow>, unit: SplitUnit) {
             )
         }
     }
-    Text("למעלה = מהיר יותר", style = MaterialTheme.typography.labelSmall, color = BaselineGray)
+    Text(t("למעלה = מהיר יותר", "Up = faster"), style = MaterialTheme.typography.labelSmall, color = BaselineGray)
 }
 
 @Composable
@@ -251,7 +252,7 @@ private fun LegendDot(color: Color) {
 private fun ChangeBars(rows: List<SplitRow>, unit: SplitUnit) {
     val maxAbs = max(10.0, rows.mapNotNull { it.changePct?.let(::abs) }.maxOrNull() ?: 0.0).coerceAtMost(50.0)
     Spacer(Modifier.height(4.dp))
-    Text("שינוי בכל חלק מול ממוצע התקופה", fontWeight = FontWeight.Bold)
+    Text(t("שינוי בכל חלק מול ממוצע התקופה", "Change per split vs the period average"), fontWeight = FontWeight.Bold)
     rows.forEach { r ->
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(splitLabel(r, unit), style = MaterialTheme.typography.bodySmall, modifier = Modifier.width(78.dp))
@@ -292,7 +293,7 @@ private fun ChangeBars(rows: List<SplitRow>, unit: SplitUnit) {
         }
     }
     Text(
-        "ירוק = מהיר מהממוצע, אדום = איטי מהממוצע. — = אין נתונים לחלק הזה בתקופה.",
+        t("ירוק = מהיר מהממוצע, אדום = איטי מהממוצע. — = אין נתונים לחלק הזה בתקופה.", "Green = faster than average, red = slower than average. — = no data for this split in the period."),
         style = MaterialTheme.typography.labelSmall,
         color = BaselineGray
     )

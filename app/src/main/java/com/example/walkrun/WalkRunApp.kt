@@ -8,6 +8,7 @@ import com.example.walkrun.data.SettingsRepository
 import com.example.walkrun.data.WorkoutRepository
 import org.osmdroid.config.Configuration
 import java.io.File
+import com.example.walkrun.util.t
 
 class WalkRunApp : Application() {
 
@@ -17,6 +18,7 @@ class WalkRunApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        com.example.walkrun.util.Lang.init(this)
         Configuration.getInstance().apply {
             // The OSM tile policy requires a User-Agent that identifies the app.
             // Generic values (like the default "com.example..." package name) can be blocked.
@@ -25,8 +27,8 @@ class WalkRunApp : Application() {
             osmdroidBasePath = File(cacheDir, "osmdroid")
             osmdroidTileCache = File(cacheDir, "osmdroid/tiles")
         }
-        val channel = NotificationChannel(CHANNEL_ID, "אימון פעיל", NotificationManager.IMPORTANCE_LOW)
-        val reports = NotificationChannel(REPORT_CHANNEL_ID, "דוחות", NotificationManager.IMPORTANCE_DEFAULT)
+        val channel = NotificationChannel(CHANNEL_ID, t("אימון פעיל", "Active workout"), NotificationManager.IMPORTANCE_LOW)
+        val reports = NotificationChannel(REPORT_CHANNEL_ID, t("דוחות", "Reports"), NotificationManager.IMPORTANCE_DEFAULT)
         getSystemService(NotificationManager::class.java).createNotificationChannels(listOf(channel, reports))
     }
 

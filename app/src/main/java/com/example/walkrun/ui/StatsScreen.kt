@@ -1,5 +1,6 @@
 package com.example.walkrun.ui
 
+import com.example.walkrun.util.t
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,11 +39,17 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.util.Locale
 
-private val MONTHS = listOf(
-    "ינואר", "פברואר", "מרץ", "אפריל", "מאי", "יוני",
-    "יולי", "אוגוסט", "ספטמבר", "אוקטובר", "נובמבר", "דצמבר"
-)
-private val WEEKDAYS = listOf("א׳", "ב׳", "ג׳", "ד׳", "ה׳", "ו׳", "ש׳")
+private val MONTHS: List<String>
+    get() = if (com.example.walkrun.util.Lang.isHebrew) listOf(
+        "ינואר", "פברואר", "מרץ", "אפריל", "מאי", "יוני",
+        "יולי", "אוגוסט", "ספטמבר", "אוקטובר", "נובמבר", "דצמבר"
+    ) else listOf(
+        "January", "February", "March", "April", "May", "June",
+        "July", "August", "September", "October", "November", "December"
+    )
+private val WEEKDAYS: List<String>
+    get() = if (com.example.walkrun.util.Lang.isHebrew) listOf("א׳", "ב׳", "ג׳", "ד׳", "ה׳", "ו׳", "ש׳")
+    else listOf("S", "M", "T", "W", "T", "F", "S")
 
 /** Calendar of workout days, streaks, and the monthly trend. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -55,8 +62,8 @@ fun StatsScreen(app: WalkRunApp, onBack: () -> Unit, onYear: () -> Unit = {}, on
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("לוח שנה וסטטיסטיקה") },
-                navigationIcon = { TextButton(onClick = onBack) { Text("חזרה") } }
+                title = { Text(t("לוח שנה וסטטיסטיקה", "Calendar & stats")) },
+                navigationIcon = { TextButton(onClick = onBack) { Text(t("חזרה", "Back")) } }
             )
         }
     ) { padding ->
@@ -67,26 +74,26 @@ fun StatsScreen(app: WalkRunApp, onBack: () -> Unit, onYear: () -> Unit = {}, on
             val s = Analysis.streaks(workouts, reports.weeklyGoalKm)
             Card(Modifier.fillMaxWidth()) {
                 Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    StreakItem("🔥 ${s.currentDays}", "ימים ברצף")
-                    StreakItem("${s.longestDays}", "הרצף הארוך")
-                    s.goalWeeks?.let { StreakItem("🎯 $it", "שבועות ביעד") }
+                    StreakItem("🔥 ${s.currentDays}", t("ימים ברצף", "Day streak"))
+                    StreakItem("${s.longestDays}", t("הרצף הארוך", "Longest streak"))
+                    s.goalWeeks?.let { StreakItem("🎯 $it", t("שבועות ביעד", "Weeks on goal")) }
                 }
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                androidx.compose.material3.OutlinedButton(onClick = onYear, modifier = Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp)) { Text("🎉 השנה", maxLines = 1) }
-                androidx.compose.material3.OutlinedButton(onClick = onBadges, modifier = Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp)) { Text("🏅 הישגים", maxLines = 1) }
-                androidx.compose.material3.OutlinedButton(onClick = onRecords, modifier = Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp)) { Text("⭐ שיאים", maxLines = 1) }
+                androidx.compose.material3.OutlinedButton(onClick = onYear, modifier = Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp)) { Text(t("🎉 השנה", "🎉 Year"), maxLines = 1) }
+                androidx.compose.material3.OutlinedButton(onClick = onBadges, modifier = Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp)) { Text(t("🏅 הישגים", "🏅 Badges"), maxLines = 1) }
+                androidx.compose.material3.OutlinedButton(onClick = onRecords, modifier = Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp)) { Text(t("⭐ שיאים", "⭐ Records"), maxLines = 1) }
             }
             if (reports.weeklyGoalKm > 0) {
                 val (from, to) = com.example.walkrun.data.Week.currentRange()
-                GoalCard("🎯 יעד שבועי", "השבוע", workouts.filter { it.startTime in from until to }, reports.weeklyGoalKm,
-                    com.example.walkrun.data.Week.daysLeft(), "סוף השבוע")
+                GoalCard(t("🎯 יעד שבועי", "🎯 Weekly goal"), t("השבוע", "This week"), workouts.filter { it.startTime in from until to }, reports.weeklyGoalKm,
+                    com.example.walkrun.data.Week.daysLeft(), t("סוף השבוע", "end of week"))
             }
             if (reports.monthlyGoalKm > 0) {
                 val (from, to) = com.example.walkrun.data.Week.monthRange()
-                GoalCard("📅 יעד חודשי", "החודש", workouts.filter { it.startTime in from until to }, reports.monthlyGoalKm,
-                    com.example.walkrun.data.Week.monthDaysLeft(), "סוף החודש")
+                GoalCard(t("📅 יעד חודשי", "📅 Monthly goal"), t("החודש", "This month"), workouts.filter { it.startTime in from until to }, reports.monthlyGoalKm,
+                    com.example.walkrun.data.Week.monthDaysLeft(), t("סוף החודש", "end of month"))
             }
             TrainingLoadCard(app, workouts)
             AiCoachCard(app, workouts)
@@ -111,7 +118,7 @@ fun StatsScreen(app: WalkRunApp, onBack: () -> Unit, onYear: () -> Unit = {}, on
                     val monthKm = byDay.filterKeys { YearMonth.from(it) == month }.values.sum()
                     val monthDays = byDay.keys.count { YearMonth.from(it) == month }
                     Text(
-                        String.format(Locale.US, "%d ימי אימון · %.1f ק\"מ", monthDays, monthKm),
+                        String.format(Locale.US, t("%d ימי אימון · %.1f ק\"מ", "%d workout days · %.1f km"), monthDays, monthKm),
                         style = MaterialTheme.typography.bodySmall
                     )
                 }

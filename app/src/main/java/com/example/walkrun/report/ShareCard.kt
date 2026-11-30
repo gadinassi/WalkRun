@@ -1,5 +1,6 @@
 package com.example.walkrun.report
 
+import com.example.walkrun.util.t
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
@@ -36,15 +37,15 @@ object ShareCard {
     /** The message text under the image. */
     fun text(w: WorkoutEntity): String = buildList {
         add("${if (WorkoutType.from(w.type) == WorkoutType.RUN) "🏃" else "🚶"} ${w.title ?: WorkoutType.from(w.type).label} · ${Format.date(w.startTime)}")
-        add("📏 ${Format.km(w.distanceM)} ק\"מ · ⏱️ ${Format.duration(w.durationMs)} · קצב ${Format.pace(Format.avgPace(w.durationMs, w.distanceM))}")
+        add(t("📏 ${Format.km(w.distanceM)} ק\"מ · ⏱️ ${Format.duration(w.durationMs)} · קצב ${Format.pace(Format.avgPace(w.durationMs, w.distanceM))}", "📏 ${Format.km(w.distanceM)} km · ⏱️ ${Format.duration(w.durationMs)} · pace ${Format.pace(Format.avgPace(w.durationMs, w.distanceM))}"))
         val extra = listOfNotNull(
             w.avgHr?.let { "❤️ $it" },
-            "🔥 ${w.calories.roundToInt()} קק\"ל",
-            w.elevationGainM.roundToInt().takeIf { it > 0 }?.let { "⛰️ $it מ'" }
+            t("🔥 ${w.calories.roundToInt()} קק\"ל", "🔥 ${w.calories.roundToInt()} kcal"),
+            w.elevationGainM.roundToInt().takeIf { it > 0 }?.let { t("⛰️ $it מ'", "⛰️ $it m") }
         )
         add(extra.joinToString(" · "))
         Weather.line(w)?.let { add(it) }
-        if (w.records.isNotEmpty()) add("🏆 שיא אישי: " + w.records.joinToString(", ") { it.label })
+        if (w.records.isNotEmpty()) add(t("🏆 שיא אישי: ", "🏆 Personal record: ") + w.records.joinToString(", ") { it.label })
         add("— WalkRun")
     }.joinToString("\n")
 
@@ -64,9 +65,9 @@ object ShareCard {
 
         // Three big numbers.
         val cols = listOf(
-            Format.km(w.distanceM) to "ק\"מ",
-            Format.duration(w.durationMs) to "זמן",
-            Format.pace(Format.avgPace(w.durationMs, w.distanceM)) to "קצב לק\"מ"
+            Format.km(w.distanceM) to t("ק\"מ", "km"),
+            Format.duration(w.durationMs) to t("זמן", "time"),
+            Format.pace(Format.avgPace(w.durationMs, w.distanceM)) to t("קצב לק\"מ", "pace /km")
         )
         cols.forEachIndexed { i, (v, label) ->
             val x = S - (S / 3f) * i - S / 6f
@@ -74,9 +75,9 @@ object ShareCard {
             c.drawText(label, x, 930f, p(34f, SOFT, align = Paint.Align.CENTER))
         }
         val bottom = listOfNotNull(
-            w.avgHr?.let { "דופק $it" },
-            "${w.calories.roundToInt()} קלוריות",
-            w.elevationGainM.roundToInt().takeIf { it > 0 }?.let { "טיפוס $it מ'" }
+            w.avgHr?.let { t("דופק $it", "HR $it") },
+            t("${w.calories.roundToInt()} קלוריות", "${w.calories.roundToInt()} kcal"),
+            w.elevationGainM.roundToInt().takeIf { it > 0 }?.let { t("טיפוס $it מ'", "climb $it m") }
         ).joinToString("   ·   ")
         c.drawText(bottom, S / 2f, 1010f, p(36f, SOFT, align = Paint.Align.CENTER))
         c.drawText("WalkRun", 60f, 1050f, p(30f, SOFT, align = Paint.Align.LEFT))
@@ -130,8 +131,8 @@ object ShareCard {
         val app = listOf(WHATSAPP, WHATSAPP_BUSINESS).firstOrNull { Intent(send).setPackage(it).resolveActivity(pm) != null }
         if (app != null) context.startActivity(Intent(send).setPackage(app))
         else {
-            Toast.makeText(context, "WhatsApp לא מותקן. בחר אפליקציה אחרת.", Toast.LENGTH_SHORT).show()
-            context.startActivity(Intent.createChooser(send, "שיתוף האימון"))
+            Toast.makeText(context, t("WhatsApp לא מותקן. בחר אפליקציה אחרת.", "WhatsApp isn't installed. Choose another app."), Toast.LENGTH_SHORT).show()
+            context.startActivity(Intent.createChooser(send, t("שיתוף האימון", "Share workout")))
         }
     }
 }

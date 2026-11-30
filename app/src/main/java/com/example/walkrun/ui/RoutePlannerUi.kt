@@ -67,6 +67,7 @@ import com.example.walkrun.tracking.TrackingService
 import com.example.walkrun.tracking.TrackingStatus
 import com.example.walkrun.tracking.TrackingStore
 import com.example.walkrun.util.Format
+import com.example.walkrun.util.t
 import com.google.android.gms.location.LocationServices
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -93,8 +94,8 @@ fun PlannedRoutesScreen(app: WalkRunApp, onBack: () -> Unit, onNew: () -> Unit, 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("מסלולים מתוכננים") },
-                navigationIcon = { TextButton(onClick = onBack) { Text("חזרה") } }
+                title = { Text(t("מסלולים מתוכננים", "Planned routes")) },
+                navigationIcon = { TextButton(onClick = onBack) { Text(t("חזרה", "Back")) } }
             )
         }
     ) { padding ->
@@ -102,22 +103,22 @@ fun PlannedRoutesScreen(app: WalkRunApp, onBack: () -> Unit, onNew: () -> Unit, 
             Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Button(onClick = onNew, modifier = Modifier.fillMaxWidth()) { Text("🗺️ תכנון מסלול חדש") }
-            if (routes.isEmpty()) Text("אין עדיין מסלולים. תכנן מסלול על המפה, ובאימון תשמע הנחיות בכל פנייה.")
+            Button(onClick = onNew, modifier = Modifier.fillMaxWidth()) { Text(t("🗺️ תכנון מסלול חדש", "🗺️ Plan a new route")) }
+            if (routes.isEmpty()) Text(t("אין עדיין מסלולים. תכנן מסלול על המפה, ובאימון תשמע הנחיות בכל פנייה.", "No routes yet. Plan a route on the map, and during the workout you will hear directions at every turn."))
             routes.forEach { r ->
                 Card(Modifier.fillMaxWidth()) {
                     Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(r.name, fontWeight = FontWeight.Bold)
                             Text(
-                                "${Format.km(r.lengthM)} ק\"מ · ${RouteGeometry.turns(r.points).size} פניות",
+                                t("${Format.km(r.lengthM)} ק\"מ · ${RouteGeometry.turns(r.points).size} פניות", "${Format.km(r.lengthM)} km · ${RouteGeometry.turns(r.points).size} turns"),
                                 style = MaterialTheme.typography.bodySmall
                             )
                         }
-                        IconButton(onClick = { confirmDelete = r }) { Icon(Icons.Filled.Delete, contentDescription = "מחיקה") }
+                        IconButton(onClick = { confirmDelete = r }) { Icon(Icons.Filled.Delete, contentDescription = t("מחיקה", "Delete")) }
                         RoundIconButton(
                             glyph = Glyph.PLAY, color = StartGreen, size = 48.dp,
-                            description = "אימון עם ניווט במסלול", enabled = tracking.status == TrackingStatus.IDLE
+                            description = t("אימון עם ניווט במסלול", "Workout with route navigation"), enabled = tracking.status == TrackingStatus.IDLE
                         ) { start(WorkoutType.WALK, null, TrackingService.ROUTE_PREFIX + r.id) }
                     }
                 }
@@ -128,12 +129,12 @@ fun PlannedRoutesScreen(app: WalkRunApp, onBack: () -> Unit, onNew: () -> Unit, 
     confirmDelete?.let { r ->
         AlertDialog(
             onDismissRequest = { confirmDelete = null },
-            title = { Text("למחוק את \"${r.name}\"?") },
-            text = { Text("האימונים שנעשו במסלול לא נמחקים.") },
+            title = { Text(t("למחוק את \"${r.name}\"?", "Delete \"${r.name}\"?")) },
+            text = { Text(t("האימונים שנעשו במסלול לא נמחקים.", "Workouts done on this route are not deleted.")) },
             confirmButton = {
-                TextButton(onClick = { confirmDelete = null; scope.launch { app.workouts.deletePlannedRoute(r.id) } }) { Text("מחיקה") }
+                TextButton(onClick = { confirmDelete = null; scope.launch { app.workouts.deletePlannedRoute(r.id) } }) { Text(t("מחיקה", "Delete")) }
             },
-            dismissButton = { TextButton(onClick = { confirmDelete = null }) { Text("ביטול") } }
+            dismissButton = { TextButton(onClick = { confirmDelete = null }) { Text(t("ביטול", "Cancel")) } }
         )
     }
 }
@@ -192,7 +193,7 @@ fun RoutePlannerScreen(app: WalkRunApp, onBack: () -> Unit) {
 
     /** A point tapped on the map: named "נקודה על המפה" until the street name arrives. */
     fun mapStop(p: LatLon, asStart: Boolean) {
-        val s = Stop(++stopIds, p, "נקודה על המפה", StopKind.MAP)
+        val s = Stop(++stopIds, p, t("נקודה על המפה", "Point on the map"), StopKind.MAP)
         if (asStart) start = s else stops += s
         scope.launch {
             val n = AddressLookup.nameOf(context, p) ?: return@launch
@@ -206,7 +207,7 @@ fun RoutePlannerScreen(app: WalkRunApp, onBack: () -> Unit) {
         runCatching {
             LocationServices.getFusedLocationProviderClient(context).lastLocation.addOnSuccessListener { loc ->
                 if (loc != null) then(LatLon(loc.latitude, loc.longitude))
-                else Toast.makeText(context, "המיקום עדיין לא ידוע. נסה שוב בעוד רגע.", Toast.LENGTH_SHORT).show()
+                else Toast.makeText(context, t("המיקום עדיין לא ידוע. נסה שוב בעוד רגע.", "Location not known yet. Try again in a moment."), Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -226,7 +227,7 @@ fun RoutePlannerScreen(app: WalkRunApp, onBack: () -> Unit) {
         map.onResume()
         // Like a directions app: start from where the user is (the permission was given for the workouts).
         myLocation { p ->
-            if (start == null) start = Stop(++stopIds, p, "המיקום שלי", StopKind.MY)
+            if (start == null) start = Stop(++stopIds, p, t("המיקום שלי", "My location"), StopKind.MY)
             map.controller.setCenter(GeoPoint(p.lat, p.lon))
         }
         onDispose { map.onPause(); map.onDetach() }
@@ -256,26 +257,26 @@ fun RoutePlannerScreen(app: WalkRunApp, onBack: () -> Unit) {
             val res = com.example.walkrun.data.LoopRoute.build(from, loopKm * 1000.0, Math.random() * 360)
             loopBusy = false
             if (res == null) {
-                Toast.makeText(context, "אין חיבור לשרת המסלולים. נסה שוב.", Toast.LENGTH_LONG).show()
+                Toast.makeText(context, t("אין חיבור לשרת המסלולים. נסה שוב.", "No connection to the routing server. Try again."), Toast.LENGTH_LONG).show()
                 return@launch
             }
             snap = true
             loop = true
-            if (start == null) start = Stop(++stopIds, from, "מרכז המפה", StopKind.MAP)
+            if (start == null) start = Stop(++stopIds, from, t("מרכז המפה", "Map center"), StopKind.MAP)
             stops.clear()
-            res.waypoints.drop(1).forEachIndexed { i, p -> stops += Stop(++stopIds, p, "נקודה ${i + 1} בסיבוב", StopKind.LOOP) }
+            res.waypoints.drop(1).forEachIndexed { i, p -> stops += Stop(++stopIds, p, t("נקודה ${i + 1} בסיבוב", "Loop point ${i + 1}"), StopKind.LOOP) }
             runCatching {
                 map.zoomToBoundingBox(org.osmdroid.util.BoundingBox.fromGeoPoints(res.path.map { GeoPoint(it.lat, it.lon) }), true, 60)
             }
-            name = "סיבוב $loopKm ק\"מ"
+            name = t("סיבוב $loopKm ק\"מ", "$loopKm km loop")
         }
     }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("תכנון מסלול") },
-                navigationIcon = { TextButton(onClick = onBack) { Text("חזרה") } }
+                title = { Text(t("תכנון מסלול", "Plan route")) },
+                navigationIcon = { TextButton(onClick = onBack) { Text(t("חזרה", "Back")) } }
             )
         }
     ) { padding ->
@@ -285,25 +286,25 @@ fun RoutePlannerScreen(app: WalkRunApp, onBack: () -> Unit) {
                 Column(Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
                 Column(Modifier.heightIn(max = 220.dp).verticalScroll(rememberScrollState())) {
                     PlaceRow(
-                        dot = 0xFF2E7D32, title = "התחלה",
-                        text = start?.let { "${it.kind.icon} ${it.label}" } ?: "בחירת נקודת התחלה",
+                        dot = 0xFF2E7D32, title = t("התחלה", "Start"),
+                        text = start?.let { "${it.kind.icon} ${it.label}" } ?: t("בחירת נקודת התחלה", "Choose a starting point"),
                         onClick = { pickStart = true }
-                    ) { TextButton(onClick = { pickStart = true }) { Text("שינוי") } }
+                    ) { TextButton(onClick = { pickStart = true }) { Text(t("שינוי", "Change")) } }
                     stops.forEachIndexed { i, s ->
-                        PlaceRow(dot = 0xFFFF8F00, title = "עצירה ${i + 1}", text = "${s.kind.icon} ${s.label}", onClick = { show(s.point) }) {
+                        PlaceRow(dot = 0xFFFF8F00, title = t("עצירה ${i + 1}", "Stop ${i + 1}"), text = "${s.kind.icon} ${s.label}", onClick = { show(s.point) }) {
                             if (i > 0) IconButton(onClick = { stops.add(i - 1, stops.removeAt(i)) }) { Text("↑", fontWeight = FontWeight.Bold) }
-                            IconButton(onClick = { stops.removeAt(i) }) { Icon(Icons.Filled.Close, contentDescription = "הסרת העצירה") }
+                            IconButton(onClick = { stops.removeAt(i) }) { Icon(Icons.Filled.Close, contentDescription = t("הסרת העצירה", "Remove stop")) }
                         }
                     }
                     val s0 = start
                     if (loop && s0 != null && stops.isNotEmpty()) {
-                        PlaceRow(dot = 0xFF2E7D32, title = "סיום", text = "🏁 חזרה ל${s0.label}", onClick = { show(s0.point) }) {}
+                        PlaceRow(dot = 0xFF2E7D32, title = t("סיום", "Finish"), text = t("🏁 חזרה ל${s0.label}", "🏁 Back to ${s0.label}"), onClick = { show(s0.point) }) {}
                     }
                 }
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        TextButton(enabled = start != null, onClick = { addStop = true }) { Text("＋ הוספת עצירה") }
+                        TextButton(enabled = start != null, onClick = { addStop = true }) { Text(t("＋ הוספת עצירה", "＋ Add stop")) }
                         Spacer(Modifier.weight(1f))
-                        Text("חזרה להתחלה", style = MaterialTheme.typography.bodySmall)
+                        Text(t("חזרה להתחלה", "Return to start"), style = MaterialTheme.typography.bodySmall)
                         Spacer(Modifier.width(6.dp))
                         Switch(checked = loop, onCheckedChange = { loop = it })
                     }
@@ -328,31 +329,31 @@ fun RoutePlannerScreen(app: WalkRunApp, onBack: () -> Unit) {
             Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
                     when {
-                        startOnMap -> "הקש על המפה בנקודת ההתחלה."
-                        start == null -> "בחר נקודת התחלה, או הקש עליה במפה."
-                        stops.isEmpty() -> "הוסף עצירה, או הקש על המפה בכל נקודה שבה רוצים לעבור."
-                        routing -> "מחשב מסלול..."
-                        else -> "${Format.km(RouteGeometry.length(path))} ק\"מ · ${RouteGeometry.turns(path).size} פניות"
+                        startOnMap -> t("הקש על המפה בנקודת ההתחלה.", "Tap the map at the starting point.")
+                        start == null -> t("בחר נקודת התחלה, או הקש עליה במפה.", "Choose a starting point, or tap it on the map.")
+                        stops.isEmpty() -> t("הוסף עצירה, או הקש על המפה בכל נקודה שבה רוצים לעבור.", "Add a stop, or tap the map wherever you want to pass.")
+                        routing -> t("מחשב מסלול...", "Calculating route...")
+                        else -> t("${Format.km(RouteGeometry.length(path))} ק\"מ · ${RouteGeometry.turns(path).size} פניות", "${Format.km(RouteGeometry.length(path))} km · ${RouteGeometry.turns(path).size} turns")
                     },
                     fontWeight = FontWeight.Bold
                 )
-                if (snapFailed) Text("אין חיבור לשרת המסלולים. הקו ישר בין הנקודות.", style = MaterialTheme.typography.bodySmall)
+                if (snapFailed) Text(t("אין חיבור לשרת המסלולים. הקו ישר בין הנקודות.", "No connection to the routing server. Straight lines between the points."), style = MaterialTheme.typography.bodySmall)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(enabled = !loopBusy, onClick = { askLoop = true }, modifier = Modifier.weight(1.4f)) {
-                        Text(if (loopBusy) "בונה..." else "🔄 סיבוב", maxLines = 1)
+                        Text(if (loopBusy) t("בונה...", "Building...") else t("🔄 סיבוב", "🔄 Loop"), maxLines = 1)
                     }
                     OutlinedButton(enabled = stops.isNotEmpty(), onClick = { stops.clear() }, modifier = Modifier.weight(1f)) {
-                        Text("ניקוי", maxLines = 1)
+                        Text(t("ניקוי", "Clear"), maxLines = 1)
                     }
                     Button(enabled = path.size >= 2 && !routing, onClick = {
                         if (name.isBlank()) name = defaultName(start, stops, loop)
                         askName = true
-                    }, modifier = Modifier.weight(1f)) { Text("שמירה", maxLines = 1) }
+                    }, modifier = Modifier.weight(1f)) { Text(t("שמירה", "Save"), maxLines = 1) }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = snap, onCheckedChange = { snap = it })
                     Text(
-                        "צמוד לרחובות ולשבילים" + if (snap) " (הנקודות נשלחות ל-routing.openstreetmap.de)" else "",
+                        t("צמוד לרחובות ולשבילים", "Follow streets and paths") + if (snap) t(" (הנקודות נשלחות ל-routing.openstreetmap.de)", " (points are sent to routing.openstreetmap.de)") else "",
                         style = MaterialTheme.typography.labelSmall
                     )
                 }
@@ -363,53 +364,53 @@ fun RoutePlannerScreen(app: WalkRunApp, onBack: () -> Unit) {
     if (pickStart) {
         AlertDialog(
             onDismissRequest = { pickStart = false },
-            title = { Text("נקודת התחלה") },
+            title = { Text(t("נקודת התחלה", "Starting point")) },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    ChoiceRow("📍", "המיקום שלי", null) {
+                    ChoiceRow("📍", t("המיקום שלי", "My location"), null) {
                         pickStart = false
-                        myLocation { setStart(Stop(++stopIds, it, "המיקום שלי", StopKind.MY)) }
+                        myLocation { setStart(Stop(++stopIds, it, t("המיקום שלי", "My location"), StopKind.MY)) }
                     }
-                    SavedChoice("🏠", "בית", home, onPick = { p -> pickStart = false; setStart(Stop(++stopIds, p.point, "בית", StopKind.HOME)) },
+                    SavedChoice("🏠", t("בית", "Home"), home, onPick = { p -> pickStart = false; setStart(Stop(++stopIds, p.point, t("בית", "Home"), StopKind.HOME)) },
                         onEdit = { pickStart = false; setPlace = StopKind.HOME })
-                    SavedChoice("💼", "עבודה", work, onPick = { p -> pickStart = false; setStart(Stop(++stopIds, p.point, "עבודה", StopKind.WORK)) },
+                    SavedChoice("💼", t("עבודה", "Work"), work, onPick = { p -> pickStart = false; setStart(Stop(++stopIds, p.point, t("עבודה", "Work"), StopKind.WORK)) },
                         onEdit = { pickStart = false; setPlace = StopKind.WORK })
-                    ChoiceRow("🗺️", "בחירה על המפה", "הקשה אחת על המפה") { pickStart = false; startOnMap = true }
+                    ChoiceRow("🗺️", t("בחירה על המפה", "Pick on the map"), t("הקשה אחת על המפה", "One tap on the map")) { pickStart = false; startOnMap = true }
                     AddressSearchBar(
                         near = { map.mapCenter.let { LatLon(it.latitude, it.longitude) } },
                         onShow = { },
                         onAdd = { p -> pickStart = false; setStart(Stop(++stopIds, p.point, p.title, StopKind.PLACE)) },
-                        addLabel = "בחירה"
+                        addLabel = t("בחירה", "Choose")
                     )
                 }
             },
-            confirmButton = { TextButton(onClick = { pickStart = false }) { Text("סגירה") } }
+            confirmButton = { TextButton(onClick = { pickStart = false }) { Text(t("סגירה", "Close")) } }
         )
     }
 
     if (addStop) {
         AlertDialog(
             onDismissRequest = { addStop = false },
-            title = { Text("הוספת עצירה") },
+            title = { Text(t("הוספת עצירה", "Add stop")) },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("חפש כתובת, או סגור והקש על המפה.", style = MaterialTheme.typography.bodySmall)
-                    home?.let { h -> ChoiceRow("🏠", "בית", h.label) { addStop = false; stops += Stop(++stopIds, h.point, "בית", StopKind.HOME) } }
-                    work?.let { w -> ChoiceRow("💼", "עבודה", w.label) { addStop = false; stops += Stop(++stopIds, w.point, "עבודה", StopKind.WORK) } }
+                    Text(t("חפש כתובת, או סגור והקש על המפה.", "Search for an address, or close and tap the map."), style = MaterialTheme.typography.bodySmall)
+                    home?.let { h -> ChoiceRow("🏠", t("בית", "Home"), h.label) { addStop = false; stops += Stop(++stopIds, h.point, t("בית", "Home"), StopKind.HOME) } }
+                    work?.let { w -> ChoiceRow("💼", t("עבודה", "Work"), w.label) { addStop = false; stops += Stop(++stopIds, w.point, t("עבודה", "Work"), StopKind.WORK) } }
                     AddressSearchBar(
                         near = { map.mapCenter.let { LatLon(it.latitude, it.longitude) } },
                         onShow = { },
                         onAdd = { p -> addStop = false; stops += Stop(++stopIds, p.point, p.title, StopKind.PLACE); show(p.point) },
-                        addLabel = "הוספה"
+                        addLabel = t("הוספה", "Add")
                     )
                 }
             },
-            confirmButton = { TextButton(onClick = { addStop = false }) { Text("סגירה") } }
+            confirmButton = { TextButton(onClick = { addStop = false }) { Text(t("סגירה", "Close")) } }
         )
     }
 
     setPlace?.let { kind ->
-        val label = if (kind == StopKind.HOME) "בית" else "עבודה"
+        val label = if (kind == StopKind.HOME) t("בית", "Home") else t("עבודה", "Work")
         val current = if (kind == StopKind.HOME) home else work
         fun save(p: SavedPlace?) {
             setPlace = null
@@ -417,63 +418,68 @@ fun RoutePlannerScreen(app: WalkRunApp, onBack: () -> Unit) {
                 if (kind == StopKind.HOME) app.settings.setHomePlace(p) else app.settings.setWorkPlace(p)
                 if (p != null) {
                     setStart(Stop(++stopIds, p.point, label, kind))
-                    Toast.makeText(context, "\"$label\" נשמר.", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, t("\"$label\" נשמר.", "\"$label\" saved."), Toast.LENGTH_SHORT).show()
                 }
             }
         }
         AlertDialog(
             onDismissRequest = { setPlace = null },
-            title = { Text("${kind.icon} הגדרת $label") },
+            title = { Text(t("${kind.icon} הגדרת $label", "${kind.icon} Set $label")) },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    current?.let { Text("עכשיו: ${it.label}", style = MaterialTheme.typography.bodySmall) }
-                    ChoiceRow("📍", "המיקום שלי עכשיו", null) {
-                        myLocation { p -> scope.launch { save(SavedPlace(p, AddressLookup.nameOf(context, p) ?: "המיקום שלי")) } }
+                    current?.let { Text(t("עכשיו: ${it.label}", "Now: ${it.label}"), style = MaterialTheme.typography.bodySmall) }
+                    ChoiceRow("📍", t("המיקום שלי עכשיו", "My current location"), null) {
+                        myLocation { p -> scope.launch { save(SavedPlace(p, AddressLookup.nameOf(context, p) ?: t("המיקום שלי", "My location"))) } }
                     }
                     start?.takeIf { it.kind != kind }?.let { s ->
-                        ChoiceRow("🟢", "נקודת ההתחלה", s.label) { save(SavedPlace(s.point, s.label)) }
+                        ChoiceRow("🟢", t("נקודת ההתחלה", "The starting point"), s.label) { save(SavedPlace(s.point, s.label)) }
                     }
                     AddressSearchBar(
                         near = { map.mapCenter.let { LatLon(it.latitude, it.longitude) } },
                         onShow = { },
                         onAdd = { p -> save(SavedPlace(p.point, p.title)) },
-                        addLabel = "שמירה"
+                        addLabel = t("שמירה", "Save")
                     )
                 }
             },
-            confirmButton = { TextButton(onClick = { setPlace = null }) { Text("סגירה") } },
-            dismissButton = { if (current != null) TextButton(onClick = { save(null) }) { Text("מחיקה") } }
+            confirmButton = { TextButton(onClick = { setPlace = null }) { Text(t("סגירה", "Close")) } },
+            dismissButton = { if (current != null) TextButton(onClick = { save(null) }) { Text(t("מחיקה", "Delete")) } }
         )
     }
 
     if (askLoop) {
         AlertDialog(
             onDismissRequest = { askLoop = false },
-            title = { Text("סיבוב אוטומטי") },
+            title = { Text(t("סיבוב אוטומטי", "Automatic loop")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("מסלול שמתחיל ונגמר ב" + (start?.label ?: "מרכז המפה") + ". העצירות הקיימות יוחלפו.")
+                    Text(
+                        t(
+                            "מסלול שמתחיל ונגמר ב" + (start?.label ?: "מרכז המפה") + ". העצירות הקיימות יוחלפו.",
+                            "A route that starts and ends at " + (start?.label ?: "the map center") + ". Existing stops will be replaced."
+                        )
+                    )
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf(2, 3, 5, 7, 10).forEach { k ->
                             androidx.compose.material3.FilterChip(selected = loopKm == k, onClick = { loopKm = k }, label = { Text("$k") })
                         }
                     }
-                    Text("ק\"מ. כל לחיצה נוספת בונה מסלול בכיוון אחר.", style = MaterialTheme.typography.bodySmall)
+                    Text(t("ק\"מ. כל לחיצה נוספת בונה מסלול בכיוון אחר.", "km. Each extra tap builds a route in a different direction."), style = MaterialTheme.typography.bodySmall)
                 }
             },
-            confirmButton = { TextButton(onClick = { askLoop = false; buildLoop() }) { Text("בניית מסלול") } },
-            dismissButton = { TextButton(onClick = { askLoop = false }) { Text("ביטול") } }
+            confirmButton = { TextButton(onClick = { askLoop = false; buildLoop() }) { Text(t("בניית מסלול", "Build route")) } },
+            dismissButton = { TextButton(onClick = { askLoop = false }) { Text(t("ביטול", "Cancel")) } }
         )
     }
 
     if (askName) {
         AlertDialog(
             onDismissRequest = { askName = false },
-            title = { Text("שם המסלול") },
+            title = { Text(t("שם המסלול", "Route name")) },
             text = {
                 OutlinedTextField(
                     value = name, onValueChange = { name = it.take(40) }, singleLine = true,
-                    placeholder = { Text("לדוגמה: סיבוב הפארק הגדול") }
+                    placeholder = { Text(t("לדוגמה: סיבוב הפארק הגדול", "For example: Big park loop")) }
                 )
             },
             confirmButton = {
@@ -484,12 +490,12 @@ fun RoutePlannerScreen(app: WalkRunApp, onBack: () -> Unit) {
                     )
                     scope.launch {
                         app.workouts.addPlannedRoute(r)
-                        Toast.makeText(context, "המסלול \"${r.name}\" נשמר.", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, t("המסלול \"${r.name}\" נשמר.", "Route \"${r.name}\" saved."), Toast.LENGTH_SHORT).show()
                         onBack()
                     }
-                }) { Text("שמירה") }
+                }) { Text(t("שמירה", "Save")) }
             },
-            dismissButton = { TextButton(onClick = { askName = false }) { Text("ביטול") } }
+            dismissButton = { TextButton(onClick = { askName = false }) { Text(t("ביטול", "Cancel")) } }
         )
     }
 }
@@ -536,8 +542,8 @@ private fun ChoiceRow(icon: String, title: String, sub: String?, onClick: () -> 
 private fun SavedChoice(icon: String, title: String, place: SavedPlace?, onPick: (SavedPlace) -> Unit, onEdit: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.weight(1f)) {
-            ChoiceRow(icon, title, place?.label ?: "לא הוגדר. הקש להגדרה") { if (place != null) onPick(place) else onEdit() }
+            ChoiceRow(icon, title, place?.label ?: t("לא הוגדר. הקש להגדרה", "Not set. Tap to set")) { if (place != null) onPick(place) else onEdit() }
         }
-        if (place != null) TextButton(onClick = onEdit) { Text("עריכה") }
+        if (place != null) TextButton(onClick = onEdit) { Text(t("עריכה", "Edit")) }
     }
 }

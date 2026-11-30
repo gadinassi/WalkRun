@@ -4,24 +4,73 @@ import com.example.walkrun.tracking.HrZones
 import com.example.walkrun.tracking.Intervals
 import com.example.walkrun.tracking.Metrics
 import com.example.walkrun.util.TimeText
+import com.example.walkrun.util.t
 import kotlin.math.roundToInt
 
 /** The goals the wizard offers, after the time is chosen. */
-enum class WizardGoal(val icon: String, val label: String, val about: String) {
-    BURN("🔥", "שריפת קלוריות", "זמן ארוך באזור דופק 2–3, עם האצות קצרות"),
-    FITNESS("❤️", "שיפור כושר אירובי", "קטעים מאומצים באזור 3–4 ומנוחה פעילה"),
-    SPEED("⚡", "שיפור מהירות", "קטעים קצרים ומהירים, מנוחה ארוכה"),
-    START_RUN("🏃", "להתחיל לרוץ", "ריצה והליכה לסירוגין, מותאם לרמה שלך"),
-    K5("🎯", "הכנה ל-5 ק\"מ", "ריצה בקצב המטרה, עם הפסקות קצרות"),
-    K10("🎯", "הכנה ל-10 ק\"מ", "קטעי קצב ארוכים, סיבולת"),
-    HALF("🏅", "הכנה לחצי מרתון", "ריצה ארוכה בקצב קל"),
-    MARATHON("🏆", "הכנה למרתון", "סיבולת ארוכה בקצב קל מאוד"),
-    RECOVERY("🧘", "התאוששות", "הליכה קלה באזור 1–2, אחרי ימים עמוסים")
+enum class WizardGoal(val icon: String) {
+    BURN("🔥"),
+    FITNESS("❤️"),
+    SPEED("⚡"),
+    START_RUN("🏃"),
+    K5("🎯"),
+    K10("🎯"),
+    HALF("🏅"),
+    MARATHON("🏆"),
+    RECOVERY("🧘");
+
+    val label: String
+        get() = when (this) {
+            BURN -> t("שריפת קלוריות", "Burn calories")
+            FITNESS -> t("שיפור כושר אירובי", "Improve aerobic fitness")
+            SPEED -> t("שיפור מהירות", "Improve speed")
+            START_RUN -> t("להתחיל לרוץ", "Start running")
+            K5 -> t("הכנה ל-5 ק\"מ", "Train for a 5K")
+            K10 -> t("הכנה ל-10 ק\"מ", "Train for a 10K")
+            HALF -> t("הכנה לחצי מרתון", "Train for a half marathon")
+            MARATHON -> t("הכנה למרתון", "Train for a marathon")
+            RECOVERY -> t("התאוששות", "Recovery")
+        }
+
+    val about: String
+        get() = when (this) {
+            BURN -> t("זמן ארוך באזור דופק 2–3, עם האצות קצרות", "Long time in heart rate zone 2–3, with short pickups")
+            FITNESS -> t("קטעים מאומצים באזור 3–4 ומנוחה פעילה", "Hard efforts in zone 3–4 with active rest")
+            SPEED -> t("קטעים קצרים ומהירים, מנוחה ארוכה", "Short, fast efforts with long rests")
+            START_RUN -> t("ריצה והליכה לסירוגין, מותאם לרמה שלך", "Alternate running and walking, matched to your level")
+            K5 -> t("ריצה בקצב המטרה, עם הפסקות קצרות", "Running at goal pace, with short breaks")
+            K10 -> t("קטעי קצב ארוכים, סיבולת", "Long tempo efforts, endurance")
+            HALF -> t("ריצה ארוכה בקצב קל", "Long run at an easy pace")
+            MARATHON -> t("סיבולת ארוכה בקצב קל מאוד", "Long endurance at a very easy pace")
+            RECOVERY -> t("הליכה קלה באזור 1–2, אחרי ימים עמוסים", "Easy walk in zone 1–2, after busy days")
+        }
+}
+
+/**
+ * The work/rest names of wizard workouts. They are stored in the workout key in Hebrew (the
+ * original, language-neutral id: old keys keep decoding) and translated only when shown or spoken.
+ */
+object WizardNames {
+    fun show(id: String): String = when (id) {
+        "ריצה" -> t("ריצה", "Run")
+        "הליכה" -> t("הליכה", "Walk")
+        "הליכה קלה" -> t("הליכה קלה", "Easy walk")
+        "הליכה מהירה" -> t("הליכה מהירה", "Brisk walk")
+        "הליכה מהירה מאוד" -> t("הליכה מהירה מאוד", "Very brisk walk")
+        "ריצה קלה" -> t("ריצה קלה", "Easy run")
+        "ריצה קלה מאוד" -> t("ריצה קלה מאוד", "Very easy run")
+        "ריצה בקצב" -> t("ריצה בקצב", "Tempo run")
+        "ריצה מהירה" -> t("ריצה מהירה", "Fast run")
+        "ריצה בקצב 5 ק\"מ" -> t("ריצה בקצב 5 ק\"מ", "5K-pace run")
+        "ריצה בקצב 10 ק\"מ" -> t("ריצה בקצב 10 ק\"מ", "10K-pace run")
+        else -> id
+    }
 }
 
 /**
  * A workout made by the wizard: warm-up, [repeats] rounds of work and rest, cool-down.
  * It runs on the interval engine, with its own names for the work and the rest ("ריצה", "הליכה מהירה"...).
+ * [workId]/[restId] are the stored (Hebrew) names; [workName]/[restName] are them in the app language.
  */
 data class WizardWorkout(
     val goal: WizardGoal,
@@ -31,8 +80,8 @@ data class WizardWorkout(
     val repeats: Int,
     val warmupSec: Int,
     val cooldownSec: Int,
-    val workName: String,
-    val restName: String,
+    val workId: String,
+    val restId: String,
     /** Target pace (s/km) of the work, the rest and the warm-up/cool-down walk. */
     val workPace: Int,
     val restPace: Int,
@@ -49,19 +98,23 @@ data class WizardWorkout(
 ) {
     val totalSec: Int get() = warmupSec + repeats * workSec + (repeats - 1) * restSec + cooldownSec
 
+    /** The work/rest names in the app language. */
+    val workName: String get() = WizardNames.show(workId)
+    val restName: String get() = WizardNames.show(restId)
+
     fun intervals() = Intervals(
         workSec * 1000L, restSec * 1000L, repeats, warmupSec * 1000L, cooldownSec * 1000L,
         workName = workName, restName = restName
     )
 
-    /** The key the workout service gets (it rebuilds the workout from it). */
+    /** The key the workout service gets (it rebuilds the workout from it). Holds the stored (Hebrew) names. */
     val key: String
-        get() = (listOf(PREFIX, goal.name, type.name, workSec, restSec, repeats, warmupSec, cooldownSec, workName, restName) +
+        get() = (listOf(PREFIX, goal.name, type.name, workSec, restSec, repeats, warmupSec, cooldownSec, workId, restId) +
             listOfNotNull(programId)).joinToString("|")
 
     /** For example "6 × ריצה 1:00 / הליכה 2:00" or "ריצה 30:00 ברצף". */
     val main: String
-        get() = if (repeats == 1) "$workName ${TimeText.mmss(workSec)} ברצף"
+        get() = if (repeats == 1) t("$workName ${TimeText.mmss(workSec)} ברצף", "$workName ${TimeText.mmss(workSec)} continuous")
         else "$repeats × $workName ${TimeText.mmss(workSec)} / $restName ${TimeText.mmss(restSec)}"
 
     companion object {
@@ -190,7 +243,8 @@ object WorkoutWizard {
             // A heavy week: shorter efforts, longer rests.
             work = (work * 0.8).roundToInt()
             rest = (rest * 1.3).roundToInt()
-            notes += "השבוע שלך עמוס מהרגיל, לכן הקטעים קצרים יותר והמנוחה ארוכה יותר."
+            notes += t("השבוע שלך עמוס מהרגיל, לכן הקטעים קצרים יותר והמנוחה ארוכה יותר.",
+                "Your week is busier than usual, so the efforts are shorter and the rests longer.")
         }
         val repeats = if (rest == 0) 1 else ((middle + rest) / (work + rest)).coerceAtLeast(1)
         if (repeats == 1) { work = middle; rest = 0 }
@@ -219,18 +273,25 @@ object WorkoutWizard {
         val zoneHigh = (maxHr * (0.5 + shape.zone.last * 0.1)).roundToInt()
 
         when (goal) {
-            WizardGoal.MARATHON -> notes += "הכנה למרתון לוקחת 16 שבועות ויותר, עם 4 אימונים בשבוע. אימון ארוך אחד בשבוע הוא הבסיס."
-            WizardGoal.HALF -> notes += "לחצי מרתון כדאי 10–12 שבועות הכנה. אימון ארוך אחד בשבוע מאריך את הסיבולת."
-            WizardGoal.BURN -> notes += "שריפת שומן טובה ביותר באזור דופק 2–3: אפשר לדבר, אבל במאמץ."
-            WizardGoal.RECOVERY -> notes += "הקצב קל בכוונה: המטרה לתת לגוף להתאושש."
+            WizardGoal.MARATHON -> notes += t("הכנה למרתון לוקחת 16 שבועות ויותר, עם 4 אימונים בשבוע. אימון ארוך אחד בשבוע הוא הבסיס.",
+                "Marathon training takes 16 weeks or more, with 4 workouts a week. One long workout a week is the core.")
+            WizardGoal.HALF -> notes += t("לחצי מרתון כדאי 10–12 שבועות הכנה. אימון ארוך אחד בשבוע מאריך את הסיבולת.",
+                "A half marathon needs 10–12 weeks of training. One long workout a week builds endurance.")
+            WizardGoal.BURN -> notes += t("שריפת שומן טובה ביותר באזור דופק 2–3: אפשר לדבר, אבל במאמץ.",
+                "Fat burning works best in heart rate zone 2–3: you can talk, but with effort.")
+            WizardGoal.RECOVERY -> notes += t("הקצב קל בכוונה: המטרה לתת לגוף להתאושש.",
+                "The pace is easy on purpose: the goal is to let your body recover.")
             else -> {}
         }
         if ((goal == WizardGoal.HALF || goal == WizardGoal.MARATHON) && minutes < 60) {
-            notes += "לאימון סיבולת אמיתי בחר 60 דקות או יותר."
+            notes += t("לאימון סיבולת אמיתי בחר 60 דקות או יותר.", "For a real endurance workout, choose 60 minutes or more.")
         }
-        if (heavy && shape.type == WorkoutType.RUN) notes += "הריצות קצרות כדי לשמור על הברכיים. אפשר להאריך בהדרגה."
-        if (older) notes += "בגיל ${profile.age} חשוב חימום מלא ולהישאר בטווח הדופק."
-        if (!level.runner && shape.type == WorkoutType.RUN) notes += "אין עדיין ריצות בהיסטוריה, לכן הקצב מוערך מההליכות שלך."
+        if (heavy && shape.type == WorkoutType.RUN) notes += t("הריצות קצרות כדי לשמור על הברכיים. אפשר להאריך בהדרגה.",
+            "The runs are short to protect your knees. You can lengthen them gradually.")
+        if (older) notes += t("בגיל ${profile.age} חשוב חימום מלא ולהישאר בטווח הדופק.",
+            "At age ${profile.age}, a full warm-up and staying in your heart rate range matter.")
+        if (!level.runner && shape.type == WorkoutType.RUN) notes += t("אין עדיין ריצות בהיסטוריה, לכן הקצב מוערך מההליכות שלך.",
+            "No runs in your history yet, so the pace is estimated from your walks.")
 
         return WizardWorkout(
             goal, shape.type, work, rest, repeats, warm, cooldown, shape.workName,
@@ -252,7 +313,7 @@ data class WizardProgram(val goal: WizardGoal, val minutes: Int, val weeks: Int,
 
     fun next(done: Set<String>): String? = ids.firstOrNull { it !in done }
 
-    val title: String get() = "${goal.label} · $weeks שבועות"
+    val title: String get() = t("${goal.label} · $weeks שבועות", "${goal.label} · $weeks weeks")
 
     companion object {
         val WEEKS = listOf(4, 8, 12)
@@ -284,16 +345,16 @@ data class WizardProgram(val goal: WizardGoal, val minutes: Int, val weeks: Int,
         var kind = ""
         when {
             // One easy workout in the middle of the week (with 3-4 workouts a week).
-            perWeek >= 3 && d == 2 -> { f *= 0.7; kind = " · אימון קל"; if (g == WizardGoal.SPEED) g = WizardGoal.BURN }
+            perWeek >= 3 && d == 2 -> { f *= 0.7; kind = t(" · אימון קל", " · easy workout"); if (g == WizardGoal.SPEED) g = WizardGoal.BURN }
             // The last workout of the week is the long one, for a race.
             goal in RACES && perWeek >= 3 && d == perWeek -> {
-                mins = (minutes + 15 + (w - 1) * 5).coerceAtMost(150); f *= 0.9; kind = " · אימון ארוך"
+                mins = (minutes + 15 + (w - 1) * 5).coerceAtMost(150); f *= 0.9; kind = t(" · אימון ארוך", " · long workout")
             }
         }
-        if (w % 4 == 0 && w < weeks) kind += " · שבוע קל"
-        if (goal in RACES && w == weeks && weeks >= 4) kind += " · לפני המרוץ"
+        if (w % 4 == 0 && w < weeks) kind += t(" · שבוע קל", " · easy week")
+        if (goal in RACES && w == weeks && weeks >= 4) kind += t(" · לפני המרוץ", " · race week")
         // Whole 5 minutes, so the rounds fit nicely.
         mins = (mins / 5) * 5
-        return WorkoutWizard.build(mins, g, level, profile, f).copy(programId = id, sessionTitle = "שבוע $w$kind")
+        return WorkoutWizard.build(mins, g, level, profile, f).copy(programId = id, sessionTitle = t("שבוע $w$kind", "Week $w$kind"))
     }
 }

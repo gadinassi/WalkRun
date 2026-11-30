@@ -44,6 +44,7 @@ import com.example.walkrun.tracking.TrackingStatus
 import com.example.walkrun.tracking.TrackingStore
 import com.example.walkrun.util.Format
 import com.example.walkrun.util.TimeText
+import com.example.walkrun.util.t
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
@@ -78,8 +79,8 @@ fun WizardScreen(app: WalkRunApp, onBack: () -> Unit, onRecording: () -> Unit, o
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("✨ אשף אימון · שלב $step מתוך 3") },
-                navigationIcon = { TextButton(onClick = back) { Text("חזרה") } }
+                title = { Text(t("✨ אשף אימון · שלב $step מתוך 3", "✨ Workout wizard · step $step of 3")) },
+                navigationIcon = { TextButton(onClick = back) { Text(t("חזרה", "Back")) } }
             )
         }
     ) { padding ->
@@ -89,8 +90,8 @@ fun WizardScreen(app: WalkRunApp, onBack: () -> Unit, onRecording: () -> Unit, o
         ) {
             when (step) {
                 1 -> {
-                    Text("כמה זמן יש לך?", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                    Text("כולל 5 דקות חימום ושחרור בסוף.", style = MaterialTheme.typography.bodyMedium)
+                    Text(t("כמה זמן יש לך?", "How much time do you have?"), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                    Text(t("כולל 5 דקות חימום ושחרור בסוף.", "Includes a 5-minute warm-up and a cool-down at the end."), style = MaterialTheme.typography.bodyMedium)
                     WorkoutWizard.MINUTES.chunked(3).forEach { row ->
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             row.forEach { m ->
@@ -100,7 +101,7 @@ fun WizardScreen(app: WalkRunApp, onBack: () -> Unit, onRecording: () -> Unit, o
                                 ) {
                                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                         Text("$m", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                                        Text("דקות", style = MaterialTheme.typography.bodySmall)
+                                        Text(t("דקות", "min"), style = MaterialTheme.typography.bodySmall)
                                     }
                                 }
                             }
@@ -109,8 +110,8 @@ fun WizardScreen(app: WalkRunApp, onBack: () -> Unit, onRecording: () -> Unit, o
                     LevelLine(level)
                 }
                 2 -> {
-                    Text("מה המטרה?", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                    Text("$minutes דקות", style = MaterialTheme.typography.bodyMedium)
+                    Text(t("מה המטרה?", "What's the goal?"), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                    Text(t("$minutes דקות", "$minutes min"), style = MaterialTheme.typography.bodyMedium)
                     val rec = WorkoutWizard.recommended(level)
                     val order = listOfNotNull(rec) + WizardGoal.entries.filter { it != rec }
                     order.forEach { g ->
@@ -125,7 +126,7 @@ fun WizardScreen(app: WalkRunApp, onBack: () -> Unit, onRecording: () -> Unit, o
                                     Text(g.label, fontWeight = FontWeight.Bold)
                                     Text(g.about, style = MaterialTheme.typography.bodySmall)
                                 }
-                                if (g == rec) Text("מומלץ", color = StartGreen, fontWeight = FontWeight.Bold)
+                                if (g == rec) Text(t("מומלץ", "Recommended"), color = StartGreen, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -138,8 +139,8 @@ fun WizardScreen(app: WalkRunApp, onBack: () -> Unit, onRecording: () -> Unit, o
                         onClick = { start(w.type, null, w.key) },
                         colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = StartGreen),
                         modifier = Modifier.fillMaxWidth().height(56.dp)
-                    ) { Text("▶ התחלת האימון", style = MaterialTheme.typography.titleMedium) }
-                    OutlinedButton(onClick = { goal = null }, modifier = Modifier.fillMaxWidth()) { Text("מטרה אחרת") }
+                    ) { Text(t("▶ התחלת האימון", "▶ Start workout"), style = MaterialTheme.typography.titleMedium) }
+                    OutlinedButton(onClick = { goal = null }, modifier = Modifier.fillMaxWidth()) { Text(t("מטרה אחרת", "Another goal")) }
                     ProgramCreateCard(goal!!, minutes!!) { weeks, perWeek ->
                         scope.launch {
                             app.settings.setWizardProgram(
@@ -149,7 +150,10 @@ fun WizardScreen(app: WalkRunApp, onBack: () -> Unit, onRecording: () -> Unit, o
                         }
                     }
                     Text(
-                        "ההודעות הקוליות אומרות מתי להאיץ ומתי להאט. אם ממשיכים לרוץ אחרי סוף הריצה, ההליכה מתחילה כשמאטים.",
+                        t(
+                            "ההודעות הקוליות אומרות מתי להאיץ ומתי להאט. אם ממשיכים לרוץ אחרי סוף הריצה, ההליכה מתחילה כשמאטים.",
+                            "Voice cues tell you when to speed up and when to slow down. If you keep running after a run ends, the walk starts when you slow down."
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.outline
                     )
@@ -162,9 +166,9 @@ fun WizardScreen(app: WalkRunApp, onBack: () -> Unit, onRecording: () -> Unit, o
 @Composable
 private fun LevelLine(level: WorkoutWizard.Level) {
     Text(
-        "לפי 6 השבועות האחרונים: קצב הליכה ${TimeText.mmss(level.walkPace)}" +
-            (if (level.runner) ", קצב ריצה ${TimeText.mmss(level.runPace)}" else ", בלי ריצות עדיין") +
-            ". האימון יותאם גם לגיל ולמשקל שבפרטים האישיים.",
+        t("לפי 6 השבועות האחרונים: קצב הליכה ${TimeText.mmss(level.walkPace)}", "Based on the last 6 weeks: walking pace ${TimeText.mmss(level.walkPace)}") +
+            (if (level.runner) t(", קצב ריצה ${TimeText.mmss(level.runPace)}", ", running pace ${TimeText.mmss(level.runPace)}") else t(", בלי ריצות עדיין", ", no runs yet")) +
+            t(". האימון יותאם גם לגיל ולמשקל שבפרטים האישיים.", ". The workout is also fitted to the age and weight in your profile."),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.outline
     )
@@ -179,18 +183,21 @@ internal fun WizardWorkoutCard(w: WizardWorkout) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("${w.goal.icon} ${w.goal.label}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                Big("${(w.totalSec + 30) / 60}", "דקות")
-                Big("≈${Format.km(w.distanceM).dropLast(1)}", "ק\"מ")
-                Big("≈${w.kcal.roundToInt()}", "קלוריות")
+                Big("${(w.totalSec + 30) / 60}", t("דקות", "min"))
+                Big("≈${Format.km(w.distanceM).dropLast(1)}", t("ק\"מ", "km"))
+                Big("≈${w.kcal.roundToInt()}", t("קלוריות", "kcal"))
             }
             HorizontalDivider(color = Color(0x220D2A4A))
-            Step("1", "חימום", "${TimeText.mmss(w.warmupSec)} הליכה קלה · קצב ${TimeText.mmss(w.easyPace)}")
+            Step("1", t("חימום", "Warm-up"), t("${TimeText.mmss(w.warmupSec)} הליכה קלה · קצב ${TimeText.mmss(w.easyPace)}", "${TimeText.mmss(w.warmupSec)} easy walk · pace ${TimeText.mmss(w.easyPace)}"))
             Step(
                 "2", w.main,
-                "${w.workName}: קצב ${TimeText.mmss(w.workPace)}, דופק בין ${w.workHr.first} ל-${w.workHr.last}" +
-                    if (w.repeats > 1) " · ${w.restName}: קצב ${TimeText.mmss(w.restPace)}" else ""
+                t(
+                    "${w.workName}: קצב ${TimeText.mmss(w.workPace)}, דופק בין ${w.workHr.first} ל-${w.workHr.last}",
+                    "${w.workName}: pace ${TimeText.mmss(w.workPace)}, heart rate ${w.workHr.first}–${w.workHr.last} bpm"
+                ) +
+                    if (w.repeats > 1) t(" · ${w.restName}: קצב ${TimeText.mmss(w.restPace)}", " · ${w.restName}: pace ${TimeText.mmss(w.restPace)}") else ""
             )
-            Step("3", "שחרור", "${TimeText.mmss(w.cooldownSec)} הליכה קלה")
+            Step("3", t("שחרור", "Cool-down"), t("${TimeText.mmss(w.cooldownSec)} הליכה קלה", "${TimeText.mmss(w.cooldownSec)} easy walk"))
             if (w.notes.isNotEmpty()) {
                 HorizontalDivider(color = Color(0x220D2A4A))
                 w.notes.forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }

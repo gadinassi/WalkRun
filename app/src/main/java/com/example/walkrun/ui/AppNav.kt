@@ -29,6 +29,7 @@ import com.example.walkrun.StartRequest
 import com.example.walkrun.data.WorkoutType
 import com.example.walkrun.report.WalkRunWidget
 import com.example.walkrun.tracking.TrackingStatus
+import com.example.walkrun.util.t
 
 @Composable
 fun AppNav(app: WalkRunApp) {
@@ -57,7 +58,10 @@ fun AppNav(app: WalkRunApp) {
         TrackingStore.consumeSaved()
         Toast.makeText(
             context,
-            "האימון קצר מ-${String.format(Locale.US, "%.2f", min)} ק\"מ ולא נשמר בהיסטוריה.",
+            t(
+                "האימון קצר מ-${String.format(Locale.US, "%.2f", min)} ק\"מ ולא נשמר בהיסטוריה.",
+                "Workout shorter than ${String.format(Locale.US, "%.2f", min)} km was not saved to history."
+            ),
             Toast.LENGTH_LONG
         ).show()
         nav.popBackStack("home", inclusive = false)

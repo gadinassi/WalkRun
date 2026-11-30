@@ -2,6 +2,7 @@ package com.example.walkrun.report
 
 import android.util.Log
 import com.example.walkrun.data.WorkoutEntity
+import com.example.walkrun.util.t
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -112,21 +113,27 @@ object Weather {
     fun heatWarning(n: Now): String? {
         val feels = n.feelsC.roundToInt()
         return when {
-            feels >= 35 -> "אזהרת חום: $feels מעלות מורגשות. עדיף לקצר את האימון, לשתות הרבה ולחפש צל."
-            feels >= 30 -> "חם בחוץ: $feels מעלות מורגשות. קח מים והאט את הקצב."
+            feels >= 35 -> t(
+                "אזהרת חום: $feels מעלות מורגשות. עדיף לקצר את האימון, לשתות הרבה ולחפש צל.",
+                "Heat warning: feels like $feels degrees. Better to shorten the workout, drink plenty and look for shade."
+            )
+            feels >= 30 -> t(
+                "חם בחוץ: $feels מעלות מורגשות. קח מים והאט את הקצב.",
+                "It's hot out: feels like $feels degrees. Take water and slow your pace."
+            )
             else -> null
         }
     }
 
     fun description(code: Int): String = when (code) {
-        0 -> "בהיר"
-        1, 2 -> "מעונן חלקית"
-        3 -> "מעונן"
-        45, 48 -> "ערפל"
-        in 51..57 -> "טפטוף"
-        in 61..67, in 80..82 -> "גשם"
-        in 71..77, 85, 86 -> "שלג"
-        in 95..99 -> "סופת רעמים"
+        0 -> t("בהיר", "Clear")
+        1, 2 -> t("מעונן חלקית", "Partly cloudy")
+        3 -> t("מעונן", "Cloudy")
+        45, 48 -> t("ערפל", "Fog")
+        in 51..57 -> t("טפטוף", "Drizzle")
+        in 61..67, in 80..82 -> t("גשם", "Rain")
+        in 71..77, 85, 86 -> t("שלג", "Snow")
+        in 95..99 -> t("סופת רעמים", "Thunderstorm")
         else -> ""
     }
 
@@ -143,12 +150,12 @@ object Weather {
 
     /** One line, for example "☀️ 27° (מורגש 29°) · לחות 60% · רוח 12 קמ\"ש". Null when there is no weather. */
     fun line(w: WorkoutEntity): String? {
-        val t = w.tempC ?: return null
-        val parts = mutableListOf("${w.weatherCode?.let { icon(it) } ?: "🌡️"} ${t.roundToInt()}°")
-        w.feelsC?.let { if ((it - t).let { d -> d >= 2 || d <= -2 }) parts[0] += " (מורגש ${it.roundToInt()}°)" }
+        val temp = w.tempC ?: return null // Not "t": that would hide the t() text function.
+        val parts = mutableListOf("${w.weatherCode?.let { icon(it) } ?: "🌡️"} ${temp.roundToInt()}°")
+        w.feelsC?.let { if ((it - temp).let { d -> d >= 2 || d <= -2 }) parts[0] += t(" (מורגש ${it.roundToInt()}°)", " (feels ${it.roundToInt()}°)") }
         w.weatherCode?.let { description(it) }?.takeIf { it.isNotEmpty() }?.let { parts += it }
-        w.humidity?.let { parts += "לחות $it%" }
-        w.windKmh?.let { parts += "רוח ${it.roundToInt()} קמ\"ש" }
+        w.humidity?.let { parts += t("לחות $it%", "Humidity $it%") }
+        w.windKmh?.let { parts += t("רוח ${it.roundToInt()} קמ\"ש", "Wind ${it.roundToInt()} km/h") }
         return parts.joinToString(" · ")
     }
 }

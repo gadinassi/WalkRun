@@ -2,6 +2,7 @@ package com.example.walkrun.data
 
 import com.example.walkrun.tracking.Intervals
 import com.example.walkrun.util.TimeText
+import com.example.walkrun.util.t
 
 /** One workout of the plan: warm-up walk, run/walk rounds, cool-down walk. */
 data class PlanSession(
@@ -19,8 +20,11 @@ data class PlanSession(
 
     /** For example "6 × ריצה 1:30 / הליכה 2:00" or "ריצה 30:00 ברצף". */
     val description: String
-        get() = if (repeats == 1) "ריצה ${TimeText.mmss(runSec)} ברצף"
-        else "$repeats × ריצה ${TimeText.mmss(runSec)} / הליכה ${TimeText.mmss(walkSec)}"
+        get() = if (repeats == 1) t("ריצה ${TimeText.mmss(runSec)} ברצף", "Run ${TimeText.mmss(runSec)} non-stop")
+        else t(
+            "$repeats × ריצה ${TimeText.mmss(runSec)} / הליכה ${TimeText.mmss(walkSec)}",
+            "$repeats × run ${TimeText.mmss(runSec)} / walk ${TimeText.mmss(walkSec)}"
+        )
 
     /** Total time with warm-up and cool-down, in minutes (rounded up). */
     val totalMin: Int
@@ -34,7 +38,7 @@ data class PlanSession(
  * in week 1 to 30 minutes without a break in week 8 (about 5 km for most beginners).
  */
 object TrainingPlan {
-    const val NAME = "מ-0 ל-5 ק\"מ ב-8 שבועות"
+    val NAME: String get() = t("מ-0 ל-5 ק\"מ ב-8 שבועות", "0 to 5 km in 8 weeks")
 
     private data class Week(val runSec: Int, val walkSec: Int, val repeats: Int)
 

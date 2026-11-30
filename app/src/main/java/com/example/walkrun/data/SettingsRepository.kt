@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.time.LocalDate
 import java.time.Period
+import com.example.walkrun.util.t
 
 private val Context.dataStore by preferencesDataStore(name = "settings")
 
@@ -81,7 +82,16 @@ data class TrainingSettings(
     val cooldownSec: Int = 300
 )
 
-enum class ThemeMode(val label: String) { SYSTEM("לפי המכשיר"), LIGHT("בהיר"), DARK("כהה") }
+enum class ThemeMode {
+    SYSTEM, LIGHT, DARK;
+
+    val label: String
+        get() = when (this) {
+            SYSTEM -> t("לפי המכשיר", "System default")
+            LIGHT -> t("בהיר", "Light")
+            DARK -> t("כהה", "Dark")
+        }
+}
 
 /** Display settings. They apply at once, without the Save button. */
 data class DisplaySettings(

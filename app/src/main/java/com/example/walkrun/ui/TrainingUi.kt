@@ -1,5 +1,6 @@
 package com.example.walkrun.ui
 
+import com.example.walkrun.util.t
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -39,8 +40,8 @@ private fun userMaxHr(app: WalkRunApp): Int {
 fun WorkoutLoadLine(app: WalkRunApp, w: WorkoutEntity) {
     val l = Training.load(w, userMaxHr(app))
     Text(
-        "עומס האימון: ${l.value.roundToInt()} · ${Training.loadLabel(l.value)}" +
-            if (l.fromHr) " (לפי דופק)" else " (הערכה לפי מהירות)",
+        t("עומס האימון: ${l.value.roundToInt()} · ${Training.loadLabel(l.value)}", "Training load: ${l.value.roundToInt()} · ${Training.loadLabel(l.value)}") +
+            if (l.fromHr) t(" (לפי דופק)", " (from heart rate)") else t(" (הערכה לפי מהירות)", " (estimated from speed)"),
         style = MaterialTheme.typography.bodyMedium
     )
 }
@@ -60,11 +61,11 @@ fun TrainingLoadCard(app: WalkRunApp, workouts: List<WorkoutEntity>) {
     val color = adviceColor(st.ratio)
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("💪 עומס אימונים והתאוששות", fontWeight = FontWeight.Bold)
+            Text(t("💪 עומס אימונים והתאוששות", "💪 Training load & recovery"), fontWeight = FontWeight.Bold)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                LoadNumber(st.week.roundToInt().toString(), "7 ימים אחרונים")
-                LoadNumber(st.usualWeek.roundToInt().toString(), "שבוע רגיל")
-                st.ratio?.let { LoadNumber("${(it * 100).roundToInt()}%", "מהרגיל") }
+                LoadNumber(st.week.roundToInt().toString(), t("7 ימים אחרונים", "Last 7 days"))
+                LoadNumber(st.usualWeek.roundToInt().toString(), t("שבוע רגיל", "Usual week"))
+                st.ratio?.let { LoadNumber("${(it * 100).roundToInt()}%", t("מהרגיל", "of usual")) }
             }
             st.ratio?.let {
                 LinearProgressIndicator(
@@ -75,8 +76,12 @@ fun TrainingLoadCard(app: WalkRunApp, workouts: List<WorkoutEntity>) {
             }
             Text(st.advice, color = color, fontWeight = FontWeight.Bold)
             Text(
-                "עומס = דקות × עוצמה (1–5 לפי אזור הדופק, או הערכה לפי מהירות כשאין דופק). " +
-                    "\"שבוע רגיל\" = ממוצע 4 השבועות האחרונים.",
+                t(
+                    "עומס = דקות × עוצמה (1–5 לפי אזור הדופק, או הערכה לפי מהירות כשאין דופק). " +
+                        "\"שבוע רגיל\" = ממוצע 4 השבועות האחרונים.",
+                    "Load = minutes × intensity (1–5 by heart rate zone, or estimated from speed without heart rate). " +
+                        "\"Usual week\" = average of the last 4 weeks."
+                ),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.outline
             )
@@ -103,16 +108,16 @@ fun PredictionCard(workouts: List<WorkoutEntity>) {
         colors = CardDefaults.cardColors(containerColor = Color(0xFFE3F2FD), contentColor = Color(0xFF0D2A4A))
     ) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("⏱ זמן צפוי היום", fontWeight = FontWeight.Bold)
+            Text(t("⏱ זמן צפוי היום", "⏱ Predicted time today"), fontWeight = FontWeight.Bold)
             preds.forEachIndexed { i, (k, ms) ->
                 if (i > 0) HorizontalDivider(color = Color(0x220D2A4A))
                 Row(Modifier.fillMaxWidth()) {
                     Text(k.label, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                    Text("${Format.duration(ms)} (קצב ${Format.pace(ms / 1000.0 / (k.distanceM!! / 1000.0))})")
+                    Text(t("${Format.duration(ms)} (קצב ${Format.pace(ms / 1000.0 / (k.distanceM!! / 1000.0))})", "${Format.duration(ms)} (pace ${Format.pace(ms / 1000.0 / (k.distanceM!! / 1000.0))})"))
                 }
             }
             Text(
-                "לפי הזמנים הטובים שלך ב-4 החודשים האחרונים (נוסחת ריגל). ככל שהאימונים ארוכים יותר, החיזוי מדויק יותר.",
+                t("לפי הזמנים הטובים שלך ב-4 החודשים האחרונים (נוסחת ריגל). ככל שהאימונים ארוכים יותר, החיזוי מדויק יותר.", "Based on your best times in the last 4 months (Riegel formula). The longer your workouts, the more accurate the prediction."),
                 style = MaterialTheme.typography.bodySmall
             )
         }

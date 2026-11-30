@@ -1,5 +1,6 @@
 package com.example.walkrun.ui
 
+import com.example.walkrun.util.t
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
@@ -85,13 +86,13 @@ fun StatGrid(stats: List<Pair<String, String>>, columns: Int = 3) {
 
 @Composable
 fun TrendBadge(trend: String?) {
-    val t = Trend.from(trend) ?: return
-    val (text, color) = when (t) {
-        Trend.IMPROVED -> "▲ שיפור" to Color(0xFF2E7D32)
-        Trend.REGRESSED -> "▼ נסיגה" to Color(0xFFC62828)
-        Trend.SAME -> "= ללא שינוי" to Color(0xFF616161)
-        Trend.FIRST -> "ראשונה" to Color(0xFF1565C0)
-        Trend.NOT_COMPARABLE -> "לא ניתן להשוות" to Color(0xFF616161)
+    val tr = Trend.from(trend) ?: return
+    val (text, color) = when (tr) {
+        Trend.IMPROVED -> t("▲ שיפור", "▲ Improved") to Color(0xFF2E7D32)
+        Trend.REGRESSED -> t("▼ נסיגה", "▼ Slower") to Color(0xFFC62828)
+        Trend.SAME -> t("= ללא שינוי", "= No change") to Color(0xFF616161)
+        Trend.FIRST -> t("ראשונה", "First") to Color(0xFF1565C0)
+        Trend.NOT_COMPARABLE -> t("לא ניתן להשוות", "Not comparable") to Color(0xFF616161)
     }
     Text(text, color = color, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
 }
@@ -100,9 +101,9 @@ fun TrendBadge(trend: String?) {
 fun GhostLine(diffMs: Long) {
     val sec = kotlin.math.abs(diffMs) / 1000
     val (text, color) = when {
-        diffMs > 5000 -> "פיגור של $sec שניות אחרי הביצוע הקודם" to Color(0xFFC62828)
-        diffMs < -5000 -> "הקדמה של $sec שניות על הביצוע הקודם" to Color(0xFF2E7D32)
-        else -> "בקצב של הביצוע הקודם" to Color(0xFF616161)
+        diffMs > 5000 -> t("פיגור של $sec שניות אחרי הביצוע הקודם", "$sec seconds behind your previous effort") to Color(0xFFC62828)
+        diffMs < -5000 -> t("הקדמה של $sec שניות על הביצוע הקודם", "$sec seconds ahead of your previous effort") to Color(0xFF2E7D32)
+        else -> t("בקצב של הביצוע הקודם", "On pace with your previous effort") to Color(0xFF616161)
     }
     Text(text, color = color, fontWeight = FontWeight.Bold)
 }
@@ -147,8 +148,8 @@ fun NumberField(
 @Composable
 fun StepArrows(onUp: () -> Unit, onDown: () -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        RepeatArrow(Icons.Filled.KeyboardArrowUp, "הגדלה", onUp)
-        RepeatArrow(Icons.Filled.KeyboardArrowDown, "הקטנה", onDown)
+        RepeatArrow(Icons.Filled.KeyboardArrowUp, t("הגדלה", "Increase"), onUp)
+        RepeatArrow(Icons.Filled.KeyboardArrowDown, t("הקטנה", "Decrease"), onDown)
     }
 }
 
@@ -336,7 +337,7 @@ fun rememberWorkoutStarter(onStarted: () -> Unit): (WorkoutType, Long?, String?)
             TrackingService.start(context, request.first, request.second, request.third)
             currentOnStarted()
         } else {
-            Toast.makeText(context, "נדרשת הרשאת מיקום מדויק כדי להקליט אימון.", Toast.LENGTH_LONG).show()
+            Toast.makeText(context, t("נדרשת הרשאת מיקום מדויק כדי להקליט אימון.", "Precise location permission is needed to record a workout."), Toast.LENGTH_LONG).show()
         }
     }
 

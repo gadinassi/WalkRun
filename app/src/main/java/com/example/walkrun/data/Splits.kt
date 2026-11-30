@@ -1,14 +1,29 @@
 package com.example.walkrun.data
 
-enum class SplitUnit(val label: String) {
-    KM("כל ק\"מ"),
-    TEN_MIN("כל 10 דקות")
+import com.example.walkrun.util.t
+
+enum class SplitUnit {
+    KM,
+    TEN_MIN;
+
+    val label: String
+        get() = when (this) {
+            KM -> t("כל ק\"מ", "Every km")
+            TEN_MIN -> t("כל 10 דקות", "Every 10 min")
+        }
 }
 
-enum class HistoryPeriod(val label: String, val days: Int?) {
-    WEEK("שבוע אחרון", 7),
-    MONTH("חודש אחרון", 30),
-    ALL("כל הזמנים", null)
+enum class HistoryPeriod(val days: Int?) {
+    WEEK(7),
+    MONTH(30),
+    ALL(null);
+
+    val label: String
+        get() = when (this) {
+            WEEK -> t("שבוע אחרון", "Last week")
+            MONTH -> t("חודש אחרון", "Last month")
+            ALL -> t("כל הזמנים", "All time")
+        }
 }
 
 /**

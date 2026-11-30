@@ -30,6 +30,7 @@ import com.example.walkrun.BuildConfig
 import com.example.walkrun.HealthPrivacyActivity
 import com.example.walkrun.ads.StartAd
 import com.example.walkrun.util.Format
+import com.example.walkrun.util.t
 
 /** Settings → About: the app, its version, data sources and privacy. */
 @Composable
@@ -50,46 +51,47 @@ fun AboutSection() {
         icon?.let { Image(it, contentDescription = null, modifier = Modifier.size(88.dp).clip(RoundedCornerShape(20.dp))) }
         Text("WalkRun", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         Text(
-            "גרסה ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})" + if (BuildConfig.DEBUG) " · גרסת פיתוח" else "",
+            t("גרסה ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", "Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})") +
+                if (BuildConfig.DEBUG) t(" · גרסת פיתוח", " · Debug build") else "",
             style = MaterialTheme.typography.titleMedium
         )
         pkg?.let {
             Text(
-                "עודכן ${Format.date(it.lastUpdateTime)}",
+                t("עודכן ${Format.date(it.lastUpdateTime)}", "Updated ${Format.date(it.lastUpdateTime)}"),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.outline
             )
         }
         Text(
-            "מעקב אחר הליכה וריצה: מסלול, קצב, דופק, אינטרוולים, יעדים ושיאים. הנתונים נשמרים במכשיר שלך.",
+            t("מעקב אחר הליכה וריצה: מסלול, קצב, דופק, אינטרוולים, יעדים ושיאים. הנתונים נשמרים במכשיר שלך.", "Track your walks and runs: route, pace, heart rate, intervals, goals and records. Your data stays on your device."),
             textAlign = TextAlign.Center
         )
     }
 
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("מקורות", fontWeight = FontWeight.Bold)
-            Text("מפות: © תורמי OpenStreetMap", style = MaterialTheme.typography.bodySmall)
-            Text("מזג אוויר: MET Norway – המכון המטאורולוגי הנורבגי (CC BY 4.0)", style = MaterialTheme.typography.bodySmall)
-            Text("נתוני בריאות: Health Connect, באישורך בלבד", style = MaterialTheme.typography.bodySmall)
-            Text("פרסומות: Google AdMob, פעם אחת בכניסה לאפליקציה, החל מ-${StartAd.FREE_DAYS} יום אחרי ההתקנה", style = MaterialTheme.typography.bodySmall)
+            Text(t("מקורות", "Sources"), fontWeight = FontWeight.Bold)
+            Text(t("מפות: © תורמי OpenStreetMap", "Maps: © OpenStreetMap contributors"), style = MaterialTheme.typography.bodySmall)
+            Text(t("מזג אוויר: MET Norway – המכון המטאורולוגי הנורבגי (CC BY 4.0)", "Weather: MET Norway – Norwegian Meteorological Institute (CC BY 4.0)"), style = MaterialTheme.typography.bodySmall)
+            Text(t("נתוני בריאות: Health Connect, באישורך בלבד", "Health data: Health Connect, only with your permission"), style = MaterialTheme.typography.bodySmall)
+            Text(t("פרסומות: Google AdMob, פעם אחת בכניסה לאפליקציה, החל מ-${StartAd.FREE_DAYS} יום אחרי ההתקנה", "Ads: Google AdMob, once when the app opens, starting ${StartAd.FREE_DAYS} days after installation"), style = MaterialTheme.typography.bodySmall)
         }
     }
 
     androidx.compose.material3.Button(onClick = { ShareApp.share(context) }, modifier = Modifier.fillMaxWidth()) {
-        Text("שיתוף האפליקציה עם חברים")
+        Text(t("שיתוף האפליקציה עם חברים", "Share the app with friends"))
     }
 
     OutlinedButton(
         onClick = { context.startActivity(Intent(context, HealthPrivacyActivity::class.java)) },
         modifier = Modifier.fillMaxWidth()
-    ) { Text("פרטיות ונתוני בריאות") }
+    ) { Text(t("פרטיות ונתוני בריאות", "Privacy and health data")) }
 
     // Only where a consent form was shown (EU, UK...): change the ad consent.
     if (StartAd.privacyOptionsRequired(context)) {
         OutlinedButton(
             onClick = { (context as? Activity)?.let { StartAd.showPrivacyOptions(it) } },
             modifier = Modifier.fillMaxWidth()
-        ) { Text("הגדרות פרטיות לפרסומות") }
+        ) { Text(t("הגדרות פרטיות לפרסומות", "Ad privacy settings")) }
     }
 }

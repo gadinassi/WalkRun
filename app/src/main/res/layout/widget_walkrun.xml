@@ -49,7 +49,7 @@
         android:layout_height="56dp"
         android:layout_marginStart="12dp"
         android:background="@drawable/widget_play_background"
-        android:contentDescription="התחלת אימון"
+        android:contentDescription="@string/start_workout"
         android:padding="14dp"
         android:src="@drawable/widget_play" />
 </LinearLayout>

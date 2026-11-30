@@ -1,5 +1,6 @@
 package com.example.walkrun.ui
 
+import com.example.walkrun.util.t
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -29,14 +30,14 @@ fun HistoryScreen(app: WalkRunApp, onBack: () -> Unit, onOpenWorkout: (Long) -> 
     val tracking by TrackingStore.state.collectAsStateWithLifecycle()
     val start = rememberWorkoutStarter(onRecording)
     Scaffold(topBar = {
-        TopAppBar(title = { Text("היסטוריה (${workouts.size})") }, navigationIcon = { TextButton(onClick = onBack) { Text("חזרה") } })
+        TopAppBar(title = { Text(t("היסטוריה (${workouts.size})", "History (${workouts.size})")) }, navigationIcon = { TextButton(onClick = onBack) { Text(t("חזרה", "Back")) } })
     }) { padding ->
         LazyColumn(
             Modifier.fillMaxSize().padding(padding),
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            if (workouts.isEmpty()) item { Text("אין פעילויות שמורות.") }
+            if (workouts.isEmpty()) item { Text(t("אין פעילויות שמורות.", "No saved activities.")) }
             items(workouts, key = { it.id }) { w ->
                 WorkoutRow(
                     w = w,

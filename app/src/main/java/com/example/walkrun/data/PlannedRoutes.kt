@@ -4,6 +4,7 @@ import androidx.room.Entity
 import androidx.room.PrimaryKey
 import com.example.walkrun.tracking.LatLon
 import com.example.walkrun.util.Geo
+import com.example.walkrun.util.t
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -28,9 +29,9 @@ data class Turn(val atM: Double, val angle: Double) {
 
     val speech: String
         get() = when {
-            abs(angle) >= 120 -> if (right) "פנה חדות ימינה" else "פנה חדות שמאלה"
-            abs(angle) >= 60 -> if (right) "פנה ימינה" else "פנה שמאלה"
-            else -> if (right) "פנה קלות ימינה" else "פנה קלות שמאלה"
+            abs(angle) >= 120 -> if (right) t("פנה חדות ימינה", "Turn sharp right") else t("פנה חדות שמאלה", "Turn sharp left")
+            abs(angle) >= 60 -> if (right) t("פנה ימינה", "Turn right") else t("פנה שמאלה", "Turn left")
+            else -> if (right) t("פנה קלות ימינה", "Turn slightly right") else t("פנה קלות שמאלה", "Turn slightly left")
         }
 }
 

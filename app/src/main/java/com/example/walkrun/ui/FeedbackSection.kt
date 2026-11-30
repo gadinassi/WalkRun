@@ -26,11 +26,24 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.example.walkrun.BuildConfig
+import com.example.walkrun.util.t
 
-enum class FeedbackKind(val label: String, val subject: String) {
-    IDEA("💡 הצעה לשיפור", "הצעה לשיפור"),
-    BUG("🐞 תקלה", "דיווח על תקלה"),
-    OTHER("💬 הערה", "הערה")
+enum class FeedbackKind {
+    IDEA, BUG, OTHER;
+
+    val label: String
+        get() = when (this) {
+            IDEA -> t("💡 הצעה לשיפור", "💡 Suggestion")
+            BUG -> t("🐞 תקלה", "🐞 Bug")
+            OTHER -> t("💬 הערה", "💬 Comment")
+        }
+
+    val subject: String
+        get() = when (this) {
+            IDEA -> t("הצעה לשיפור", "Suggestion")
+            BUG -> t("דיווח על תקלה", "Bug report")
+            OTHER -> t("הערה", "Comment")
+        }
 }
 
 object Feedback {
@@ -66,7 +79,7 @@ fun FeedbackSection() {
     var withInfo by rememberSaveable { mutableStateOf(true) }
     val configured = BuildConfig.FEEDBACK_EMAIL.isNotBlank()
 
-    Text("מה היית רוצה לשפר, מה לא עבד, או מה אהבת? כל הערה נקראת.")
+    Text(t("מה היית רוצה לשפר, מה לא עבד, או מה אהבת? כל הערה נקראת.", "What would you improve, what didn't work, or what did you like? Every comment is read."))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         FeedbackKind.entries.forEach { k ->
             FilterChip(selected = kind == k, onClick = { kind = k }, label = { Text(k.label) })
@@ -78,9 +91,9 @@ fun FeedbackSection() {
         label = {
             Text(
                 when (kind) {
-                    FeedbackKind.IDEA -> "מה להוסיף או לשנות?"
-                    FeedbackKind.BUG -> "מה קרה, ומה ציפית שיקרה?"
-                    FeedbackKind.OTHER -> "ההערה שלך"
+                    FeedbackKind.IDEA -> t("מה להוסיף או לשנות?", "What should we add or change?")
+                    FeedbackKind.BUG -> t("מה קרה, ומה ציפית שיקרה?", "What happened, and what did you expect?")
+                    FeedbackKind.OTHER -> t("ההערה שלך", "Your comment")
                 }
             )
         },
@@ -89,7 +102,7 @@ fun FeedbackSection() {
     )
     Row(verticalAlignment = Alignment.CenterVertically) {
         Checkbox(checked = withInfo, onCheckedChange = { withInfo = it })
-        Text("לצרף גרסה ודגם טלפון (עוזר לתקן תקלות)")
+        Text(t("לצרף גרסה ודגם טלפון (עוזר לתקן תקלות)", "Attach app version and phone model (helps fix bugs)"))
     }
     if (withInfo) {
         Text(
@@ -102,13 +115,13 @@ fun FeedbackSection() {
         enabled = configured && text.isNotBlank(),
         onClick = {
             // The text stays: if the email is cancelled, nothing is lost.
-            if (!Feedback.send(context, kind, text, withInfo)) Toast.makeText(context, "לא נמצאה אפליקציית דואר בטלפון.", Toast.LENGTH_LONG).show()
+            if (!Feedback.send(context, kind, text, withInfo)) Toast.makeText(context, t("לא נמצאה אפליקציית דואר בטלפון.", "No email app found on this phone."), Toast.LENGTH_LONG).show()
         },
         modifier = Modifier.fillMaxWidth()
-    ) { Text("המשך לשליחה במייל") }
+    ) { Text(t("המשך לשליחה במייל", "Continue to email")) }
     Text(
-        if (configured) "ייפתח מייל מוכן. השליחה עצמה נעשית ממך, ואפשר לערוך לפני כן."
-        else "כתובת המשוב עוד לא הוגדרה בגרסה הזו.",
+        if (configured) t("ייפתח מייל מוכן. השליחה עצמה נעשית ממך, ואפשר לערוך לפני כן.", "A ready email will open. You send it yourself, and can edit it first.")
+        else t("כתובת המשוב עוד לא הוגדרה בגרסה הזו.", "The feedback address is not set in this version."),
         style = MaterialTheme.typography.bodySmall,
         color = if (configured) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.error
     )

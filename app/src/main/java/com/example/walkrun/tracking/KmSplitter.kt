@@ -1,5 +1,7 @@
 package com.example.walkrun.tracking
 
+import com.example.walkrun.util.t
+
 /**
  * Finds each full km during the workout and its time.
  * The moment a km is reached is interpolated between the two GPS points around it.
@@ -35,14 +37,16 @@ class KmSplitter {
     companion object {
         /** "קילומטר 3 ב-8 דקות ו-20 שניות. מהיר ב-10 שניות מהקילומטר הקודם." */
         fun speech(km: Km, duration: (Long) -> String): String {
-            val sb = StringBuilder("קילומטר ${km.number} ב-${duration(km.timeMs)}.")
+            val sb = StringBuilder(
+                t("קילומטר ${km.number} ב-${duration(km.timeMs)}.", "Kilometer ${km.number} in ${duration(km.timeMs)}.")
+            )
             km.previousMs?.let { prev ->
                 val diffSec = ((km.timeMs - prev) / 1000.0).let { kotlin.math.round(it).toLong() }
                 sb.append(
                     when {
-                        diffSec <= -3 -> " מהיר ב-${-diffSec} שניות מהקילומטר הקודם."
-                        diffSec >= 3 -> " איטי ב-$diffSec שניות מהקילומטר הקודם."
-                        else -> " כמו הקילומטר הקודם."
+                        diffSec <= -3 -> t(" מהיר ב-${-diffSec} שניות מהקילומטר הקודם.", " ${-diffSec} seconds faster than the previous kilometer.")
+                        diffSec >= 3 -> t(" איטי ב-$diffSec שניות מהקילומטר הקודם.", " $diffSec seconds slower than the previous kilometer.")
+                        else -> t(" כמו הקילומטר הקודם.", " Same as the previous kilometer.")
                     }
                 )
             }

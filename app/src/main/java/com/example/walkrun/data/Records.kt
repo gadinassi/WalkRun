@@ -1,18 +1,39 @@
 package com.example.walkrun.data
 
+import com.example.walkrun.util.t
 import com.example.walkrun.util.Format
 
 /**
  * Personal records. Time records: the fastest time for a distance anywhere inside a workout
  * (not only from the start). Records are kept per workout type.
  */
-enum class RecordKind(val label: String, val speech: String, val distanceM: Double?) {
-    KM1("1 ק\"מ", "קילומטר אחד", 1000.0),
-    KM5("5 ק\"מ", "5 קילומטר", 5000.0),
-    KM10("10 ק\"מ", "10 קילומטר", 10000.0),
-    HALF("חצי מרתון", "חצי מרתון", 21097.5),
-    LONGEST_DISTANCE("המרחק הארוך", "המרחק הארוך ביותר", null),
-    LONGEST_TIME("האימון הארוך", "האימון הארוך ביותר", null);
+enum class RecordKind(val distanceM: Double?) {
+    KM1(1000.0),
+    KM5(5000.0),
+    KM10(10000.0),
+    HALF(21097.5),
+    LONGEST_DISTANCE(null),
+    LONGEST_TIME(null);
+
+    /** Short name, in the current app language. */
+    val label: String get() = when (this) {
+        KM1 -> t("1 ק\"מ", "1 km")
+        KM5 -> t("5 ק\"מ", "5 km")
+        KM10 -> t("10 ק\"מ", "10 km")
+        HALF -> t("חצי מרתון", "Half marathon")
+        LONGEST_DISTANCE -> t("המרחק הארוך", "Longest distance")
+        LONGEST_TIME -> t("האימון הארוך", "Longest workout")
+    }
+
+    /** Name for speech, in the current app language. */
+    val speech: String get() = when (this) {
+        KM1 -> t("קילומטר אחד", "one kilometer")
+        KM5 -> t("5 קילומטר", "5 kilometers")
+        KM10 -> t("10 קילומטר", "10 kilometers")
+        HALF -> t("חצי מרתון", "half marathon")
+        LONGEST_DISTANCE -> t("המרחק הארוך ביותר", "longest distance")
+        LONGEST_TIME -> t("האימון הארוך ביותר", "longest workout")
+    }
 
     val isTime: Boolean get() = distanceM != null
 
@@ -27,16 +48,16 @@ enum class RecordKind(val label: String, val speech: String, val distanceM: Doub
 
     /** Text for the screen and the email. */
     fun display(w: WorkoutEntity): String = when (this) {
-        LONGEST_DISTANCE -> "${Format.km(w.distanceM)} ק\"מ"
+        LONGEST_DISTANCE -> t("${Format.km(w.distanceM)} ק\"מ", "${Format.km(w.distanceM)} km")
         LONGEST_TIME -> Format.duration(w.durationMs)
         else -> w.bestMs(this)?.let { ms ->
-            "${Format.duration(ms)} (קצב ${Format.pace(ms / 1000.0 / (distanceM!! / 1000.0))})"
+            t("${Format.duration(ms)} (קצב ${Format.pace(ms / 1000.0 / (distanceM!! / 1000.0))})", "${Format.duration(ms)} (pace ${Format.pace(ms / 1000.0 / (distanceM!! / 1000.0))})")
         } ?: "--"
     }
 
     /** Text for speech. */
     fun spoken(w: WorkoutEntity): String = when (this) {
-        LONGEST_DISTANCE -> "${Format.kmSpeech(w.distanceM)} קילומטר"
+        LONGEST_DISTANCE -> t("${Format.kmSpeech(w.distanceM)} קילומטר", "${Format.kmSpeech(w.distanceM)} kilometers")
         LONGEST_TIME -> Format.durationSpeech(w.durationMs)
         else -> Format.durationSpeech(w.bestMs(this) ?: 0)
     }

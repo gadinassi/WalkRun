@@ -38,6 +38,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.walkrun.WalkRunApp
 import com.example.walkrun.data.ShoeEntity
 import com.example.walkrun.data.ShoeWear
+import com.example.walkrun.util.t
 import kotlinx.coroutines.launch
 import java.util.Locale
 
@@ -62,8 +63,8 @@ fun ShoesScreen(app: WalkRunApp, onBack: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("נעליים") },
-                navigationIcon = { TextButton(onClick = onBack) { Text("חזרה") } }
+                title = { Text(t("נעליים", "Shoes")) },
+                navigationIcon = { TextButton(onClick = onBack) { Text(t("חזרה", "Back")) } }
             )
         }
     ) { padding ->
@@ -72,10 +73,13 @@ fun ShoesScreen(app: WalkRunApp, onBack: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
-                "בחר את הנעליים שבהן אתה מתאמן. כל אימון חדש נרשם עליהן, ותקבל תזכורת כשיגיעו למגבלה.",
+                t(
+                    "בחר את הנעליים שבהן אתה מתאמן. כל אימון חדש נרשם עליהן, ותקבל תזכורת כשיגיעו למגבלה.",
+                    "Pick the shoes you train in. Every new workout is logged to them, and you'll get a reminder when they reach their limit."
+                ),
                 style = MaterialTheme.typography.bodySmall
             )
-            Button(onClick = { edit = ShoeEntity(name = "") }, modifier = Modifier.fillMaxWidth()) { Text("הוספת נעליים") }
+            Button(onClick = { edit = ShoeEntity(name = "") }, modifier = Modifier.fillMaxWidth()) { Text(t("הוספת נעליים", "Add shoes")) }
             shoes.forEach { s ->
                 val meters = totals[s.id] ?: 0.0
                 val used = ShoeWear.used(meters, s.limitKm)
@@ -93,13 +97,13 @@ fun ShoesScreen(app: WalkRunApp, onBack: () -> Unit) {
                                 )
                             }
                             Column(Modifier.weight(1f)) {
-                                Text(s.name + if (s.retired) " (בדימוס)" else "", fontWeight = FontWeight.Bold)
+                                Text(s.name + if (s.retired) t(" (בדימוס)", " (retired)") else "", fontWeight = FontWeight.Bold)
                                 Text(
-                                    String.format(Locale.US, "%.1f / %.0f ק\"מ", meters / 1000, s.limitKm),
+                                    String.format(Locale.US, t("%.1f / %.0f ק\"מ", "%.1f / %.0f km"), meters / 1000, s.limitKm),
                                     style = MaterialTheme.typography.bodySmall
                                 )
                             }
-                            TextButton(onClick = { edit = s }) { Text("עריכה") }
+                            TextButton(onClick = { edit = s }) { Text(t("עריכה", "Edit")) }
                         }
                         LinearProgressIndicator(
                             progress = { used.toFloat().coerceIn(0f, 1f) },
@@ -109,7 +113,7 @@ fun ShoesScreen(app: WalkRunApp, onBack: () -> Unit) {
                             drawStopIndicator = {}
                         )
                         if (used >= 1.0 && !s.retired) {
-                            Text("עברו את המגבלה. כדאי להחליף.", color = StopRed, style = MaterialTheme.typography.bodySmall)
+                            Text(t("עברו את המגבלה. כדאי להחליף.", "Past the limit. Time for a new pair."), color = StopRed, style = MaterialTheme.typography.bodySmall)
                         }
                     }
                 }
@@ -123,20 +127,20 @@ fun ShoesScreen(app: WalkRunApp, onBack: () -> Unit) {
         var retired by remember(s) { mutableStateOf(s.retired) }
         AlertDialog(
             onDismissRequest = { edit = null },
-            title = { Text(if (s.id == 0L) "נעליים חדשות" else "עריכת נעליים") },
+            title = { Text(if (s.id == 0L) t("נעליים חדשות", "New shoes") else t("עריכת נעליים", "Edit shoes")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = name, onValueChange = { name = it.take(30) }, singleLine = true,
-                        label = { Text("שם") }, placeholder = { Text("לדוגמה: Pegasus כחולות") }
+                        label = { Text(t("שם", "Name")) }, placeholder = { Text(t("לדוגמה: Pegasus כחולות", "e.g. blue Pegasus")) }
                     )
-                    NumberField("החלפה אחרי (ק\"מ)", limit, step = 50.0, min = 50.0, max = 3000.0) { limit = it }
+                    NumberField(t("החלפה אחרי (ק\"מ)", "Replace after (km)"), limit, step = 50.0, min = 50.0, max = 3000.0) { limit = it }
                     if (s.id != 0L) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             androidx.compose.material3.Checkbox(checked = retired, onCheckedChange = { retired = it })
-                            Text("בדימוס (לא בשימוש)")
+                            Text(t("בדימוס (לא בשימוש)", "Retired (not in use)"))
                         }
-                        TextButton(onClick = { confirmDelete = s; edit = null }) { Text("מחיקה", color = StopRed) }
+                        TextButton(onClick = { confirmDelete = s; edit = null }) { Text(t("מחיקה", "Delete"), color = StopRed) }
                     }
                 }
             },
@@ -157,17 +161,17 @@ fun ShoesScreen(app: WalkRunApp, onBack: () -> Unit) {
                             }
                         }
                     }
-                ) { Text("שמירה") }
+                ) { Text(t("שמירה", "Save")) }
             },
-            dismissButton = { TextButton(onClick = { edit = null }) { Text("ביטול") } }
+            dismissButton = { TextButton(onClick = { edit = null }) { Text(t("ביטול", "Cancel")) } }
         )
     }
 
     confirmDelete?.let { s ->
         AlertDialog(
             onDismissRequest = { confirmDelete = null },
-            title = { Text("למחוק את \"${s.name}\"?") },
-            text = { Text("האימונים לא נמחקים. רק הקישור שלהם לנעליים האלה יוסר.") },
+            title = { Text(t("למחוק את \"${s.name}\"?", "Delete \"${s.name}\"?")) },
+            text = { Text(t("האימונים לא נמחקים. רק הקישור שלהם לנעליים האלה יוסר.", "Your workouts are not deleted. Only their link to these shoes is removed.")) },
             confirmButton = {
                 TextButton(onClick = {
                     confirmDelete = null
@@ -175,9 +179,9 @@ fun ShoesScreen(app: WalkRunApp, onBack: () -> Unit) {
                         app.workouts.deleteShoe(s.id)
                         if (current == s.id) app.settings.setCurrentShoe(0L)
                     }
-                }) { Text("מחיקה") }
+                }) { Text(t("מחיקה", "Delete")) }
             },
-            dismissButton = { TextButton(onClick = { confirmDelete = null }) { Text("ביטול") } }
+            dismissButton = { TextButton(onClick = { confirmDelete = null }) { Text(t("ביטול", "Cancel")) } }
         )
     }
 }
@@ -189,15 +193,15 @@ fun WorkoutShoeRow(app: WalkRunApp, workoutId: Long, shoeId: Long?, onChanged: (
     if (shoes.isEmpty()) return
     var pick by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    val name = shoes.firstOrNull { it.id == shoeId }?.name ?: "לא נבחרו"
+    val name = shoes.firstOrNull { it.id == shoeId }?.name ?: t("לא נבחרו", "None selected")
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text("👟 נעליים: $name", modifier = Modifier.weight(1f))
-        TextButton(onClick = { pick = true }) { Text("שינוי") }
+        Text(t("👟 נעליים: $name", "👟 Shoes: $name"), modifier = Modifier.weight(1f))
+        TextButton(onClick = { pick = true }) { Text(t("שינוי", "Change")) }
     }
     if (pick) {
         AlertDialog(
             onDismissRequest = { pick = false },
-            title = { Text("באילו נעליים?") },
+            title = { Text(t("באילו נעליים?", "Which shoes?")) },
             text = {
                 Column {
                     (listOf<ShoeEntity?>(null) + shoes).forEach { s ->
@@ -209,12 +213,12 @@ fun WorkoutShoeRow(app: WalkRunApp, workoutId: Long, shoeId: Long?, onChanged: (
                                     scope.launch { app.workouts.setWorkoutShoe(workoutId, s?.id); onChanged() }
                                 }
                             )
-                            Text(s?.name ?: "ללא")
+                            Text(s?.name ?: t("ללא", "None"))
                         }
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { pick = false }) { Text("סגירה") } }
+            confirmButton = { TextButton(onClick = { pick = false }) { Text(t("סגירה", "Close")) } }
         )
     }
 }

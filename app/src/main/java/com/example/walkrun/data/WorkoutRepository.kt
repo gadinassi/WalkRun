@@ -1,5 +1,6 @@
 package com.example.walkrun.data
 
+import com.example.walkrun.util.t
 import androidx.room.withTransaction
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -205,9 +206,9 @@ object TrendCalculator {
     private const val THRESHOLD = 0.02
 
     fun compare(current: WorkoutEntity, previous: WorkoutEntity?): Pair<Trend, String> {
-        if (previous == null) return Trend.FIRST to "אין פעילות קודמת להשוואה."
+        if (previous == null) return Trend.FIRST to t("אין פעילות קודמת להשוואה.", "No previous activity to compare with.")
         if (current.distanceM < MIN_DISTANCE_M || previous.distanceM < MIN_DISTANCE_M) {
-            return Trend.NOT_COMPARABLE to "המרחק קצר מדי להשוואה."
+            return Trend.NOT_COMPARABLE to t("המרחק קצר מדי להשוואה.", "The distance is too short to compare.")
         }
         val curPace = current.durationMs / 1000.0 / (current.distanceM / 1000.0)
         val prevPace = previous.durationMs / 1000.0 / (previous.distanceM / 1000.0)
@@ -221,9 +222,9 @@ object TrendCalculator {
         val sb = StringBuilder()
         sb.append(
             when (trend) {
-                Trend.IMPROVED -> "שיפור. הקצב הממוצע מהיר ב-$paceDiff שניות לקילומטר."
-                Trend.REGRESSED -> "נסיגה. הקצב הממוצע איטי ב-$paceDiff שניות לקילומטר."
-                else -> "אין שינוי משמעותי בקצב הממוצע."
+                Trend.IMPROVED -> t("שיפור. הקצב הממוצע מהיר ב-$paceDiff שניות לקילומטר.", "Improved. Average pace is $paceDiff seconds per km faster.")
+                Trend.REGRESSED -> t("נסיגה. הקצב הממוצע איטי ב-$paceDiff שניות לקילומטר.", "Slower. Average pace is $paceDiff seconds per km slower.")
+                else -> t("אין שינוי משמעותי בקצב הממוצע.", "No significant change in average pace.")
             }
         )
         // Time and calories are compared only for about the same distance. A route walked only in part
@@ -231,13 +232,13 @@ object TrendCalculator {
         val sameDistance = abs(current.distanceM - previous.distanceM) <= previous.distanceM * SAME_DISTANCE
         if (current.routeId != null && sameDistance) {
             val timeDiffSec = (current.durationMs - previous.durationMs) / 1000.0
-            sb.append(" זמן המסלול: ${signed(timeDiffSec, 0)} שניות.")
+            sb.append(t(" זמן המסלול: ${signed(timeDiffSec, 0)} שניות.", " Route time: ${signed(timeDiffSec, 0)} seconds."))
         } else if (current.routeId != null && current.distanceM < previous.distanceM) {
-            sb.append(" המסלול לא הושלם: ${km(current.distanceM)} מתוך ${km(previous.distanceM)} קילומטר.")
+            sb.append(t(" המסלול לא הושלם: ${km(current.distanceM)} מתוך ${km(previous.distanceM)} קילומטר.", " Route not completed: ${km(current.distanceM)} of ${km(previous.distanceM)} km."))
         } else {
-            sb.append(" מרחק: ${signed((current.distanceM - previous.distanceM) / 1000.0, 2)} קילומטר.")
+            sb.append(t(" מרחק: ${signed((current.distanceM - previous.distanceM) / 1000.0, 2)} קילומטר.", " Distance: ${signed((current.distanceM - previous.distanceM) / 1000.0, 2)} km."))
         }
-        if (sameDistance) sb.append(" קלוריות: ${signed(current.calories - previous.calories, 0)}.")
+        if (sameDistance) sb.append(t(" קלוריות: ${signed(current.calories - previous.calories, 0)}.", " Calories: ${signed(current.calories - previous.calories, 0)}."))
         return trend to sb.toString()
     }
 

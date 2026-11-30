@@ -139,3 +139,9 @@ dependencies {
     // The real org.json for JVM tests (Android's copy is only a stub there).
     testImplementation("org.json:json:20240303")
 }
+
+// Unit tests check the Hebrew texts: run them with a Hebrew default locale (the app follows the phone).
+tasks.withType<Test>().configureEach {
+    systemProperty("user.language", "iw")
+    systemProperty("user.country", "IL")
+}

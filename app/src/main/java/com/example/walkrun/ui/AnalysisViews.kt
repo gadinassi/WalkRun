@@ -1,5 +1,6 @@
 package com.example.walkrun.ui
 
+import com.example.walkrun.util.t
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,10 +39,10 @@ fun ElevationCard(profile: List<Pair<Double, Double>>, gainM: Double) {
     val d1 = profile.last().first.coerceAtLeast(d0 + 1)
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("גובה לאורך המסלול", fontWeight = FontWeight.Bold)
+            Text(t("גובה לאורך המסלול", "Elevation along the route"), fontWeight = FontWeight.Bold)
             Text(
                 // The barometer gives correct differences but not a correct height above sea level.
-                "הפרש גובה ${(maxAlt - minAlt).roundToInt()} מ' · טיפוס מצטבר ${gainM.roundToInt()} מ'",
+                t("הפרש גובה ${(maxAlt - minAlt).roundToInt()} מ' · טיפוס מצטבר ${gainM.roundToInt()} מ'", "Elevation range ${(maxAlt - minAlt).roundToInt()} m · total climb ${gainM.roundToInt()} m"),
                 style = MaterialTheme.typography.bodySmall
             )
             Box(Modifier.fillMaxWidth()) {
@@ -65,7 +66,7 @@ fun ElevationCard(profile: List<Pair<Double, Double>>, gainM: Double) {
             Box(Modifier.fillMaxWidth()) {
                 Text("0", style = MaterialTheme.typography.labelSmall, modifier = Modifier.align(AbsoluteAlignment.CenterLeft))
                 Text(
-                    "${Format.km(d1 - d0)} ק\"מ",
+                    t("${Format.km(d1 - d0)} ק\"מ", "${Format.km(d1 - d0)} km"),
                     style = MaterialTheme.typography.labelSmall,
                     modifier = Modifier.align(AbsoluteAlignment.CenterRight)
                 )
@@ -79,9 +80,9 @@ fun ElevationCard(profile: List<Pair<Double, Double>>, gainM: Double) {
 fun HeatLegend() {
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         listOf(
-            "מהיר" to Analysis.heatColor(0.9, 1.0),
-            "ממוצע" to Analysis.heatColor(1.0, 1.0),
-            "איטי" to Analysis.heatColor(1.1, 1.0)
+            t("מהיר", "Fast") to Analysis.heatColor(0.9, 1.0),
+            t("ממוצע", "Average") to Analysis.heatColor(1.0, 1.0),
+            t("איטי", "Slow") to Analysis.heatColor(1.1, 1.0)
         ).forEach { (label, c) ->
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("■", color = androidx.compose.ui.graphics.Color(c))
@@ -100,7 +101,7 @@ fun MonthlyCard(months: List<Analysis.Month>, goalKm: Double = 0.0) {
     val maxKm = maxOf(months.maxOfOrNull { it.km } ?: 0.0, goalKm).coerceAtLeast(1.0)
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("מגמה חודשית – ק\"מ בחודש", fontWeight = FontWeight.Bold)
+            Text(t("מגמה חודשית – ק\"מ בחודש", "Monthly trend – km per month"), fontWeight = FontWeight.Bold)
             Canvas(Modifier.fillMaxWidth().height(140.dp)) {
                 val group = size.width / months.size
                 months.forEachIndexed { i, m ->
@@ -120,7 +121,7 @@ fun MonthlyCard(months: List<Analysis.Month>, goalKm: Double = 0.0) {
             }
             if (goalKm > 0) {
                 Text(
-                    String.format(Locale.US, "קו ירוק = יעד חודשי %.0f ק\"מ. עמודה ירוקה = היעד הושג.", goalKm),
+                    String.format(Locale.US, t("קו ירוק = יעד חודשי %.0f ק\"מ. עמודה ירוקה = היעד הושג.", "Green line = monthly goal %.0f km. Green bar = goal reached."), goalKm),
                     style = MaterialTheme.typography.labelSmall
                 )
             }
@@ -145,11 +146,11 @@ fun MonthlyCard(months: List<Analysis.Month>, goalKm: Double = 0.0) {
             val prev = months.getOrNull(months.size - 2)
             Text(
                 buildString {
-                    append(String.format(Locale.US, "החודש: %.1f ק\"מ · %d אימונים", cur.km, cur.count))
-                    cur.avgPace?.let { append(" · קצב ${Format.pace(it)}") }
+                    append(String.format(Locale.US, t("החודש: %.1f ק\"מ · %d אימונים", "This month: %.1f km · %d workouts"), cur.km, cur.count))
+                    cur.avgPace?.let { append(t(" · קצב ${Format.pace(it)}", " · pace ${Format.pace(it)}")) }
                     if (prev != null && prev.km > 0) {
                         val pct = ((cur.km - prev.km) / prev.km * 100).roundToInt()
-                        append(" · ${if (pct >= 0) "+" else ""}$pct% מהחודש הקודם")
+                        append(t(" · ${if (pct >= 0) "+" else ""}$pct% מהחודש הקודם", " · ${if (pct >= 0) "+" else ""}$pct% vs last month"))
                     }
                 },
                 style = MaterialTheme.typography.bodySmall

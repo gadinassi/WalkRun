@@ -12,6 +12,7 @@ import android.content.Context
 import android.os.Build
 import android.os.SystemClock
 import android.util.Log
+import com.example.walkrun.util.t
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -41,7 +42,11 @@ object HeartRateHub {
 
 /** Heart rate zones as a share of the maximum heart rate. */
 object HrZones {
-    val NAMES = listOf("התאוששות", "קל", "אירובי", "סף", "מקסימלי")
+    val NAMES: List<String>
+        get() = listOf(
+            t("התאוששות", "Recovery"), t("קל", "Easy"), t("אירובי", "Aerobic"),
+            t("סף", "Threshold"), t("מקסימלי", "Maximum")
+        )
     private val LOWER = listOf(0.5, 0.6, 0.7, 0.8, 0.9)
 
     /** Common estimate: 220 minus the age. */

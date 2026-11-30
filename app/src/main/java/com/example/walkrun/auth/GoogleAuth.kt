@@ -14,6 +14,7 @@ import com.example.walkrun.data.Account
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import kotlin.coroutines.cancellation.CancellationException
+import com.example.walkrun.util.t
 
 /** The user closed the Google sign-in dialog. This is not an error. */
 class SignInCancelledException : Exception()
@@ -47,7 +48,7 @@ object GoogleAuth {
                 Result.success(Account(name = google.displayName ?: google.id, email = google.id))
             } else {
                 Log.w(TAG, "Unexpected credential type: ${credential.type}")
-                Result.failure(SignInException("ההתחברות עם Google נכשלה. אפשר להמשיך בלי חשבון."))
+                Result.failure(SignInException(t("ההתחברות עם Google נכשלה. אפשר להמשיך בלי חשבון.", "Google sign-in failed. You can continue without an account.")))
             }
         } catch (e: CancellationException) {
             throw e // The screen was closed. Do not hide coroutine cancellation.
@@ -56,15 +57,15 @@ object GoogleAuth {
         } catch (e: NoCredentialException) {
             Log.w(TAG, "No credential", e)
             Result.failure(
-                SignInException("לא נמצא חשבון Google מתאים במכשיר. אפשר להמשיך בלי חשבון.", e)
+                SignInException(t("לא נמצא חשבון Google מתאים במכשיר. אפשר להמשיך בלי חשבון.", "No suitable Google account was found on this device. You can continue without an account."), e)
             )
         } catch (e: GetCredentialException) {
             // Often: the OAuth client ID is not set, or the SHA-1 does not match. See README.
             Log.w(TAG, "Sign-in failed", e)
-            Result.failure(SignInException("ההתחברות עם Google נכשלה. אפשר להמשיך בלי חשבון.", e))
+            Result.failure(SignInException(t("ההתחברות עם Google נכשלה. אפשר להמשיך בלי חשבון.", "Google sign-in failed. You can continue without an account."), e))
         } catch (e: Exception) {
             Log.w(TAG, "Sign-in failed", e)
-            Result.failure(SignInException("ההתחברות עם Google נכשלה. אפשר להמשיך בלי חשבון.", e))
+            Result.failure(SignInException(t("ההתחברות עם Google נכשלה. אפשר להמשיך בלי חשבון.", "Google sign-in failed. You can continue without an account."), e))
         }
     }
 

@@ -1,5 +1,6 @@
 package com.example.walkrun.ui
 
+import com.example.walkrun.util.t
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -39,9 +40,9 @@ fun RecordsScreen(app: WalkRunApp, onBack: () -> Unit, onOpenWorkout: (Long) -> 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("שיאים אישיים") },
-                navigationIcon = { TextButton(onClick = onBack) { Text("חזרה") } },
-                actions = { TextButton(onClick = onSegments) { Text("קטעים ›") } }
+                title = { Text(t("שיאים אישיים", "Personal records")) },
+                navigationIcon = { TextButton(onClick = onBack) { Text(t("חזרה", "Back")) } },
+                actions = { TextButton(onClick = onSegments) { Text(t("קטעים ›", "Segments ›")) } }
             )
         }
     ) { padding ->
@@ -50,7 +51,7 @@ fun RecordsScreen(app: WalkRunApp, onBack: () -> Unit, onOpenWorkout: (Long) -> 
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             val byType = WorkoutType.entries.associateWith { t -> workouts.filter { it.type == t.name } }
-            if (byType.values.all { it.isEmpty() }) Text("אין עדיין פעילויות.")
+            if (byType.values.all { it.isEmpty() }) Text(t("אין עדיין פעילויות.", "No activities yet."))
             for ((type, list) in byType) {
                 if (list.isEmpty()) continue
                 val records = RecordBook.of(list)
@@ -76,7 +77,7 @@ fun RecordsScreen(app: WalkRunApp, onBack: () -> Unit, onOpenWorkout: (Long) -> 
                         }
                         if (records.size < RecordKind.entries.size) {
                             Text(
-                                "זמנים ל-5 ק\"מ, 10 ק\"מ וחצי מרתון יופיעו אחרי אימון באורך הזה.",
+                                t("זמנים ל-5 ק\"מ, 10 ק\"מ וחצי מרתון יופיעו אחרי אימון באורך הזה.", "Times for 5 km, 10 km and half marathon will appear after a workout of that length."),
                                 style = MaterialTheme.typography.bodySmall
                             )
                         }
@@ -85,7 +86,7 @@ fun RecordsScreen(app: WalkRunApp, onBack: () -> Unit, onOpenWorkout: (Long) -> 
                 PredictionCard(list)
             }
             Text(
-                "זמן שיא הוא הזמן המהיר ביותר למרחק בכל מקום באימון, לא רק מההתחלה. עצירות לא נספרות.",
+                t("זמן שיא הוא הזמן המהיר ביותר למרחק בכל מקום באימון, לא רק מההתחלה. עצירות לא נספרות.", "A record time is the fastest time for the distance anywhere in a workout, not only from the start. Stops don't count."),
                 style = MaterialTheme.typography.bodySmall
             )
         }

@@ -1,5 +1,7 @@
 package com.example.walkrun.tracking
 
+import com.example.walkrun.util.t
+
 /**
  * Interval program on active time (pauses do not count): an optional [warmupMs] walk, then
  * [repeats] rounds of [workMs] effort and [restMs] rest (no rest after the last round), then an
@@ -12,8 +14,8 @@ class Intervals(
     val warmupMs: Long = 0,
     val cooldownMs: Long = 0,
     /** Spoken and shown names of the work and the rest ("ריצה" / "הליכה" unless the wizard chose others). */
-    val workName: String = "ריצה",
-    val restName: String = "הליכה"
+    val workName: String = t("ריצה", "Run"),
+    val restName: String = t("הליכה", "Walk")
 ) {
 
     /**

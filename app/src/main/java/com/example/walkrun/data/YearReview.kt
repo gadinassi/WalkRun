@@ -1,5 +1,6 @@
 package com.example.walkrun.data
 
+import com.example.walkrun.util.t
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.ZoneId
@@ -21,18 +22,37 @@ data class YearReview(
     val fastestPace: Double?,
     val longestStreak: Int,
     val favoriteDay: DayOfWeek?,
-    /** "בוקר" / "צהריים" / "ערב" / "לילה". */
+    /** "בוקר" / "צהריים" / "ערב" / "לילה" (a key; shown through [favoriteTimeText]). */
     val favoriteTime: String?,
     val badges: Int,
     /** Times around the earth (40,075 km) and how many Tel Aviv–Jerusalem trips (60 km). */
     val jerusalemTrips: Double
 ) {
     companion object {
-        val MONTHS = listOf("ינואר", "פברואר", "מרץ", "אפריל", "מאי", "יוני", "יולי", "אוגוסט", "ספטמבר", "אוקטובר", "נובמבר", "דצמבר")
-        val DAYS = mapOf(
-            DayOfWeek.SUNDAY to "ראשון", DayOfWeek.MONDAY to "שני", DayOfWeek.TUESDAY to "שלישי", DayOfWeek.WEDNESDAY to "רביעי",
-            DayOfWeek.THURSDAY to "חמישי", DayOfWeek.FRIDAY to "שישי", DayOfWeek.SATURDAY to "שבת"
-        )
+        /** Month names in the app language (a getter, so a language switch takes effect). */
+        val MONTHS: List<String>
+            get() = listOf(
+                t("ינואר", "January"), t("פברואר", "February"), t("מרץ", "March"), t("אפריל", "April"),
+                t("מאי", "May"), t("יוני", "June"), t("יולי", "July"), t("אוגוסט", "August"),
+                t("ספטמבר", "September"), t("אוקטובר", "October"), t("נובמבר", "November"), t("דצמבר", "December")
+            )
+        /** Day names in the app language. */
+        val DAYS: Map<DayOfWeek, String>
+            get() = mapOf(
+                DayOfWeek.SUNDAY to t("ראשון", "Sunday"), DayOfWeek.MONDAY to t("שני", "Monday"),
+                DayOfWeek.TUESDAY to t("שלישי", "Tuesday"), DayOfWeek.WEDNESDAY to t("רביעי", "Wednesday"),
+                DayOfWeek.THURSDAY to t("חמישי", "Thursday"), DayOfWeek.FRIDAY to t("שישי", "Friday"),
+                DayOfWeek.SATURDAY to t("שבת", "Saturday")
+            )
+
+        /** ", mostly in the morning" for a [YearReview.favoriteTime] key (kept in Hebrew as data). */
+        fun favoriteTimeText(key: String): String = when (key) {
+            "בוקר" -> t(", בעיקר בבוקר", ", mostly in the morning")
+            "צהריים" -> t(", בעיקר בצהריים", ", mostly at midday")
+            "ערב" -> t(", בעיקר בערב", ", mostly in the evening")
+            "לילה" -> t(", בעיקר בלילה", ", mostly at night")
+            else -> t(", בעיקר ב$key", ", mostly $key")
+        }
 
         fun of(all: List<WorkoutEntity>, year: Int, zone: ZoneId = ZoneId.systemDefault()): YearReview {
             fun at(w: WorkoutEntity) = Instant.ofEpochMilli(w.startTime).atZone(zone)

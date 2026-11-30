@@ -1,4 +1,5 @@
 <resources>
-    <string name="app_name">הליכה וריצה</string>
-    <string name="widget_description">התחלת אימון והתקדמות ביעד השבועי</string>
+    <string name="app_name">WalkRun</string>
+    <string name="widget_description">Start a workout and see your weekly goal</string>
+    <string name="start_workout">Start workout</string>
 </resources>

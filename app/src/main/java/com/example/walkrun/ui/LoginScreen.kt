@@ -27,6 +27,7 @@ import com.example.walkrun.auth.GoogleAuth
 import com.example.walkrun.auth.SignInCancelledException
 import com.example.walkrun.data.Account
 import kotlinx.coroutines.launch
+import com.example.walkrun.util.t
 
 @Composable
 fun LoginScreen(app: WalkRunApp, onSignedIn: () -> Unit) {
@@ -40,10 +41,10 @@ fun LoginScreen(app: WalkRunApp, onSignedIn: () -> Unit) {
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text("הליכה וריצה", style = MaterialTheme.typography.headlineLarge)
+        Text(t("הליכה וריצה", "Walk & Run"), style = MaterialTheme.typography.headlineLarge)
         Spacer(Modifier.height(8.dp))
         Text(
-            "הנתונים נשמרים במכשיר בלבד. אפשר להתחבר עם Google או להמשיך בלי חשבון.",
+            t("הנתונים נשמרים במכשיר בלבד. אפשר להתחבר עם Google או להמשיך בלי חשבון.", "Your data is stored on this device only. Sign in with Google or continue without an account."),
             textAlign = TextAlign.Center
         )
         Spacer(Modifier.height(24.dp))
@@ -60,12 +61,12 @@ fun LoginScreen(app: WalkRunApp, onSignedIn: () -> Unit) {
                     val e = result.exceptionOrNull()
                     // Closing the Google dialog is not an error.
                     error = if (e is SignInCancelledException) null
-                    else e?.message ?: "ההתחברות נכשלה."
+                    else e?.message ?: t("ההתחברות נכשלה.", "Sign-in failed.")
                 }
                 busy = false
             }
         }) {
-            Text(if (busy) "מתחבר..." else "התחברות עם Google")
+            Text(if (busy) t("מתחבר...", "Signing in...") else t("התחברות עם Google", "Sign in with Google"))
         }
         Spacer(Modifier.height(8.dp))
         // The data is stored on the device only, so an account is not required.
@@ -75,7 +76,7 @@ fun LoginScreen(app: WalkRunApp, onSignedIn: () -> Unit) {
                 onSignedIn()
             }
         }) {
-            Text("המשך בלי חשבון")
+            Text(t("המשך בלי חשבון", "Continue without an account"))
         }
         error?.let {
             Spacer(Modifier.height(16.dp))

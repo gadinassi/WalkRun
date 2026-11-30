@@ -1,5 +1,6 @@
 package com.example.walkrun.data
 
+import com.example.walkrun.util.t
 import java.time.Instant
 import java.time.ZoneId
 import java.time.temporal.IsoFields
@@ -60,28 +61,29 @@ object Achievements {
         )
     }
 
-    val ALL: List<Badge> = listOf(
-        Badge("first", "👟", "צעד ראשון", "האימון הראשון", 1.0) { it.count.toDouble() },
-        Badge("w10", "🔟", "10 אימונים", "10 אימונים שמורים", 10.0) { it.count.toDouble() },
-        Badge("w50", "💪", "50 אימונים", "50 אימונים שמורים", 50.0) { it.count.toDouble() },
-        Badge("w100", "💯", "100 אימונים", "100 אימונים שמורים", 100.0) { it.count.toDouble() },
-        Badge("km50", "🛣️", "50 ק\"מ", "50 ק\"מ בסך הכל", 50.0) { it.km },
-        Badge("km100", "🚀", "100 ק\"מ", "100 ק\"מ בסך הכל", 100.0) { it.km },
-        Badge("km500", "🌍", "500 ק\"מ", "500 ק\"מ בסך הכל", 500.0) { it.km },
-        Badge("km1000", "🏔️", "1,000 ק\"מ", "1,000 ק\"מ בסך הכל", 1000.0) { it.km },
-        Badge("long5", "5️⃣", "5 ק\"מ ברצף", "אימון אחד של 5 ק\"מ", 5.0) { it.longestKm },
-        Badge("long10", "🔥", "10 ק\"מ ברצף", "אימון אחד של 10 ק\"מ", 10.0) { it.longestKm },
-        Badge("half", "🏅", "חצי מרתון", "אימון אחד של 21.1 ק\"מ", 21.1) { it.longestKm },
-        Badge("run1", "🏃", "ריצה ראשונה", "אימון ריצה ראשון", 1.0) { it.runs.toDouble() },
-        Badge("run25", "⚡", "25 ריצות", "25 אימוני ריצה", 25.0) { it.runs.toDouble() },
-        Badge("streak7", "📆", "שבוע ברצף", "7 ימים רצופים עם אימון", 7.0) { it.longestStreak.toDouble() },
-        Badge("streak30", "🗓️", "חודש ברצף", "30 ימים רצופים עם אימון", 30.0) { it.longestStreak.toDouble() },
-        Badge("weeks4", "🔁", "קביעות", "4 שבועות רצופים עם 3 אימונים לפחות", 4.0) { it.weeksWith3.toDouble() },
-        Badge("climb100", "⛰️", "מטפס", "100 מ' טיפוס באימון אחד", 100.0) { it.bestClimbM },
-        Badge("early", "🌅", "ציפור מוקדמת", "5 אימונים שהתחילו לפני 7:00", 5.0) { it.earlyBirds.toDouble() },
-        Badge("night", "🌙", "ינשוף לילה", "5 אימונים שהתחילו אחרי 21:00", 5.0) { it.nightOwls.toDouble() },
-        Badge("heat", "☀️", "לא נבהל מחום", "אימון בחום מורגש של 30° ומעלה", 1.0) { it.hotWorkouts.toDouble() },
-        Badge("hours50", "⏱️", "50 שעות", "50 שעות אימון בסך הכל", 50.0) { it.hours }
+    /** Built on each read, so titles follow the current app language. */
+    val ALL: List<Badge> get() = listOf(
+        Badge("first", "👟", t("צעד ראשון", "First step"), t("האימון הראשון", "Your first workout"), 1.0) { it.count.toDouble() },
+        Badge("w10", "🔟", t("10 אימונים", "10 workouts"), t("10 אימונים שמורים", "10 saved workouts"), 10.0) { it.count.toDouble() },
+        Badge("w50", "💪", t("50 אימונים", "50 workouts"), t("50 אימונים שמורים", "50 saved workouts"), 50.0) { it.count.toDouble() },
+        Badge("w100", "💯", t("100 אימונים", "100 workouts"), t("100 אימונים שמורים", "100 saved workouts"), 100.0) { it.count.toDouble() },
+        Badge("km50", "🛣️", t("50 ק\"מ", "50 km"), t("50 ק\"מ בסך הכל", "50 km in total"), 50.0) { it.km },
+        Badge("km100", "🚀", t("100 ק\"מ", "100 km"), t("100 ק\"מ בסך הכל", "100 km in total"), 100.0) { it.km },
+        Badge("km500", "🌍", t("500 ק\"מ", "500 km"), t("500 ק\"מ בסך הכל", "500 km in total"), 500.0) { it.km },
+        Badge("km1000", "🏔️", t("1,000 ק\"מ", "1,000 km"), t("1,000 ק\"מ בסך הכל", "1,000 km in total"), 1000.0) { it.km },
+        Badge("long5", "5️⃣", t("5 ק\"מ ברצף", "5 km nonstop"), t("אימון אחד של 5 ק\"מ", "A single 5 km workout"), 5.0) { it.longestKm },
+        Badge("long10", "🔥", t("10 ק\"מ ברצף", "10 km nonstop"), t("אימון אחד של 10 ק\"מ", "A single 10 km workout"), 10.0) { it.longestKm },
+        Badge("half", "🏅", t("חצי מרתון", "Half marathon"), t("אימון אחד של 21.1 ק\"מ", "A single 21.1 km workout"), 21.1) { it.longestKm },
+        Badge("run1", "🏃", t("ריצה ראשונה", "First run"), t("אימון ריצה ראשון", "Your first run workout"), 1.0) { it.runs.toDouble() },
+        Badge("run25", "⚡", t("25 ריצות", "25 runs"), t("25 אימוני ריצה", "25 run workouts"), 25.0) { it.runs.toDouble() },
+        Badge("streak7", "📆", t("שבוע ברצף", "Week streak"), t("7 ימים רצופים עם אימון", "7 days in a row with a workout"), 7.0) { it.longestStreak.toDouble() },
+        Badge("streak30", "🗓️", t("חודש ברצף", "Month streak"), t("30 ימים רצופים עם אימון", "30 days in a row with a workout"), 30.0) { it.longestStreak.toDouble() },
+        Badge("weeks4", "🔁", t("קביעות", "Consistency"), t("4 שבועות רצופים עם 3 אימונים לפחות", "4 weeks in a row with at least 3 workouts"), 4.0) { it.weeksWith3.toDouble() },
+        Badge("climb100", "⛰️", t("מטפס", "Climber"), t("100 מ' טיפוס באימון אחד", "100 m of climb in one workout"), 100.0) { it.bestClimbM },
+        Badge("early", "🌅", t("ציפור מוקדמת", "Early bird"), t("5 אימונים שהתחילו לפני 7:00", "5 workouts started before 7:00"), 5.0) { it.earlyBirds.toDouble() },
+        Badge("night", "🌙", t("ינשוף לילה", "Night owl"), t("5 אימונים שהתחילו אחרי 21:00", "5 workouts started after 21:00"), 5.0) { it.nightOwls.toDouble() },
+        Badge("heat", "☀️", t("לא נבהל מחום", "Heat proof"), t("אימון בחום מורגש של 30° ומעלה", "A workout at a feels-like 30° or more"), 1.0) { it.hotWorkouts.toDouble() },
+        Badge("hours50", "⏱️", t("50 שעות", "50 hours"), t("50 שעות אימון בסך הכל", "50 hours of workouts in total"), 50.0) { it.hours }
     )
 
     fun earned(t: Totals): List<Badge> = ALL.filter { it.value(t) >= it.target }

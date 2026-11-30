@@ -1,5 +1,6 @@
 package com.example.walkrun.ui
 
+import com.example.walkrun.util.t
 import android.content.Context
 import android.media.AudioManager
 import android.os.SystemClock
@@ -63,11 +64,11 @@ fun MusicControls(modifier: Modifier = Modifier) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 androidx.compose.foundation.Canvas(Modifier.size(22.dp)) { drawNotes(glyph) }
-                MusicButton(Glyph.PREV, glyph, Color.Transparent, 44.dp, "שיר קודם") { Music.key(context, KeyEvent.KEYCODE_MEDIA_PREVIOUS) }
-                MusicButton(Glyph.PLAY_PAUSE, Color.White, glyph, 52.dp, "הפעלה או עצירה של המוזיקה") {
+                MusicButton(Glyph.PREV, glyph, Color.Transparent, 44.dp, t("שיר קודם", "Previous song")) { Music.key(context, KeyEvent.KEYCODE_MEDIA_PREVIOUS) }
+                MusicButton(Glyph.PLAY_PAUSE, Color.White, glyph, 52.dp, t("הפעלה או עצירה של המוזיקה", "Play or pause the music")) {
                     Music.key(context, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
                 }
-                MusicButton(Glyph.NEXT, glyph, Color.Transparent, 44.dp, "שיר הבא") { Music.key(context, KeyEvent.KEYCODE_MEDIA_NEXT) }
+                MusicButton(Glyph.NEXT, glyph, Color.Transparent, 44.dp, t("שיר הבא", "Next song")) { Music.key(context, KeyEvent.KEYCODE_MEDIA_NEXT) }
             }
         }
     }

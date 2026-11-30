@@ -43,6 +43,7 @@ import com.example.walkrun.data.UserProfile
 import com.example.walkrun.data.WorkoutEntity
 import com.example.walkrun.data.WorkoutType
 import com.example.walkrun.util.Format
+import com.example.walkrun.util.t
 import com.google.android.gms.location.FusedLocationProviderClient
 import com.google.android.gms.location.LocationCallback
 import com.google.android.gms.location.LocationRequest
@@ -308,10 +309,10 @@ class TrackingService : LifecycleService(), SensorEventListener {
         val proj = RouteGeometry.project(pts, LatLon(loc.latitude, loc.longitude), routeIndex) ?: return
         val now = SystemClock.elapsedRealtime()
         if (proj.offM > ROUTE_OFF_M) {
-            navText = "מחוץ למסלול · ${proj.offM.toInt()} מ'"
+            navText = t("מחוץ למסלול · ${proj.offM.toInt()} מ'", "Off route · ${proj.offM.toInt()} m")
             if (now - lastOffRouteNav > ALERT_INTERVAL_MS) {
                 lastOffRouteNav = now
-                voice.speak("סטית מהמסלול המתוכנן.")
+                voice.speak(t("סטית מהמסלול המתוכנן.", "You left the planned route."))
             }
             return
         }
@@ -327,18 +328,18 @@ class TrackingService : LifecycleService(), SensorEventListener {
             val d = turn.atM - routeAlongM
             if (d in 40.0..120.0 && turnFarWarned != nextTurn) {
                 turnFarWarned = nextTurn
-                voice.speak("בעוד ${((d / 10).toInt() * 10)} מטר, ${turn.speech}.")
+                voice.speak(t("בעוד ${((d / 10).toInt() * 10)} מטר, ${turn.speech}.", "In ${((d / 10).toInt() * 10)} meters, ${turn.speech.replaceFirstChar { it.lowercase() }}."))
             }
             if (d <= 25 && turnNearWarned != nextTurn) {
                 turnNearWarned = nextTurn
                 voice.speak("${turn.speech}.")
             }
-            "בעוד ${d.toInt().coerceAtLeast(0)} מ' ${turn.speech}"
-        } else "ישר עד הסוף · נותרו ${Format.km(left.coerceAtLeast(0.0))} ק\"מ"
+            t("בעוד ${d.toInt().coerceAtLeast(0)} מ' ${turn.speech}", "In ${d.toInt().coerceAtLeast(0)} m ${turn.speech.replaceFirstChar { it.lowercase() }}")
+        } else t("ישר עד הסוף · נותרו ${Format.km(left.coerceAtLeast(0.0))} ק\"מ", "Straight to the end · ${Format.km(left.coerceAtLeast(0.0))} km left")
         if (left <= 25 && !routeEndAnnounced) {
             routeEndAnnounced = true
-            voice.speak("הגעת לסוף המסלול המתוכנן.")
-            navText = "הגעת לסוף המסלול"
+            voice.speak(t("הגעת לסוף המסלול המתוכנן.", "You reached the end of the planned route."))
+            navText = t("הגעת לסוף המסלול", "End of route reached")
         }
     }
 
@@ -397,7 +398,7 @@ class TrackingService : LifecycleService(), SensorEventListener {
         nextAnnounceMs = announce.timeMin.coerceAtLeast(1) * 60_000L
 
         if (!hasFineLocation()) {
-            voice.speak("אין הרשאת מיקום. האימון לא נשמר.")
+            voice.speak(t("אין הרשאת מיקום. האימון לא נשמר.", "No location permission. The workout was not saved."))
             abortWithoutSaving()
             return
         }
@@ -407,31 +408,60 @@ class TrackingService : LifecycleService(), SensorEventListener {
         publish()
         voice.speak(
             when {
-                ghost != null -> "האימון התחיל. השוואה לביצוע קודם במסלול."
-                route != null -> "האימון התחיל. ניווט במסלול ${route!!.name}, ${Format.distanceSpeech(route!!.lengthM)}."
-                else -> "האימון התחיל."
+                ghost != null -> t("האימון התחיל. השוואה לביצוע קודם במסלול.", "Workout started. Comparing with your previous time on this route.")
+                route != null -> t(
+                    "האימון התחיל. ניווט במסלול ${route!!.name}, ${Format.distanceSpeech(route!!.lengthM)}.",
+                    "Workout started. Navigating route ${route!!.name}, ${Format.distanceSpeech(route!!.lengthM)}."
+                )
+                else -> t("האימון התחיל.", "Workout started.")
             }
         )
         val plan = planSession
         val wiz = wizard
         if (wiz != null) {
             voice.speak(
-                "אימון מותאם: ${wiz.goal.label}" + (wiz.programId?.let { id -> ", שבוע ${id.substringBefore('-')}, אימון ${id.substringAfter('-')}" } ?: "") + ". " +
-                    (if (wiz.repeats == 1) "${wiz.workName} ${Format.durationSpeech(wiz.workSec * 1000L)} ברצף."
-                    else "${wiz.repeats} סבבים של ${Format.durationSpeech(wiz.workSec * 1000L)} ${wiz.workName} " +
-                        "ו-${Format.durationSpeech(wiz.restSec * 1000L)} ${wiz.restName}.")
+                t("אימון מותאם: ${wiz.goal.label}", "Custom workout: ${wiz.goal.label}") +
+                    (wiz.programId?.let { id ->
+                        t(", שבוע ${id.substringBefore('-')}, אימון ${id.substringAfter('-')}", ", week ${id.substringBefore('-')}, workout ${id.substringAfter('-')}")
+                    } ?: "") + ". " +
+                    (if (wiz.repeats == 1) t(
+                        "${wiz.workName} ${Format.durationSpeech(wiz.workSec * 1000L)} ברצף.",
+                        "${wiz.workName} ${Format.durationSpeech(wiz.workSec * 1000L)} continuously."
+                    )
+                    else t(
+                        "${wiz.repeats} סבבים של ${Format.durationSpeech(wiz.workSec * 1000L)} ${wiz.workName} " +
+                            "ו-${Format.durationSpeech(wiz.restSec * 1000L)} ${wiz.restName}.",
+                        "${wiz.repeats} rounds of ${Format.durationSpeech(wiz.workSec * 1000L)} ${wiz.workName} " +
+                            "and ${Format.durationSpeech(wiz.restSec * 1000L)} ${wiz.restName}."
+                    ))
             )
         } else if (plan != null) {
             voice.speak(
-                "תוכנית אימונים, שבוע ${plan.week}, אימון ${plan.day}. " +
-                    (if (plan.repeats == 1) "ריצה של ${Format.durationSpeech(plan.runSec * 1000L)} ברצף."
-                    else "${plan.repeats} סבבים של ${Format.durationSpeech(plan.runSec * 1000L)} ריצה " +
-                        "ו-${Format.durationSpeech(plan.walkSec * 1000L)} הליכה.")
+                t("תוכנית אימונים, שבוע ${plan.week}, אימון ${plan.day}. ", "Training plan, week ${plan.week}, workout ${plan.day}. ") +
+                    (if (plan.repeats == 1) t(
+                        "ריצה של ${Format.durationSpeech(plan.runSec * 1000L)} ברצף.",
+                        "Run ${Format.durationSpeech(plan.runSec * 1000L)} continuously."
+                    )
+                    else t(
+                        "${plan.repeats} סבבים של ${Format.durationSpeech(plan.runSec * 1000L)} ריצה " +
+                            "ו-${Format.durationSpeech(plan.walkSec * 1000L)} הליכה.",
+                        "${plan.repeats} rounds of ${Format.durationSpeech(plan.runSec * 1000L)} running " +
+                            "and ${Format.durationSpeech(plan.walkSec * 1000L)} walking."
+                    ))
             )
         } else intervals?.let {
-            voice.speak("אינטרוולים: ${it.repeats} סבבים של ${Format.durationSpeech(it.workMs)} ריצה " +
-                "ו-${Format.durationSpeech(it.restMs)} הליכה." +
-                (if (it.endMs > it.totalMs) " בסוף ${Format.durationSpeech(it.cooldownMs)} הליכת שחרור." else ""))
+            voice.speak(
+                t(
+                    "אינטרוולים: ${it.repeats} סבבים של ${Format.durationSpeech(it.workMs)} ריצה " +
+                        "ו-${Format.durationSpeech(it.restMs)} הליכה.",
+                    "Intervals: ${it.repeats} rounds of ${Format.durationSpeech(it.workMs)} running " +
+                        "and ${Format.durationSpeech(it.restMs)} walking."
+                ) +
+                    (if (it.endMs > it.totalMs) t(
+                        " בסוף ${Format.durationSpeech(it.cooldownMs)} הליכת שחרור.",
+                        " Then ${Format.durationSpeech(it.cooldownMs)} cool-down walk."
+                    ) else "")
+            )
         }
     }
 
@@ -442,7 +472,7 @@ class TrackingService : LifecycleService(), SensorEventListener {
     private fun pause(auto: Boolean = false) {
         if (status == TrackingStatus.PAUSED && autoPaused && !auto) {
             autoPaused = false
-            voice.speak("האימון הושהה.")
+            voice.speak(t("האימון הושהה.", "Workout paused."))
             publish()
             return
         }
@@ -453,7 +483,7 @@ class TrackingService : LifecycleService(), SensorEventListener {
         status = TrackingStatus.PAUSED
         autoPaused = auto
         currentSpeed = 0f
-        voice.speak(if (auto) "עצירה. השהיה אוטומטית." else "האימון הושהה.")
+        voice.speak(if (auto) t("עצירה. השהיה אוטומטית.", "Stopped. Auto-pause.") else t("האימון הושהה.", "Workout paused."))
         publish()
         updateNotification()
     }
@@ -468,7 +498,7 @@ class TrackingService : LifecycleService(), SensorEventListener {
         segmentStartRealtime = SystemClock.elapsedRealtime() - walkedMs
         status = TrackingStatus.RECORDING
         autoPaused = false
-        voice.speak("ממשיכים.")
+        voice.speak(t("ממשיכים.", "Resuming."))
         publish()
         updateNotification()
     }
@@ -487,7 +517,7 @@ class TrackingService : LifecycleService(), SensorEventListener {
         elevation.reset()
         speedWindow.reset()
         status = TrackingStatus.RECORDING
-        voice.speak("האימון חודש.")
+        voice.speak(t("האימון חודש.", "Workout resumed."))
         publish()
         updateNotification()
     }
@@ -511,7 +541,12 @@ class TrackingService : LifecycleService(), SensorEventListener {
             status = TrackingStatus.IDLE
             TrackingStore.update(TrackingSnapshot(discardedMinKm = reports.minSaveKm)); WearBridge.push(this, TrackingStore.state.value)
             ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
-            voice.speak("האימון קצר מ-${Format.distanceSpeech(reports.minSaveKm * 1000.0)} ולא נשמר.")
+            voice.speak(
+                t(
+                    "האימון קצר מ-${Format.distanceSpeech(reports.minSaveKm * 1000.0)} ולא נשמר.",
+                    "The workout is shorter than ${Format.distanceSpeech(reports.minSaveKm * 1000.0)} and was not saved."
+                )
+            )
             stopJob = lifecycleScope.launch {
                 delay(8_000)
                 stopSelf()
@@ -555,39 +590,45 @@ class TrackingService : LifecycleService(), SensorEventListener {
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         val records = saved?.records.orEmpty()
         val recordText = if (records.isEmpty()) "" else
-            " שיא אישי חדש! " + records.joinToString(". ") { "${it.speech}: ${it.spoken(saved!!)}" } + "."
+            t(" שיא אישי חדש! ", " New personal record! ") + records.joinToString(". ") { "${it.speech}: ${it.spoken(saved!!)}" } + "."
         val segmentText = saved?.let { w ->
             runCatching { app.workouts.segmentRecords(w) }.getOrDefault(emptyList())
-                .joinToString("") { (s, ms) -> " שיא חדש בקטע ${s.name}: ${Format.durationSpeech(ms)}." }
+                .joinToString("") { (s, ms) -> t(" שיא חדש בקטע ${s.name}: ${Format.durationSpeech(ms)}.", " New record on segment ${s.name}: ${Format.durationSpeech(ms)}.") }
         }.orEmpty()
         val goalText = if (goalM > 0) {
             val left = goalM - weekDoneM - distanceM
-            if (left > 0) " ליעד השבועי נותרו ${Format.distanceSpeech(left)}." else ""
+            if (left > 0) t(" ליעד השבועי נותרו ${Format.distanceSpeech(left)}.", " ${Format.distanceSpeech(left)} to your weekly goal.") else ""
         } else ""
         val monthText = if (monthGoalM > 0) {
             val left = monthGoalM - monthDoneM - distanceM
-            if (left > 0) " ליעד החודשי נותרו ${Format.distanceSpeech(left)}." else ""
+            if (left > 0) t(" ליעד החודשי נותרו ${Format.distanceSpeech(left)}.", " ${Format.distanceSpeech(left)} to your monthly goal.") else ""
         } else ""
         // A plan session is done when all its run/walk rounds were done (the cool-down is optional).
         val planText = planSession?.let { s ->
             if (duration >= s.intervals().totalMs) {
                 app.settings.markPlanDone(s.key)
-                " האימון של שבוע ${s.week}, יום ${s.day} בתוכנית הושלם."
-            } else " האימון בתוכנית לא הושלם, אפשר לחזור עליו."
+                t(" האימון של שבוע ${s.week}, יום ${s.day} בתוכנית הושלם.", " Plan workout for week ${s.week}, day ${s.day} completed.")
+            } else t(" האימון בתוכנית לא הושלם, אפשר לחזור עליו.", " The plan workout was not completed. You can repeat it.")
         }.orEmpty() + wizard?.programId?.let { id ->
             // A program session is done when its rounds were done (the cool-down is optional).
             if (duration >= (wizard?.intervals()?.totalMs ?: Long.MAX_VALUE)) {
                 app.settings.markWizardDone(id)
-                " אימון ${id.substringAfter('-')} של שבוע ${id.substringBefore('-')} בתוכנית הושלם."
-            } else " האימון בתוכנית לא הושלם, אפשר לחזור עליו."
+                t(
+                    " אימון ${id.substringAfter('-')} של שבוע ${id.substringBefore('-')} בתוכנית הושלם.",
+                    " Workout ${id.substringAfter('-')} of week ${id.substringBefore('-')} in the plan completed."
+                )
+            } else t(" האימון בתוכנית לא הושלם, אפשר לחזור עליו.", " The plan workout was not completed. You can repeat it.")
         }.orEmpty()
         val shoeText = shoe?.let { s ->
             val total = app.workouts.shoeMeters(s.id)
             if (ShoeWear.crossedLimit(total, distanceM, s.limitKm)) {
-                " הנעליים ${s.name} עברו ${s.limitKm.toInt()} קילומטר. הגיע הזמן להחליף אותן."
+                t(
+                    " הנעליים ${s.name} עברו ${s.limitKm.toInt()} קילומטר. הגיע הזמן להחליף אותן.",
+                    " Your shoes ${s.name} passed ${s.limitKm.toInt()} kilometers. Time to replace them."
+                )
             } else ""
         }.orEmpty()
-        voice.speak("האימון הסתיים. ${saved?.trendText ?: ""}$recordText$segmentText$goalText$monthText$planText$shoeText")
+        voice.speak(t("האימון הסתיים. ", "Workout finished. ") + "${saved?.trendText ?: ""}$recordText$segmentText$goalText$monthText$planText$shoeText")
         saved?.let { HealthSync.afterSave(app, it) }
         WalkRunWidget.refresh(this)
         if (saved != null && reports.onImprovement && (saved.trend == Trend.IMPROVED.name || records.isNotEmpty())) {
@@ -833,8 +874,8 @@ class TrackingService : LifecycleService(), SensorEventListener {
         if (now - lastPaceAlert < PACE_ALERT_GAP_MS) return
         val pace = recentPaceSecPerKm()?.takeIf { it <= 3600 } ?: return
         val text = when {
-            pace > training.slowPaceSec -> "קצב איטי, ${Format.paceSpeech(pace)} לקילומטר. הגבר."
-            pace < training.fastPaceSec -> "קצב מהיר, ${Format.paceSpeech(pace)} לקילומטר. האט."
+            pace > training.slowPaceSec -> t("קצב איטי, ${Format.paceSpeech(pace)} לקילומטר. הגבר.", "Slow pace, ${Format.paceSpeech(pace)} per kilometer. Speed up.")
+            pace < training.fastPaceSec -> t("קצב מהיר, ${Format.paceSpeech(pace)} לקילומטר. האט.", "Fast pace, ${Format.paceSpeech(pace)} per kilometer. Slow down.")
             else -> return
         }
         lastPaceAlert = now
@@ -860,7 +901,7 @@ class TrackingService : LifecycleService(), SensorEventListener {
                 runExtendedMs += ago + 1
                 if (!runExtending) {
                     runExtending = true
-                    voice.speak("ממשיך בריצה. ההליכה תתחיל כשתאט.")
+                    voice.speak(t("ממשיך בריצה. ההליכה תתחיל כשתאט.", "Keep running. The walk will start when you slow down."))
                 }
                 return
             }
@@ -874,14 +915,26 @@ class TrackingService : LifecycleService(), SensorEventListener {
             val restMs = iv.restMs
             voice.speak(
                 when {
-                    p.warmup -> "חימום: הליכה ${Format.durationSpeech(p.remainingMs ?: 0)}."
-                    p.cooldown -> "סיימת את כל ${iv.repeats} הסבבים. כל הכבוד! " +
-                        "עכשיו ${Format.durationSpeech(p.remainingMs ?: 0)} הליכת שחרור."
-                    p.remainingMs == null && iv.cooldownMs > 0 -> "סיום השחרור. האימון הושלם."
-                    p.remainingMs == null -> "סיימת את כל ${iv.repeats} הסבבים. כל הכבוד!" +
-                        (planSession?.let { " עכשיו ${Format.durationSpeech(it.cooldownSec * 1000L)} הליכת שחרור." } ?: "")
+                    p.warmup -> t("חימום: הליכה ${Format.durationSpeech(p.remainingMs ?: 0)}.", "Warm-up: walk ${Format.durationSpeech(p.remainingMs ?: 0)}.")
+                    p.cooldown -> t(
+                        "סיימת את כל ${iv.repeats} הסבבים. כל הכבוד! " +
+                            "עכשיו ${Format.durationSpeech(p.remainingMs ?: 0)} הליכת שחרור.",
+                        "You finished all ${iv.repeats} rounds. Well done! " +
+                            "Now ${Format.durationSpeech(p.remainingMs ?: 0)} cool-down walk."
+                    )
+                    p.remainingMs == null && iv.cooldownMs > 0 -> t("סיום השחרור. האימון הושלם.", "Cool-down finished. Workout complete.")
+                    p.remainingMs == null -> t("סיימת את כל ${iv.repeats} הסבבים. כל הכבוד!", "You finished all ${iv.repeats} rounds. Well done!") +
+                        (planSession?.let {
+                            t(
+                                " עכשיו ${Format.durationSpeech(it.cooldownSec * 1000L)} הליכת שחרור.",
+                                " Now ${Format.durationSpeech(it.cooldownSec * 1000L)} cool-down walk."
+                            )
+                        } ?: "")
                     p.work && iv.repeats == 1 -> "${iv.workName}! ${Format.durationSpeech(workMs)}."
-                    p.work -> "${iv.workName}! ${Format.durationSpeech(workMs)}. סבב ${p.round} מתוך ${iv.repeats}."
+                    p.work -> t(
+                        "${iv.workName}! ${Format.durationSpeech(workMs)}. סבב ${p.round} מתוך ${iv.repeats}.",
+                        "${iv.workName}! ${Format.durationSpeech(workMs)}. Round ${p.round} of ${iv.repeats}."
+                    )
                     else -> "${iv.restName}. ${Format.durationSpeech(restMs)}."
                 }
             )
@@ -890,7 +943,7 @@ class TrackingService : LifecycleService(), SensorEventListener {
         val left = p.remainingMs ?: return
         if (left <= 5_000 && intervalWarned != p.index) {
             intervalWarned = p.index
-            voice.speak("עוד 5 שניות.")
+            voice.speak(t("עוד 5 שניות.", "5 seconds."))
         }
     }
 
@@ -898,12 +951,15 @@ class TrackingService : LifecycleService(), SensorEventListener {
     private fun intervalLabel(): String? {
         val iv = intervals ?: return null
         val p = iv.at(programMs())
-        if (runExtending && p.work) return "${iv.workName} · ממשיך · סבב ${p.round}/${iv.repeats}"
-        val left = p.remainingMs ?: return if (planSession != null) "שחרור: הליכה" else "אינטרוולים: הסתיים"
-        if (p.warmup) return "חימום · הליכה · ${Format.duration(left + 999)}"
-        if (p.cooldown) return "שחרור · הליכה · ${Format.duration(left + 999)}"
+        if (runExtending && p.work) return t("${iv.workName} · ממשיך · סבב ${p.round}/${iv.repeats}", "${iv.workName} · continuing · round ${p.round}/${iv.repeats}")
+        val left = p.remainingMs ?: return if (planSession != null) t("שחרור: הליכה", "Cool-down: walk") else t("אינטרוולים: הסתיים", "Intervals: done")
+        if (p.warmup) return t("חימום · הליכה · ${Format.duration(left + 999)}", "Warm-up · walk · ${Format.duration(left + 999)}")
+        if (p.cooldown) return t("שחרור · הליכה · ${Format.duration(left + 999)}", "Cool-down · walk · ${Format.duration(left + 999)}")
         if (iv.repeats == 1 && p.work) return "${iv.workName} · ${Format.duration(left + 999)}"
-        return "${if (p.work) iv.workName else iv.restName} · סבב ${p.round}/${iv.repeats} · ${Format.duration(left + 999)}"
+        return t(
+            "${if (p.work) iv.workName else iv.restName} · סבב ${p.round}/${iv.repeats} · ${Format.duration(left + 999)}",
+            "${if (p.work) iv.workName else iv.restName} · round ${p.round}/${iv.repeats} · ${Format.duration(left + 999)}"
+        )
     }
 
     /**
@@ -918,19 +974,19 @@ class TrackingService : LifecycleService(), SensorEventListener {
         var monthReached = false
         if (goalM > 0 && !goalAnnounced && weekDoneM < goalM && week >= goalM) {
             goalAnnounced = true; weekReached = true
-            parts += "כל הכבוד! הגעת ליעד השבועי של ${Format.kmSpeech(goalM)} קילומטר."
+            parts += t("כל הכבוד! הגעת ליעד השבועי של ${Format.kmSpeech(goalM)} קילומטר.", "Well done! You reached your weekly goal of ${Format.kmSpeech(goalM)} kilometers.")
         }
         if (monthGoalM > 0 && !monthGoalAnnounced && monthDoneM < monthGoalM && month >= monthGoalM) {
             monthGoalAnnounced = true; monthReached = true
-            parts += "כל הכבוד! הגעת ליעד החודשי של ${Format.kmSpeech(monthGoalM)} קילומטר."
+            parts += t("כל הכבוד! הגעת ליעד החודשי של ${Format.kmSpeech(monthGoalM)} קילומטר.", "Well done! You reached your monthly goal of ${Format.kmSpeech(monthGoalM)} kilometers.")
         }
         if (goalM > 0 && week >= nextWeekRemindM) {
             nextWeekRemindM = GoalReminder.next(week, GoalReminder.WEEK_STEP_M)
-            if (!weekReached) parts += GoalReminder.text("השבועי", "השבוע", week, goalM)
+            if (!weekReached) parts += GoalReminder.text(t("השבועי", "weekly"), t("השבוע", "this week"), week, goalM)
         }
         if (monthGoalM > 0 && month >= nextMonthRemindM) {
             nextMonthRemindM = GoalReminder.next(month, GoalReminder.MONTH_STEP_M)
-            if (!monthReached) parts += GoalReminder.text("החודשי", "החודש", month, monthGoalM)
+            if (!monthReached) parts += GoalReminder.text(t("החודשי", "monthly"), t("החודש", "this month"), month, monthGoalM)
         }
         if (parts.isNotEmpty()) voice.speak(parts.joinToString(" "))
     }
@@ -962,36 +1018,41 @@ class TrackingService : LifecycleService(), SensorEventListener {
     private fun buildAnnouncement(): String {
         val e = elapsedMs()
         val sb = StringBuilder()
-        sb.append("מרחק ${Format.kmSpeech(distanceM)} קילומטר. ")
-        sb.append("זמן ${Format.durationSpeech(e)}. ")
+        sb.append(t("מרחק ${Format.kmSpeech(distanceM)} קילומטר. ", "Distance ${Format.kmSpeech(distanceM)} kilometers. "))
+        sb.append(t("זמן ${Format.durationSpeech(e)}. ", "Time ${Format.durationSpeech(e)}. "))
         // Slower than 60 minutes per km is treated as standing.
         val current = recentPaceSecPerKm()?.takeIf { it <= 3600 }
         if (current != null) {
-            sb.append("קצב נוכחי ${Format.paceSpeech(current)} לקילומטר. ")
+            sb.append(t("קצב נוכחי ${Format.paceSpeech(current)} לקילומטר. ", "Current pace ${Format.paceSpeech(current)} per kilometer. "))
         } else {
-            sb.append("קצב נוכחי: עצירה. ")
+            sb.append(t("קצב נוכחי: עצירה. ", "Current pace: stopped. "))
         }
         if (distanceM >= 100) {
-            sb.append("קצב ממוצע ${Format.paceSpeech(e / 1000.0 / (distanceM / 1000.0))} לקילומטר. ")
+            sb.append(
+                t(
+                    "קצב ממוצע ${Format.paceSpeech(e / 1000.0 / (distanceM / 1000.0))} לקילומטר. ",
+                    "Average pace ${Format.paceSpeech(e / 1000.0 / (distanceM / 1000.0))} per kilometer. "
+                )
+            )
         }
         ghost?.let { g ->
             val remaining = g.totalDistance - distanceM
             sb.append(
-                if (remaining > 0) "נותרו ${Format.distanceSpeech(remaining)} לפי המסלול. "
-                else "עברת את אורך המסלול של הביצוע הקודם. "
+                if (remaining > 0) t("נותרו ${Format.distanceSpeech(remaining)} לפי המסלול. ", "${Format.distanceSpeech(remaining)} left on the route. ")
+                else t("עברת את אורך המסלול של הביצוע הקודם. ", "You passed the length of the previous route. ")
             )
         }
         ghostDiffMs(e)?.let { sb.append(ghostPhrase(it)) }
         HeartRateHub.current()?.let { hr ->
             val z = HrZones.zone(hr, userMaxHr)
-            sb.append("דופק $hr" + (if (z > 0) ", אזור $z, ${HrZones.NAMES[z - 1]}" else "") + ". ")
+            sb.append(t("דופק $hr", "Heart rate $hr") + (if (z > 0) t(", אזור $z, ${HrZones.NAMES[z - 1]}", ", zone $z, ${HrZones.NAMES[z - 1]}") else "") + ". ")
         }
         route?.let { r ->
             val left = r.lengthM - routeAlongM
-            if (left > 0) sb.append("נותרו ${Format.distanceSpeech(left)} במסלול המתוכנן. ")
+            if (left > 0) sb.append(t("נותרו ${Format.distanceSpeech(left)} במסלול המתוכנן. ", "${Format.distanceSpeech(left)} left on the planned route. "))
         }
         val toGoal = goalM - weekDoneM - distanceM
-        if (goalM > 0 && toGoal > 0) sb.append("ליעד השבועי נותרו ${Format.distanceSpeech(toGoal)}. ")
+        if (goalM > 0 && toGoal > 0) sb.append(t("ליעד השבועי נותרו ${Format.distanceSpeech(toGoal)}. ", "${Format.distanceSpeech(toGoal)} to your weekly goal. "))
         return sb.toString()
     }
 
@@ -1019,9 +1080,9 @@ class TrackingService : LifecycleService(), SensorEventListener {
     private fun ghostPhrase(diffMs: Long): String {
         val sec = abs(diffMs) / 1000
         return when {
-            diffMs > GHOST_TOLERANCE_MS -> "פיגור של $sec שניות אחרי הביצוע הקודם."
-            diffMs < -GHOST_TOLERANCE_MS -> "הקדמה של $sec שניות על הביצוע הקודם."
-            else -> "בקצב של הביצוע הקודם."
+            diffMs > GHOST_TOLERANCE_MS -> t("פיגור של $sec שניות אחרי הביצוע הקודם.", "$sec seconds behind your previous time.")
+            diffMs < -GHOST_TOLERANCE_MS -> t("הקדמה של $sec שניות על הביצוע הקודם.", "$sec seconds ahead of your previous time.")
+            else -> t("בקצב של הביצוע הקודם.", "On pace with your previous time.")
         }
     }
 
@@ -1033,7 +1094,7 @@ class TrackingService : LifecycleService(), SensorEventListener {
         val off = g.distanceFromRoute(loc.latitude, loc.longitude)
         if (off > OFF_ROUTE_M && now - lastOffRouteAlert > ALERT_INTERVAL_MS) {
             lastOffRouteAlert = now
-            voice.speak("סטייה מהמסלול: ${off.toInt()} מטר.")
+            voice.speak(t("סטייה מהמסלול: ${off.toInt()} מטר.", "Off route: ${off.toInt()} meters."))
         }
 
         val diff = ghostDiffMs(elapsedMs()) ?: return
@@ -1045,7 +1106,7 @@ class TrackingService : LifecycleService(), SensorEventListener {
         if (newState != ghostState && now - lastGhostAlert > ALERT_INTERVAL_MS) {
             ghostState = newState
             lastGhostAlert = now
-            val head = if (newState == 1) "קצב איטי מהביצוע הקודם." else "קצב מהיר מהביצוע הקודם."
+            val head = if (newState == 1) t("קצב איטי מהביצוע הקודם.", "Slower than your previous time.") else t("קצב מהיר מהביצוע הקודם.", "Faster than your previous time.")
             voice.speak("$head ${ghostPhrase(diff)}")
         }
     }
@@ -1133,17 +1194,17 @@ class TrackingService : LifecycleService(), SensorEventListener {
             this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE
         )
         val paused = status == TrackingStatus.PAUSED
-        val toggleLabel = if (paused) "המשך" else "השהיה"
+        val toggleLabel = if (paused) t("המשך", "Resume") else t("השהיה", "Pause")
         val toggleAction = if (paused) ACTION_RESUME else ACTION_PAUSE
         return NotificationCompat.Builder(this, WalkRunApp.CHANNEL_ID)
             .setSmallIcon(com.example.walkrun.R.drawable.ic_launcher_monochrome)
-            .setContentTitle("${type.label} · ${if (paused) (if (autoPaused) "עצירה אוטומטית" else "מושהה") else "פעיל"}")
-            .setContentText("${Format.km(distanceM)} ק\"מ · ${Format.duration(elapsedMs())}")
+            .setContentTitle("${type.label} · ${if (paused) (if (autoPaused) t("עצירה אוטומטית", "Auto-paused") else t("מושהה", "Paused")) else t("פעיל", "Active")}")
+            .setContentText(t("${Format.km(distanceM)} ק\"מ · ${Format.duration(elapsedMs())}", "${Format.km(distanceM)} km · ${Format.duration(elapsedMs())}"))
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setContentIntent(open)
             .addAction(0, toggleLabel, servicePending(toggleAction, 1))
-            .addAction(0, "סיום", servicePending(ACTION_STOP, 2))
+            .addAction(0, t("סיום", "Finish"), servicePending(ACTION_STOP, 2))
             .build()
     }
 

@@ -29,6 +29,7 @@ import com.example.walkrun.tracking.TrackingService
 import com.example.walkrun.tracking.TrackingStatus
 import com.example.walkrun.tracking.TrackingStore
 import com.example.walkrun.util.Format
+import com.example.walkrun.util.t
 import kotlin.math.roundToInt
 
 @Composable
@@ -46,16 +47,16 @@ fun RecordScreen(keepScreenOn: Boolean, onBack: () -> Unit) {
     }
 
     val statusText = when (s.status) {
-        TrackingStatus.RECORDING -> "מקליט"
-        TrackingStatus.PAUSED -> if (s.autoPaused) "עצירה אוטומטית" else "מושהה"
-        TrackingStatus.SAVING -> "שומר"
-        TrackingStatus.IDLE -> "ממתין"
+        TrackingStatus.RECORDING -> t("מקליט", "Recording")
+        TrackingStatus.PAUSED -> if (s.autoPaused) t("עצירה אוטומטית", "Auto-paused") else t("מושהה", "Paused")
+        TrackingStatus.SAVING -> t("שומר", "Saving")
+        TrackingStatus.IDLE -> t("ממתין", "Waiting")
     }
 
     androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text("חזרה") }
+            TextButton(onClick = onBack) { Text(t("חזרה", "Back")) }
             Text(
                 "${s.type.label} · $statusText",
                 style = MaterialTheme.typography.titleMedium,
@@ -90,24 +91,24 @@ fun RecordScreen(keepScreenOn: Boolean, onBack: () -> Unit) {
             )
             if (s.autoPaused) {
                 Text(
-                    "עצירה אוטומטית. האימון ימשיך לבד כשתזוז.",
+                    t("עצירה אוטומטית. האימון ימשיך לבד כשתזוז.", "Auto-paused. The workout resumes when you move."),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.outline
                 )
             }
             StatGrid(
                 listOf(
-                    "מרחק (ק\"מ)" to Format.km(s.distanceM),
-                    "קצב נוכחי" to Format.pace(Format.paceFromSpeed(s.currentSpeedMps)),
-                    "קצב ממוצע" to Format.pace(Format.avgPace(s.elapsedMs, s.distanceM)),
-                    (if (s.stepsEstimated) "צעדים (הערכה)" else "צעדים") to s.steps.toString(),
-                    "קלוריות" to s.calories.roundToInt().toString(),
-                    "טיפוס (מ')" to s.elevationGainM.roundToInt().toString()
-                ) + listOfNotNull(s.cadence?.let { "צעדים לדקה" to it.toString() })
+                    t("מרחק (ק\"מ)", "Distance (km)") to Format.km(s.distanceM),
+                    t("קצב נוכחי", "Current pace") to Format.pace(Format.paceFromSpeed(s.currentSpeedMps)),
+                    t("קצב ממוצע", "Avg pace") to Format.pace(Format.avgPace(s.elapsedMs, s.distanceM)),
+                    (if (s.stepsEstimated) t("צעדים (הערכה)", "Steps (est.)") else t("צעדים", "Steps")) to s.steps.toString(),
+                    t("קלוריות", "Calories") to s.calories.roundToInt().toString(),
+                    t("טיפוס (מ')", "Climb (m)") to s.elevationGainM.roundToInt().toString()
+                ) + listOfNotNull(s.cadence?.let { t("צעדים לדקה", "Steps/min") to it.toString() })
             )
             s.heartRate?.let { hr ->
                 Text(
-                    "❤ $hr" + (if (s.hrZone > 0) " · אזור ${s.hrZone} ${com.example.walkrun.tracking.HrZones.NAMES[s.hrZone - 1]}" else ""),
+                    "❤ $hr" + (if (s.hrZone > 0) t(" · אזור ${s.hrZone} ${com.example.walkrun.tracking.HrZones.NAMES[s.hrZone - 1]}", " · Zone ${s.hrZone} ${com.example.walkrun.tracking.HrZones.NAMES[s.hrZone - 1]}") else ""),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                     color = if (s.hrZone > 0) ZONE_COLORS[s.hrZone - 1] else MaterialTheme.colorScheme.onSurface
@@ -133,7 +134,7 @@ fun RecordScreen(keepScreenOn: Boolean, onBack: () -> Unit) {
                             glyph = if (paused) Glyph.PLAY else Glyph.PAUSE,
                             color = if (paused) StartGreen else DarkBlue,
                             size = 88.dp,
-                            description = if (paused) "המשך" else "השהיה"
+                            description = if (paused) t("המשך", "Resume") else t("השהיה", "Pause")
                         ) {
                             TrackingService.send(
                                 context,
@@ -144,12 +145,12 @@ fun RecordScreen(keepScreenOn: Boolean, onBack: () -> Unit) {
                             glyph = Glyph.STOP,
                             color = StopRed,
                             size = 88.dp,
-                            description = "סיום"
+                            description = t("סיום", "Finish")
                         ) { confirmStop = true }
                     }
                 }
-                TrackingStatus.SAVING -> Text("שומר את הפעילות...")
-                TrackingStatus.IDLE -> Text("אין אימון פעיל.")
+                TrackingStatus.SAVING -> Text(t("שומר את הפעילות...", "Saving the activity..."))
+                TrackingStatus.IDLE -> Text(t("אין אימון פעיל.", "No active workout."))
             }
         }
     }
@@ -159,15 +160,15 @@ fun RecordScreen(keepScreenOn: Boolean, onBack: () -> Unit) {
     if (confirmStop) {
         AlertDialog(
             onDismissRequest = { confirmStop = false },
-            title = { Text("לסיים את האימון?") },
-            text = { Text("האימון יישמר ותוצג השוואה לפעילות הקודמת.") },
+            title = { Text(t("לסיים את האימון?", "Finish the workout?")) },
+            text = { Text(t("האימון יישמר ותוצג השוואה לפעילות הקודמת.", "The workout will be saved and compared with your previous activity.")) },
             confirmButton = {
                 TextButton(onClick = {
                     confirmStop = false
                     TrackingService.send(context, TrackingService.ACTION_STOP)
-                }) { Text("סיום ושמירה") }
+                }) { Text(t("סיום ושמירה", "Finish and save")) }
             },
-            dismissButton = { TextButton(onClick = { confirmStop = false }) { Text("ביטול") } }
+            dismissButton = { TextButton(onClick = { confirmStop = false }) { Text(t("ביטול", "Cancel")) } }
         )
     }
 }

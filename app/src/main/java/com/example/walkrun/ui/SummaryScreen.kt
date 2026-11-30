@@ -53,6 +53,7 @@ import com.example.walkrun.tracking.LatLon
 import com.example.walkrun.tracking.TrackingStatus
 import com.example.walkrun.tracking.TrackingStore
 import com.example.walkrun.util.Format
+import com.example.walkrun.util.t
 import kotlinx.coroutines.launch
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -97,15 +98,15 @@ fun SummaryScreen(app: WalkRunApp, id: Long, onBack: () -> Unit, onRecording: ()
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("סיכום פעילות") },
-                navigationIcon = { TextButton(onClick = onBack) { Text("חזרה") } }
+                title = { Text(t("סיכום פעילות", "Workout summary")) },
+                navigationIcon = { TextButton(onClick = onBack) { Text(t("חזרה", "Back")) } }
             )
         }
     ) { padding ->
         val w = workout
         if (w == null) {
             Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-                if (notFound) Text("הפעילות לא נמצאה.") else CircularProgressIndicator()
+                if (notFound) Text(t("הפעילות לא נמצאה.", "Workout not found.")) else CircularProgressIndicator()
             }
             return@Scaffold
         }
@@ -136,8 +137,8 @@ fun SummaryScreen(app: WalkRunApp, id: Long, onBack: () -> Unit, onRecording: ()
                 )
                 if (heat != null && heat.size > 1) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(selected = !heatMap, onClick = { heatMap = false }, label = { Text("מסלול") })
-                        FilterChip(selected = heatMap, onClick = { heatMap = true }, label = { Text("מפת קצב") })
+                        FilterChip(selected = !heatMap, onClick = { heatMap = false }, label = { Text(t("מסלול", "Route")) })
+                        FilterChip(selected = heatMap, onClick = { heatMap = true }, label = { Text(t("מפת קצב", "Pace map")) })
                         if (heatMap) HeatLegend()
                     }
                 }
@@ -145,14 +146,14 @@ fun SummaryScreen(app: WalkRunApp, id: Long, onBack: () -> Unit, onRecording: ()
             // Route title: tap to add or change it. All workouts of the same route get it.
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    w.title ?: "מסלול ללא שם",
+                    w.title ?: t("מסלול ללא שם", "Unnamed route"),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                     color = if (w.title == null) MaterialTheme.colorScheme.outline else Color.Unspecified,
                     modifier = Modifier.weight(1f)
                 )
                 IconButton(onClick = { titleDraft = w.title ?: ""; editTitle = true }) {
-                    Icon(Icons.Filled.Edit, contentDescription = "עריכת שם המסלול")
+                    Icon(Icons.Filled.Edit, contentDescription = t("עריכת שם המסלול", "Edit route name"))
                 }
             }
             Text(
@@ -162,27 +163,29 @@ fun SummaryScreen(app: WalkRunApp, id: Long, onBack: () -> Unit, onRecording: ()
             com.example.walkrun.report.Weather.line(w)?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
             StatGrid(
                 listOf(
-                    "זמן" to Format.duration(w.durationMs),
-                    "מרחק (ק\"מ)" to Format.km(w.distanceM),
-                    "קצב ממוצע" to Format.pace(Format.avgPace(w.durationMs, w.distanceM)),
-                    "מהירות מרבית (קמ\"ש)" to String.format(Locale.US, "%.1f", w.maxSpeedMps * 3.6),
-                    (if (w.stepsEstimated) "צעדים (הערכה)" else "צעדים") to w.steps.toString(),
-                    "קלוריות (הערכה)" to w.calories.roundToInt().toString(),
-                    "טיפוס (מ')" to w.elevationGainM.roundToInt().toString()
-                ) + listOfNotNull(com.example.walkrun.data.Training.cadence(w)?.let { "צעדים לדקה" to it.toString() })
+                    t("זמן", "Time") to Format.duration(w.durationMs),
+                    t("מרחק (ק\"מ)", "Distance (km)") to Format.km(w.distanceM),
+                    t("קצב ממוצע", "Avg pace") to Format.pace(Format.avgPace(w.durationMs, w.distanceM)),
+                    t("מהירות מרבית (קמ\"ש)", "Max speed (km/h)") to String.format(Locale.US, "%.1f", w.maxSpeedMps * 3.6),
+                    (if (w.stepsEstimated) t("צעדים (הערכה)", "Steps (est.)") else t("צעדים", "Steps")) to w.steps.toString(),
+                    t("קלוריות (הערכה)", "Calories (est.)") to w.calories.roundToInt().toString(),
+                    t("טיפוס (מ')", "Climb (m)") to w.elevationGainM.roundToInt().toString()
+                ) + listOfNotNull(com.example.walkrun.data.Training.cadence(w)?.let { t("צעדים לדקה", "Steps/min") to it.toString() })
             )
             WorkoutLoadLine(app, w)
 
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("מגמה", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                        Text(t("מגמה", "Trend"), fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                         TrendBadge(w.trend)
                     }
-                    w.trendText?.let { Text(it) }
+                    // Saved in the language of that day: hide it when it does not match the current one.
+                    w.trendText?.takeIf { s -> s.any { it in '֐'..'׿' } == com.example.walkrun.util.Lang.isHebrew }?.let { Text(it) }
                     compared?.let {
                         Text(
-                            "הושווה ל: ${WorkoutType.from(it.type).label} מתאריך ${Format.date(it.startTime)}",
+                            t("הושווה ל: ${WorkoutType.from(it.type).label} מתאריך ${Format.date(it.startTime)}",
+                                "Compared with: ${WorkoutType.from(it.type).label} from ${Format.date(it.startTime)}"),
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
@@ -199,7 +202,7 @@ fun SummaryScreen(app: WalkRunApp, id: Long, onBack: () -> Unit, onRecording: ()
                     colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF3C4), contentColor = Color(0xFF3A2E00))
                 ) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("🏆 שיא אישי חדש", fontWeight = FontWeight.Bold)
+                        Text(t("🏆 שיא אישי חדש", "🏆 New personal best"), fontWeight = FontWeight.Bold)
                         w.records.forEach { Text("${it.label}: ${it.display(w)}") }
                     }
                 }
@@ -228,23 +231,23 @@ fun SummaryScreen(app: WalkRunApp, id: Long, onBack: () -> Unit, onRecording: ()
                 onClick = { start(WorkoutType.from(w.type), w.id, null) },
                 enabled = tracking.status == TrackingStatus.IDLE && segments.isNotEmpty(),
                 modifier = Modifier.fillMaxWidth().height(56.dp)
-            ) { Text("חזור על המסלול והשווה") }
+            ) { Text(t("חזור על המסלול והשווה", "Repeat this route and compare")) }
 
             Button(
                 onClick = { scope.launch { com.example.walkrun.report.ShareCard.toWhatsApp(context, w, points) } },
                 colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color(0xFF25D366), contentColor = Color.White),
                 modifier = Modifier.fillMaxWidth()
-            ) { Text("שיתוף ב-WhatsApp") }
+            ) { Text(t("שיתוף ב-WhatsApp", "Share on WhatsApp")) }
 
             if (points.size > 1) {
                 OutlinedButton(
                     onClick = { GpxExport.share(context, w, points) },
                     modifier = Modifier.fillMaxWidth()
-                ) { Text("ייצוא GPX (Strava, Garmin)") }
+                ) { Text(t("ייצוא GPX (Strava, Garmin)", "Export GPX (Strava, Garmin)")) }
             }
 
             OutlinedButton(onClick = { confirmDelete = true }, modifier = Modifier.fillMaxWidth()) {
-                Text("מחיקת הפעילות")
+                Text(t("מחיקת הפעילות", "Delete workout"))
             }
         }
     }
@@ -252,17 +255,17 @@ fun SummaryScreen(app: WalkRunApp, id: Long, onBack: () -> Unit, onRecording: ()
     if (editTitle) {
         AlertDialog(
             onDismissRequest = { editTitle = false },
-            title = { Text("שם המסלול") },
+            title = { Text(t("שם המסלול", "Route name")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = titleDraft,
                         onValueChange = { titleDraft = it.take(MAX_TITLE) },
                         singleLine = true,
-                        placeholder = { Text("לדוגמה: סיבוב בפארק") }
+                        placeholder = { Text(t("לדוגמה: סיבוב בפארק", "For example: Park loop")) }
                     )
                     Text(
-                        "השם יופיע בכל הפעילויות של המסלול הזה.",
+                        t("השם יופיע בכל הפעילויות של המסלול הזה.", "The name will appear on every workout on this route."),
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
@@ -275,17 +278,17 @@ fun SummaryScreen(app: WalkRunApp, id: Long, onBack: () -> Unit, onRecording: ()
                         app.workouts.setRouteTitle(current, titleDraft)
                         workout = app.workouts.getWorkout(current.id)
                     }
-                }) { Text("שמירה") }
+                }) { Text(t("שמירה", "Save")) }
             },
-            dismissButton = { TextButton(onClick = { editTitle = false }) { Text("ביטול") } }
+            dismissButton = { TextButton(onClick = { editTitle = false }) { Text(t("ביטול", "Cancel")) } }
         )
     }
 
     if (confirmDelete) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
-            title = { Text("למחוק את הפעילות?") },
-            text = { Text("אי אפשר לשחזר פעילות שנמחקה.") },
+            title = { Text(t("למחוק את הפעילות?", "Delete this workout?")) },
+            text = { Text(t("אי אפשר לשחזר פעילות שנמחקה.", "A deleted workout can't be restored.")) },
             confirmButton = {
                 TextButton(onClick = {
                     confirmDelete = false
@@ -293,9 +296,9 @@ fun SummaryScreen(app: WalkRunApp, id: Long, onBack: () -> Unit, onRecording: ()
                         app.workouts.delete(id)
                         onBack()
                     }
-                }) { Text("מחיקה") }
+                }) { Text(t("מחיקה", "Delete")) }
             },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("ביטול") } }
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(t("ביטול", "Cancel")) } }
         )
     }
 }

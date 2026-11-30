@@ -1,5 +1,6 @@
 package com.example.walkrun.report
 
+import com.example.walkrun.util.t
 import android.content.Context
 import android.content.Intent
 import androidx.core.content.FileProvider
@@ -59,7 +60,7 @@ object GpxExport {
             putExtra(Intent.EXTRA_SUBJECT, file.nameWithoutExtension)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        context.startActivity(Intent.createChooser(send, "ייצוא GPX"))
+        context.startActivity(Intent.createChooser(send, t("ייצוא GPX", "Export GPX")))
     }
 
     private fun esc(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")

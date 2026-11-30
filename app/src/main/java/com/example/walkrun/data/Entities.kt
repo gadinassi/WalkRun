@@ -5,9 +5,16 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import com.example.walkrun.util.t
 
-enum class WorkoutType(val label: String) {
-    WALK("הליכה"), RUN("ריצה");
+enum class WorkoutType {
+    WALK, RUN;
+
+    val label: String
+        get() = when (this) {
+            WALK -> t("הליכה", "Walk")
+            RUN -> t("ריצה", "Run")
+        }
 
     companion object {
         fun from(name: String?): WorkoutType = entries.firstOrNull { it.name == name } ?: WALK

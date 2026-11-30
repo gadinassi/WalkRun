@@ -12,6 +12,7 @@ import com.example.walkrun.R
 import com.example.walkrun.WalkRunApp
 import com.example.walkrun.data.Week
 import com.example.walkrun.util.Format
+import com.example.walkrun.util.t
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -59,15 +60,20 @@ class WalkRunWidget : AppWidgetProvider() {
             val views = RemoteViews(context.packageName, R.layout.widget_walkrun)
             views.setTextViewText(
                 R.id.widget_week,
-                if (goal > 0) String.format(Locale.US, "השבוע %.1f / %.0f ק\"מ", km, goal)
-                else String.format(Locale.US, "השבוע %.1f ק\"מ · %d אימונים", km, week.size)
+                if (goal > 0) String.format(Locale.US, t("השבוע %.1f / %.0f ק\"מ", "This week %.1f / %.0f km"), km, goal)
+                else String.format(Locale.US, t("השבוע %.1f ק\"מ · %d אימונים", "This week %.1f km · %d workouts"), km, week.size)
             )
             views.setProgressBar(R.id.widget_progress, 100, if (goal > 0) ((km / goal) * 100).toInt().coerceIn(0, 100) else 0, false)
             views.setViewVisibility(R.id.widget_progress, if (goal > 0) android.view.View.VISIBLE else android.view.View.GONE)
             views.setTextViewText(
                 R.id.widget_last,
-                last?.let { "אחרון: ${Format.km(it.distanceM)} ק\"מ · קצב ${Format.pace(Format.avgPace(it.durationMs, it.distanceM))}" }
-                    ?: "עדיין אין אימונים"
+                last?.let {
+                    t(
+                        "אחרון: ${Format.km(it.distanceM)} ק\"מ · קצב ${Format.pace(Format.avgPace(it.durationMs, it.distanceM))}",
+                        "Last: ${Format.km(it.distanceM)} km · pace ${Format.pace(Format.avgPace(it.durationMs, it.distanceM))}"
+                    )
+                }
+                    ?: t("עדיין אין אימונים", "No workouts yet")
             )
             val open = PendingIntent.getActivity(
                 context, 10, Intent(context, MainActivity::class.java),

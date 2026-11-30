@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">הליכה וריצה</string>
+    <string name="widget_description">התחלת אימון והתקדמות ביעד השבועי</string>
+    <string name="start_workout">התחלת אימון</string>
+</resources>
