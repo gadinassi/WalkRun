@@ -64,7 +64,7 @@ fun RouteProgressFrame(progress: Float, behind: Boolean, modifier: Modifier = Mo
         }
         val measure = PathMeasure().apply { setPath(path, false) }
         // A gap at the top center keeps the start and the finish marks apart.
-        val gap = 56.dp.toPx()
+        val gap = 80.dp.toPx()
         val from = gap / 2
         val to = measure.length - gap / 2
         fun at(f: Float) = from + (to - from) * f
@@ -80,19 +80,22 @@ fun RouteProgressFrame(progress: Float, behind: Boolean, modifier: Modifier = Mo
         }
 
         val markR = 15.dp.toPx()
+        // Marks are kept fully on the screen (the bar itself runs along the very edge).
+        val inset = markR + 4.dp.toPx()
+        fun inside(o: Offset) = Offset(o.x.coerceIn(inset, size.width - inset), o.y.coerceIn(inset, size.height - inset))
         // Start: a green circle with a ▶.
-        val start = measure.getPosition(from)
+        val start = inside(measure.getPosition(from))
         drawCircle(Color.White, markR + 2.dp.toPx(), start)
         drawCircle(StartGreen, markR, start)
         drawPlay(start, markR * 0.5f)
         // Finish: a checkered flag.
-        val end = measure.getPosition(to)
+        val end = inside(measure.getPosition(to))
         drawCircle(Color.White, markR + 2.dp.toPx(), end)
         drawCircle(Color(0xFF263238), markR + 2.dp.toPx(), end, style = Stroke(2.dp.toPx()))
         drawFlag(end, markR * 0.6f)
 
         // You are here: a white dot ringed in the bar color, and the percent in a label next to it.
-        val here = measure.getPosition(at(shown))
+        val here = inside(measure.getPosition(at(shown)))
         drawCircle(Color.White, 12.dp.toPx(), here)
         drawCircle(color, 12.dp.toPx(), here, style = Stroke(4.dp.toPx()))
         drawCircle(color, 4.dp.toPx(), here)

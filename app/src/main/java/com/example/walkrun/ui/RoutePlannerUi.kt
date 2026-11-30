@@ -196,6 +196,15 @@ fun RoutePlannerScreen(app: WalkRunApp, onBack: () -> Unit) {
         }
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
+            AddressSearchBar(
+                near = { map.mapCenter.let { LatLon(it.latitude, it.longitude) } },
+                onShow = { p -> map.controller.setZoom(17.0); map.controller.animateTo(GeoPoint(p.lat, p.lon)) },
+                onAdd = { p ->
+                    waypoints += p
+                    map.controller.setZoom(17.0)
+                    map.controller.animateTo(GeoPoint(p.lat, p.lon))
+                }
+            )
             AndroidView(factory = { map }, modifier = Modifier.fillMaxWidth().weight(1f).clipToBounds(), update = { m ->
                 m.overlayManager.tilesOverlay.setColorFilter(if (dark) TilesOverlay.INVERT_COLORS else null)
                 line.outlinePaint.color = lineColor
