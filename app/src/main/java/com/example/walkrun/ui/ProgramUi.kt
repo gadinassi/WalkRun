@@ -68,13 +68,13 @@ fun ProgramCreateCard(goal: WizardGoal, minutes: Int, onCreate: (weeks: Int, per
                     "ובכל שבוע אימון קל אחד" + (if (goal.name in RACE_NAMES) " ואימון ארוך אחד." else "."),
                 style = MaterialTheme.typography.bodySmall
             )
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("שבועות:", modifier = Modifier.width(76.dp))
+            Text("כמה שבועות", style = MaterialTheme.typography.labelLarge)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 WizardProgram.WEEKS.forEach { w -> FilterChip(selected = weeks == w, onClick = { weeks = w }, label = { Text("$w") }) }
             }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("בשבוע:", modifier = Modifier.width(76.dp))
-                WizardProgram.PER_WEEK.forEach { d -> FilterChip(selected = perWeek == d, onClick = { perWeek = d }, label = { Text("$d אימונים") }) }
+            Text("אימונים בשבוע", style = MaterialTheme.typography.labelLarge)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                WizardProgram.PER_WEEK.forEach { d -> FilterChip(selected = perWeek == d, onClick = { perWeek = d }, label = { Text("$d") }) }
             }
             OutlinedButton(onClick = { onCreate(weeks, perWeek) }, modifier = Modifier.fillMaxWidth()) { Text("יצירת התוכנית") }
         }

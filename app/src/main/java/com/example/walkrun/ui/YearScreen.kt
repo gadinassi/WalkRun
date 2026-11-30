@@ -169,7 +169,7 @@ private fun yearImage(context: Context, r: YearReview): File {
     tiles.forEachIndexed { i, (v, l) ->
         val col = i % 3
         val row = i / 3
-        val left = 60f + col * 330f
+        val left = 60f + (2 - col) * 330f // Right to left, like the text.
         val top = 570f + row * 230f
         c.drawRoundRect(RectF(left, top, left + 300f, top + 200f), 36f, 36f, box)
         c.drawText(v, left + 150f, top + 105f, p(64f, bold = true))

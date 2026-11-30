@@ -182,8 +182,10 @@ object WorkoutWizard {
         }
 
         // Rounds that fit the time; the seconds left over go to the cool-down.
-        var work = (shape.work * intensity).roundToInt().coerceIn(20, middle)
-        var rest = if (shape.rest == 0) 0 else (shape.rest / intensity).roundToInt().coerceAtLeast(30)
+        // Whole 5 seconds ("1:10", not "1:08").
+        fun round5(sec: Double) = ((sec / 5).roundToInt() * 5)
+        var work = round5(shape.work * intensity).coerceIn(20, middle)
+        var rest = if (shape.rest == 0) 0 else round5(shape.rest / intensity).coerceAtLeast(30)
         if (tired && goal != WizardGoal.RECOVERY) {
             // A heavy week: shorter efforts, longer rests.
             work = (work * 0.8).roundToInt()
@@ -193,7 +195,7 @@ object WorkoutWizard {
         val repeats = if (rest == 0) 1 else ((middle + rest) / (work + rest)).coerceAtLeast(1)
         if (repeats == 1) { work = middle; rest = 0 }
         // The time left over is spread over the rests (whole seconds); only the remainder goes to the cool-down.
-        if (repeats > 1) rest = (middle - repeats * work) / (repeats - 1)
+        if (repeats > 1) rest = ((middle - repeats * work) / (repeats - 1)) / 5 * 5
         val used = repeats * work + (repeats - 1) * rest
         val cooldown = cool + (middle - used)
 
