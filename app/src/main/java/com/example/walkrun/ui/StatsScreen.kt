@@ -74,9 +74,9 @@ fun StatsScreen(app: WalkRunApp, onBack: () -> Unit, onYear: () -> Unit = {}, on
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                androidx.compose.material3.OutlinedButton(onClick = onYear, modifier = Modifier.weight(1f)) { Text("🎉 השנה שלך") }
-                androidx.compose.material3.OutlinedButton(onClick = onBadges, modifier = Modifier.weight(1f)) { Text("🏅 הישגים") }
-                androidx.compose.material3.OutlinedButton(onClick = onRecords, modifier = Modifier.weight(1f)) { Text("⭐ שיאים") }
+                androidx.compose.material3.OutlinedButton(onClick = onYear, modifier = Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp)) { Text("🎉 השנה", maxLines = 1) }
+                androidx.compose.material3.OutlinedButton(onClick = onBadges, modifier = Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp)) { Text("🏅 הישגים", maxLines = 1) }
+                androidx.compose.material3.OutlinedButton(onClick = onRecords, modifier = Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp)) { Text("⭐ שיאים", maxLines = 1) }
             }
             if (reports.weeklyGoalKm > 0) {
                 val (from, to) = com.example.walkrun.data.Week.currentRange()
