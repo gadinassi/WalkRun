@@ -1,54 +1,72 @@
 package com.example.walkrun.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.DateRange
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.runtime.remember
-import androidx.compose.ui.graphics.StrokeCap
-import com.example.walkrun.data.ReportSettings
-import com.example.walkrun.data.TrainingSettings
-import com.example.walkrun.data.TrainingPlan
-import androidx.compose.material3.TextButton
-import com.example.walkrun.data.Week
-import java.util.Locale
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.walkrun.WalkRunApp
+import com.example.walkrun.data.Analysis
+import com.example.walkrun.data.ReportSettings
+import com.example.walkrun.data.TrainingPlan
+import com.example.walkrun.data.UserProfile
+import com.example.walkrun.data.Week
 import com.example.walkrun.data.WorkoutEntity
 import com.example.walkrun.data.WorkoutType
+import com.example.walkrun.data.WorkoutWizard
+import com.example.walkrun.tracking.HrZones
 import com.example.walkrun.tracking.TrackingStatus
 import com.example.walkrun.tracking.TrackingStore
 import com.example.walkrun.util.Format
+import java.time.LocalDate
+import java.time.LocalTime
+import java.util.Locale
 
+/** The colors of the "today" card: the light sky and track blue of the app icon. */
+@Composable
+private fun todayColors(): Pair<Color, Color> =
+    if (LocalDarkTheme.current) Color(0xFF1C3550) to Color(0xFFD6E9F6) else Color(0xFFE3F1FA) to Color(0xFF0D2A4A)
+
+/**
+ * Home: a greeting, the "today" card with the start button, the next workout, four shortcuts,
+ * and the last three workouts. Goals by month, records and shoes live in their own screens.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
@@ -63,182 +81,224 @@ fun HomeScreen(
     onRoutes: () -> Unit,
     onWizard: () -> Unit = {},
     onProgram: () -> Unit = {},
-    onBadges: () -> Unit = {}
+    onBadges: () -> Unit = {},
+    onHistory: () -> Unit = {}
 ) {
     val reports by app.settings.reports.collectAsStateWithLifecycle(initialValue = ReportSettings())
-    val training by app.settings.training.collectAsStateWithLifecycle(initialValue = TrainingSettings())
-    val shoes by app.workouts.shoes.collectAsStateWithLifecycle(initialValue = emptyList())
-    val shoeTotals by app.workouts.shoeTotals.collectAsStateWithLifecycle(initialValue = emptyMap())
-    val currentShoe by app.settings.currentShoe.collectAsStateWithLifecycle(initialValue = 0L)
-    val planActive by app.settings.planActive.collectAsStateWithLifecycle(initialValue = false)
-    val planDone by app.settings.planDone.collectAsStateWithLifecycle(initialValue = emptySet())
     val workouts by app.workouts.all.collectAsStateWithLifecycle(initialValue = emptyList())
     val account by app.settings.account.collectAsStateWithLifecycle(initialValue = null)
     val configured by app.settings.profileConfigured.collectAsStateWithLifecycle(initialValue = true)
     val tracking by TrackingStore.state.collectAsStateWithLifecycle()
     val start = rememberWorkoutStarter(onRecording)
+    val steps = rememberStepsToday(app)
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(account?.name?.let { "שלום, $it" } ?: "הליכה וריצה") },
-                actions = {
-                    IconButton(onClick = onStats) {
-                        Icon(Icons.Filled.DateRange, contentDescription = "לוח שנה וסטטיסטיקה")
-                    }
-                    IconButton(onClick = onRecords) {
-                        Icon(Icons.Filled.Star, contentDescription = "שיאים אישיים")
-                    }
-                    IconButton(onClick = onSettings) {
-                        Icon(Icons.Filled.Settings, contentDescription = "הגדרות")
-                    }
-                }
-            )
-        }
-    ) { padding ->
-        LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            if (!configured) {
-                item {
-                    Card(
-                        onClick = onSettings,
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)
-                    ) {
-                        Text(
-                            "הזן גובה, משקל, תאריך לידה ומין בהגדרות. בלי הנתונים האלה החישוב משתמש בערכי ברירת מחדל.",
-                            modifier = Modifier.padding(12.dp)
-                        )
-                    }
-                }
-            }
-            item {
-                if (tracking.status != TrackingStatus.IDLE) {
-                    Button(onClick = onRecording, modifier = Modifier.fillMaxWidth().height(56.dp)) {
-                        Text("חזרה לאימון הפעיל")
-                    }
-                } else {
-                    // One start button. Walk or run is set later from the pace.
-                    Column(
-                        Modifier.fillMaxWidth().padding(vertical = 16.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        RoundIconButton(
-                            glyph = Glyph.PLAY,
-                            color = StartGreen,
-                            size = 128.dp,
-                            description = "התחלת אימון"
-                        ) { start(WorkoutType.WALK, null, null) }
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            "הליכה או ריצה נקבעות אוטומטית לפי הקצב",
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                        if (training.intervals) {
-                            fun t(s: Int) = "${s / 60}:${(s % 60).toString().padStart(2, '0')}"
-                            Text(
-                                if (training.intervalsByTime) {
-                                    com.example.walkrun.tracking.IntervalPlanner.plan(
-                                        training.totalMin * 60, training.workSec, training.warmupSec, training.cooldownSec
-                                    )?.let { p ->
-                                        "אינטרוולים ${training.totalMin} דק': ${p.repeats} × ריצה ${t(p.workSec)} / הליכה ${t(p.restSec)}"
-                                    } ?: "אינטרוולים: הזמן קצר מדי"
-                                } else "אינטרוולים: חימום 5:00, ${training.repeats} × ריצה ${t(training.workSec)} / הליכה ${t(training.restSec)}",
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                    }
-                }
-            }
-            // Training plan: the next session with a start button, or a link to the plan.
-            item {
-                val next = TrainingPlan.next(planDone)
-                if (planActive && next != null) {
-                    Card(onClick = onPlan, modifier = Modifier.fillMaxWidth()) {
-                        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text("📋 תוכנית: שבוע ${next.week}, אימון ${next.day}", fontWeight = FontWeight.Bold)
-                                Text(next.description, style = MaterialTheme.typography.bodySmall)
-                            }
-                            RoundIconButton(
-                                glyph = Glyph.PLAY, color = StartGreen, size = 48.dp,
-                                description = "התחלת האימון בתוכנית",
-                                enabled = tracking.status == TrackingStatus.IDLE
-                            ) { start(WorkoutType.RUN, null, next.key) }
-                        }
-                    }
-                } else {
-                    TextButton(onClick = onPlan) {
-                        Text(if (planActive) "📋 התוכנית הושלמה ›" else "📋 תוכנית אימונים: ${TrainingPlan.NAME} ›")
-                    }
-                }
-            }
-            item { StepsCard(app) }
-            item { ProgramHomeCard(app, onOpen = onProgram, onRecording = onRecording) }
-            item { TextButton(onClick = onWizard) { Text("✨ אשף אימון מותאם אישית ›") } }
-            item { TextButton(onClick = onBadges) { Text("🏅 הישגים ›") } }
-            item { TextButton(onClick = onRoutes) { Text("🗺️ מסלולים מתוכננים וניווט ›") } }
-            if (reports.weeklyGoalKm > 0) {
-                item {
-                    val (from, to) = remember(workouts) { Week.currentRange() }
-                    GoalCard("🎯 יעד שבועי", "השבוע", workouts.filter { it.startTime in from until to }, reports.weeklyGoalKm, Week.daysLeft(), "סוף השבוע")
-                }
-            }
-            if (reports.monthlyGoalKm > 0) {
-                item {
-                    val (from, to) = remember(workouts) { Week.monthRange() }
-                    GoalCard("📅 יעד חודשי", "החודש", workouts.filter { it.startTime in from until to }, reports.monthlyGoalKm, Week.monthDaysLeft(), "סוף החודש")
-                }
-            }
-            // The current shoes, when the user tracks shoes.
-            shoes.firstOrNull { it.id == currentShoe && !it.retired }?.let { s ->
-                item {
-                    val used = com.example.walkrun.data.ShoeWear.used(shoeTotals[s.id] ?: 0.0, s.limitKm)
-                    Card(onClick = onShoes, modifier = Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("👟 ${s.name}", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                                Text(String.format(Locale.US, "%.0f / %.0f ק\"מ", (shoeTotals[s.id] ?: 0.0) / 1000, s.limitKm))
-                            }
-                            LinearProgressIndicator(
-                                progress = { used.toFloat().coerceIn(0f, 1f) },
-                                modifier = Modifier.fillMaxWidth().height(8.dp),
-                                color = wearColor(used),
-                                strokeCap = StrokeCap.Round,
-                                drawStopIndicator = {}
-                            )
-                            if (used >= 1.0) Text("הגיע הזמן להחליף נעליים.", color = StopRed, style = MaterialTheme.typography.bodySmall)
-                        }
-                    }
-                }
-            }
-            item { Text("היסטוריה", style = MaterialTheme.typography.titleMedium) }
-            if (workouts.isEmpty()) {
-                item { Text("אין פעילויות שמורות.") }
-            }
-            items(workouts, key = { it.id }) { w ->
-                WorkoutRow(
-                    w = w,
-                    // A new run of this route, with live comparison to this workout.
-                    // Only when no workout is active, and the route is long enough to compare.
-                    onRepeat = if (tracking.status == TrackingStatus.IDLE && w.distanceM >= MIN_REPEAT_M) {
-                        { start(WorkoutType.from(w.type), w.id, null) }
-                    } else null,
-                    onClick = { onOpenWorkout(w.id) }
+    Column(
+        Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        // Greeting and settings.
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(greeting(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.outline)
+                Text(
+                    account?.name?.substringBefore(' ')?.takeIf { it.isNotBlank() } ?: "WalkRun",
+                    style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold
                 )
+            }
+            IconButton(onClick = onSettings) { Icon(Icons.Filled.Settings, contentDescription = "הגדרות") }
+        }
+
+        if (!configured) {
+            Card(onClick = onSettings, modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
+                Text("הזן גובה, משקל, תאריך לידה ומין בהגדרות, לחישוב מדויק.", modifier = Modifier.padding(12.dp))
+            }
+        }
+
+        TodayCard(
+            steps = steps,
+            weekKm = Week.currentRange().let { (from, to) -> workouts.filter { it.startTime in from until to }.sumOf { it.distanceM } / 1000 },
+            weekGoalKm = reports.weeklyGoalKm,
+            active = tracking.status != TrackingStatus.IDLE,
+            onStart = { start(WorkoutType.WALK, null, null) },
+            onResume = onRecording
+        )
+
+        NextWorkoutCard(app, onProgram = onProgram, onPlan = onPlan, onWizard = onWizard, start = start,
+            idle = tracking.status == TrackingStatus.IDLE)
+
+        Row(Modifier.fillMaxWidth()) {
+            Shortcut("✨", "אשף", Modifier.weight(1f), onWizard)
+            Shortcut("🗺️", "מסלולים", Modifier.weight(1f), onRoutes)
+            Shortcut("📊", "סטטיסטיקה", Modifier.weight(1f), onStats)
+            Shortcut("🏅", "הישגים", Modifier.weight(1f), onBadges)
+        }
+
+        // The last three workouts.
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("אחרונים", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            if (workouts.size > 3) TextButton(onClick = onHistory) { Text("הכל") }
+        }
+        if (workouts.isEmpty()) {
+            Text("עוד אין אימונים. לחיצה על ▶ מתחילה את הראשון.", color = MaterialTheme.colorScheme.outline)
+        }
+        Column {
+            workouts.take(3).forEachIndexed { i, w ->
+                if (i > 0) HorizontalDivider()
+                CompactWorkoutRow(w) { onOpenWorkout(w.id) }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+    }
+}
+
+private fun greeting(): String = when (LocalTime.now().hour) {
+    in 5..11 -> "בוקר טוב"
+    in 12..16 -> "צהריים טובים"
+    in 17..21 -> "ערב טוב"
+    else -> "לילה טוב"
+}
+
+/** Steps (or the week's distance when there is no step goal), and the start button. */
+@Composable
+private fun TodayCard(
+    steps: StepsToday, weekKm: Double, weekGoalKm: Double,
+    active: Boolean, onStart: () -> Unit, onResume: () -> Unit
+) {
+    val (bg, fg) = todayColors()
+    Surface(color = bg, contentColor = fg, shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("היום", style = MaterialTheme.typography.labelLarge)
+                if (steps.goal > 0) {
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        Text(String.format(Locale.US, "%,d", steps.steps), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                        Text(String.format(Locale.US, " / %,d צעדים", steps.goal), style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.padding(bottom = 4.dp))
+                    }
+                    Bar((steps.steps / steps.goal.toFloat()), if (steps.steps >= steps.goal) StartGreen else fg)
+                } else {
+                    Text(String.format(Locale.US, "%.1f ק\"מ השבוע", weekKm), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                }
+                if (weekGoalKm > 0) {
+                    Text(String.format(Locale.US, "השבוע %.1f מתוך %.0f ק\"מ", weekKm, weekGoalKm), style = MaterialTheme.typography.bodySmall)
+                }
+                if (steps.goal > 0 && steps.canAsk) {
+                    Text("רק צעדים מאימונים · חיבור לספירת כל היום", style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Bold, modifier = Modifier.clickable { steps.askAccess() })
+                }
+            }
+            Spacer(Modifier.width(14.dp))
+            if (active) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    RoundIconButton(glyph = Glyph.PLAY, color = DarkBlue, size = 76.dp, description = "חזרה לאימון הפעיל", onClick = onResume)
+                    Text("אימון פעיל", style = MaterialTheme.typography.labelSmall)
+                }
+            } else {
+                RoundIconButton(glyph = Glyph.PLAY, color = StartGreen, size = 76.dp, description = "התחלת אימון", onClick = onStart)
             }
         }
     }
 }
 
+@Composable
+private fun Bar(progress: Float, color: Color) {
+    LinearProgressIndicator(
+        progress = { progress.coerceIn(0f, 1f) },
+        color = color,
+        trackColor = MaterialTheme.colorScheme.surface,
+        modifier = Modifier.fillMaxWidth().height(6.dp),
+        strokeCap = StrokeCap.Round,
+        drawStopIndicator = {}
+    )
+}
+
+/** One card: the next workout of the wizard program, else of the 0-to-5 km plan, else an invitation to the wizard. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun NextWorkoutCard(
+    app: WalkRunApp, onProgram: () -> Unit, onPlan: () -> Unit, onWizard: () -> Unit,
+    start: (WorkoutType, Long?, String?) -> Unit, idle: Boolean
+) {
+    val program by app.settings.wizardProgram.collectAsStateWithLifecycle(initialValue = null)
+    val wizDone by app.settings.wizardDone.collectAsStateWithLifecycle(initialValue = emptySet())
+    val planActive by app.settings.planActive.collectAsStateWithLifecycle(initialValue = false)
+    val planDone by app.settings.planDone.collectAsStateWithLifecycle(initialValue = emptySet())
+    val workouts by app.workouts.all.collectAsStateWithLifecycle(initialValue = emptyList())
+    val profile by app.settings.profile.collectAsStateWithLifecycle(initialValue = UserProfile())
+
+    val p = program
+    val programNext = p?.next(wizDone)
+    val planNext = if (planActive) TrainingPlan.next(planDone) else null
+    val (title, line, onOpen, onGo) = when {
+        p != null && programNext != null -> {
+            val w = p.session(programNext, WorkoutWizard.level(workouts, HrZones.maxHr(profile.age)), profile)
+            Quad("האימון הבא · ${w.sessionTitle}, אימון ${programNext.substringAfter('-')}", w.main, onProgram) { start(w.type, null, w.key) }
+        }
+        planNext != null -> Quad("האימון הבא · שבוע ${planNext.week}, אימון ${planNext.day}", planNext.description, onPlan) {
+            start(WorkoutType.RUN, null, planNext.key)
+        }
+        else -> Quad("אין תוכנית פעילה", "בנה אימון או תוכנית מותאמים אישית", onWizard, null)
+    }
+    Card(onClick = onOpen, modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+        Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("📅", style = MaterialTheme.typography.titleLarge)
+            Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+                Text(title, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
+                Text(line, fontWeight = FontWeight.Bold)
+            }
+            if (onGo != null) {
+                RoundIconButton(glyph = Glyph.PLAY, color = StartGreen, size = 44.dp, description = "התחלת האימון הבא", enabled = idle, onClick = onGo)
+            } else Text("›", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.outline)
+        }
+    }
+}
+
+private data class Quad(val title: String, val line: String, val open: () -> Unit, val go: (() -> Unit)?)
+
+@Composable
+private fun Shortcut(icon: String, label: String, modifier: Modifier, onClick: () -> Unit) {
+    Column(modifier.clip(RoundedCornerShape(14.dp)).clickable(onClick = onClick).padding(vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.size(52.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
+            contentAlignment = Alignment.Center) {
+            Text(icon, style = MaterialTheme.typography.titleLarge)
+        }
+        Text(label, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp))
+    }
+}
+
+/** A thin row: type, distance and time, when and pace, and the trend. */
+@Composable
+private fun CompactWorkoutRow(w: WorkoutEntity, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(if (WorkoutType.from(w.type) == WorkoutType.RUN) "🏃" else "🚶", style = MaterialTheme.typography.titleMedium)
+        Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+            Text("${Format.km(w.distanceM)} ק\"מ · ${Format.duration(w.durationMs)}", fontWeight = FontWeight.Bold, maxLines = 1)
+            Text("${whenText(w.startTime)} · קצב ${Format.pace(Format.avgPace(w.durationMs, w.distanceM))}",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
+        }
+        TrendBadge(w.trend)
+    }
+}
+
+/** "היום 08:17", "אתמול 08:48", or "28/11 19:23". */
+private fun whenText(ms: Long): String {
+    val d = Analysis.day(ms)
+    val time = Format.date(ms).substringAfter(' ')
+    val today = LocalDate.now()
+    return when (d) {
+        today -> "היום $time"
+        today.minusDays(1) -> "אתמול $time"
+        else -> "${d.dayOfMonth}/${d.monthValue} $time"
+    }
+}
+
 /** Progress toward a distance goal. [inPeriod]: the workouts of this week or this month. */
 @Composable
-private fun GoalCard(
+internal fun GoalCard(
     title: String,
     periodName: String,
     inPeriod: List<WorkoutEntity>,
@@ -253,10 +313,7 @@ private fun GoalCard(
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(title, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                Text(
-                    String.format(Locale.US, "%.1f / %.1f ק\"מ", doneKm, goalKm),
-                    style = MaterialTheme.typography.titleMedium
-                )
+                Text(String.format(Locale.US, "%.1f / %.1f ק\"מ", doneKm, goalKm), style = MaterialTheme.typography.titleMedium)
             }
             LinearProgressIndicator(
                 progress = { progress },
@@ -269,7 +326,6 @@ private fun GoalCard(
                 if (reached) "כל הכבוד! היעד הושג $periodName."
                 else String.format(Locale.US, "נותרו %.1f ק\"מ · ", goalKm - doneKm) +
                     (if (daysLeft == 1) "היום האחרון" else "$daysLeft ימים עד $endName") +
-                    // The distance per day that is still needed, from today.
                     String.format(Locale.US, " · %.1f ק\"מ ליום", (goalKm - doneKm) / daysLeft),
                 style = MaterialTheme.typography.bodySmall
             )
@@ -278,17 +334,16 @@ private fun GoalCard(
 }
 
 /** Shorter workouts have too few points for a useful route comparison. */
-private const val MIN_REPEAT_M = 100.0
+internal const val MIN_REPEAT_M = 100.0
 
+/** A full history row (History screen): title, date, distance, time, pace, and "repeat this route". */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun WorkoutRow(w: WorkoutEntity, onRepeat: (() -> Unit)?, onClick: () -> Unit) {
+internal fun WorkoutRow(w: WorkoutEntity, onRepeat: (() -> Unit)?, onClick: () -> Unit) {
     Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                w.title?.let {
-                    Text(it, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                }
+                w.title?.let { Text(it, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         "${WorkoutType.from(w.type).label} · ${Format.date(w.startTime)}",
@@ -299,20 +354,13 @@ private fun WorkoutRow(w: WorkoutEntity, onRepeat: (() -> Unit)?, onClick: () ->
                     TrendBadge(w.trend)
                 }
                 val route = if (w.routeId != null) " · מסלול חוזר" else ""
-                Text(
-                    "${Format.km(w.distanceM)} ק\"מ · ${Format.duration(w.durationMs)} · " +
-                        "קצב ${Format.pace(Format.avgPace(w.durationMs, w.distanceM))}$route"
-                )
+                Text("${Format.km(w.distanceM)} ק\"מ · ${Format.duration(w.durationMs)} · " +
+                    "קצב ${Format.pace(Format.avgPace(w.durationMs, w.distanceM))}$route")
             }
             if (onRepeat != null) {
                 Spacer(Modifier.width(12.dp))
-                RoundIconButton(
-                    glyph = Glyph.PLAY,
-                    color = StartGreen,
-                    size = 48.dp,
-                    description = "מסלול חדש בהשוואה לפעילות הזו",
-                    onClick = onRepeat
-                )
+                RoundIconButton(glyph = Glyph.PLAY, color = StartGreen, size = 48.dp,
+                    description = "מסלול חדש בהשוואה לפעילות הזו", onClick = onRepeat)
             }
         }
     }

@@ -47,7 +47,7 @@ private val WEEKDAYS = listOf("א׳", "ב׳", "ג׳", "ד׳", "ה׳", "ו׳", "�
 /** Calendar of workout days, streaks, and the monthly trend. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun StatsScreen(app: WalkRunApp, onBack: () -> Unit, onYear: () -> Unit = {}, onBadges: () -> Unit = {}) {
+fun StatsScreen(app: WalkRunApp, onBack: () -> Unit, onYear: () -> Unit = {}, onBadges: () -> Unit = {}, onRecords: () -> Unit = {}) {
     val workouts by app.workouts.all.collectAsStateWithLifecycle(initialValue = emptyList())
     val reports by app.settings.reports.collectAsStateWithLifecycle(initialValue = ReportSettings())
     var month by remember { mutableStateOf(YearMonth.now()) }
@@ -76,6 +76,17 @@ fun StatsScreen(app: WalkRunApp, onBack: () -> Unit, onYear: () -> Unit = {}, on
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 androidx.compose.material3.OutlinedButton(onClick = onYear, modifier = Modifier.weight(1f)) { Text("🎉 השנה שלך") }
                 androidx.compose.material3.OutlinedButton(onClick = onBadges, modifier = Modifier.weight(1f)) { Text("🏅 הישגים") }
+                androidx.compose.material3.OutlinedButton(onClick = onRecords, modifier = Modifier.weight(1f)) { Text("⭐ שיאים") }
+            }
+            if (reports.weeklyGoalKm > 0) {
+                val (from, to) = com.example.walkrun.data.Week.currentRange()
+                GoalCard("🎯 יעד שבועי", "השבוע", workouts.filter { it.startTime in from until to }, reports.weeklyGoalKm,
+                    com.example.walkrun.data.Week.daysLeft(), "סוף השבוע")
+            }
+            if (reports.monthlyGoalKm > 0) {
+                val (from, to) = com.example.walkrun.data.Week.monthRange()
+                GoalCard("📅 יעד חודשי", "החודש", workouts.filter { it.startTime in from until to }, reports.monthlyGoalKm,
+                    com.example.walkrun.data.Week.monthDaysLeft(), "סוף החודש")
             }
             TrainingLoadCard(app, workouts)
             AiCoachCard(app, workouts)
