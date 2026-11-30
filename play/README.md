@@ -74,7 +74,7 @@ Your data stays on your device. Health data is never shared.
 
 **App access:** All functionality is available without special access. Sign-in is optional ("המשך בלי חשבון" on the first screen).
 
-**Ads:** Yes, the app contains ads (one app-open ad, Google AdMob).
+**Ads:** Yes, the app contains ads (one app-open ad, Google AdMob, from day 20 after install).
 
 **Content rating (IARC):** Category "All other app types" / utility-fitness. No violence, sexuality, language, drugs, gambling. Users do not interact or share content with each other (WhatsApp share is the user's own action through the share sheet). Shares location? → **No** (location is not shared with other users). Expected rating: Everyone / 3+.
 

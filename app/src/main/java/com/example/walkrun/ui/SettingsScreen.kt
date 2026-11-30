@@ -268,10 +268,12 @@ fun SettingsScreen(app: WalkRunApp, onBack: () -> Unit, onSignedOut: () -> Unit,
                         SettingsSection.DISPLAY -> display.theme.label + if (display.keepScreenOn) " · מסך דלוק באימון" else ""
                         SettingsSection.ACCOUNT -> account?.takeIf { it != Account.GUEST }?.email ?: "לא מחובר"
                         SettingsSection.FEEDBACK -> "רעיון, תקלה או מחמאה – נשמח לשמוע"
+                        SettingsSection.SHARE -> "המלצה לחברים ב-WhatsApp, במייל או בכל אפליקציה"
                         SettingsSection.ABOUT -> "גרסה ${com.example.walkrun.BuildConfig.VERSION_NAME}"
                     }
                 },
-                onOpen = { section = it }
+                // Share opens the share sheet directly; the other topics open their page.
+                onOpen = { if (it == SettingsSection.SHARE) ShareApp.share(context) else section = it }
             )
             return@Scaffold
         }
@@ -767,6 +769,7 @@ enum class SettingsSection(val icon: String, val title: String, val savable: Boo
     DISPLAY("🎨", "תצוגה", false),
     ACCOUNT("🔑", "חשבון", false),
     FEEDBACK("💬", "הצעות לשיפור והערות", false),
+    SHARE("📤", "שיתוף האפליקציה", false),
     ABOUT("ℹ️", "אודות", false)
 }
 

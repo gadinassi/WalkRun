@@ -21,6 +21,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 /**
  * One Google ad when the app is opened (app open ad).
  *
+ * - No ads (and no consent form) in the first [FREE_DAYS] days after the app is installed.
  * - First the Google consent form, only where the law asks for one (EU, UK...).
  * - Not during a workout, not when the app is opened by the widget ▶ to start one.
  * - At most once in [MIN_GAP_MS], so going back and forth does not show it again and again.
@@ -29,6 +30,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 object StartAd {
     private const val TAG = "StartAd"
     private const val MIN_GAP_MS = 30 * 60_000L
+    /** Days after the first install without ads. An update does not restart them; a new install does. */
+    const val FREE_DAYS = 20
     private const val LOAD_TIMEOUT_MS = 4_000L
     private const val PREFS = "ads"
     private const val KEY_LAST = "last_shown"
@@ -53,11 +56,20 @@ object StartAd {
     private fun markShown(context: Context) =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putLong(KEY_LAST, System.currentTimeMillis()).apply()
 
+    /** True while the app is younger than [FREE_DAYS] days on this phone. */
+    fun inFreePeriod(context: Context, now: Long = System.currentTimeMillis()): Boolean {
+        val installed = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).firstInstallTime }
+            .getOrDefault(now)
+        return isFree(installed, now)
+    }
+
+    fun isFree(installedMs: Long, now: Long): Boolean = now - installedMs < FREE_DAYS * 24L * 3600_000L
+
     private fun workoutActive() = TrackingStore.state.value.status != TrackingStatus.IDLE
 
     /** Called once when the app is opened (not on screen rotation). [skip]: opened by the widget to start a workout. */
     fun onAppOpened(activity: Activity, skip: Boolean) {
-        if (skip || workoutActive() || !due(activity)) return
+        if (skip || workoutActive() || inFreePeriod(activity) || !due(activity)) return
         val info = consent(activity)
         info.requestConsentInfoUpdate(
             activity, ConsentRequestParameters.Builder().build(),

@@ -82,3 +82,13 @@ class MetWeatherTest {
         assertEquals(37.0, w.apparent(32.0, 60.0, 1.0), 1.0)
     }
 }
+
+class AdFreePeriodTest {
+    @Test
+    fun noAdsInTheFirst20Days() {
+        val day = 24L * 3600_000
+        val installed = 1_800_000_000_000L
+        assertTrue(com.example.walkrun.ads.StartAd.isFree(installed, installed + 19 * day + 23 * 3600_000))
+        assertTrue(!com.example.walkrun.ads.StartAd.isFree(installed, installed + 20 * day))
+    }
+}
