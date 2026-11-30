@@ -37,6 +37,18 @@ class Intervals(
     /** End of the whole program, cool-down included. */
     val endMs: Long get() = totalMs + cooldownMs
 
+    /**
+     * When [p] is the walk right after a run (rest or cool-down), how long ago it started on the
+     * program clock. Null for any other phase. Used to keep the run going while the user still runs:
+     * the walk then starts when the running stops, not when the run time ends.
+     */
+    fun walkAfterRunStartedAgo(p: Phase): Long? {
+        val left = p.remainingMs ?: return null
+        if (p.work || p.warmup) return null
+        val length = if (p.cooldown) cooldownMs else restMs
+        return length - left
+    }
+
     fun at(elapsedMs: Long): Phase {
         val shift = if (warmupMs > 0) 1 else 0
         if (elapsedMs < warmupMs) return Phase(0, 0, false, warmupMs - elapsedMs, warmup = true)

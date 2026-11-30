@@ -57,7 +57,7 @@ fun RoundIconButton(
     }
 }
 
-private fun DrawScope.drawGlyph(glyph: Glyph, color: Color) {
+internal fun DrawScope.drawGlyph(glyph: Glyph, color: Color) {
     val w = size.width
     val h = size.height
     when (glyph) {

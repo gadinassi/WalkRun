@@ -88,6 +88,8 @@ class TrackingService : LifecycleService(), SensorEventListener {
         private const val PACE_WINDOW_MS = 30_000L
         /** 2.2 m/s = 7.9 km/h = pace 7:35 per km. Faster on average = run. */
         private const val RUN_SPEED_MPS = 2.2
+        /** A run is held at most this long after its time ends. */
+        private const val MAX_RUN_EXTEND_MS = 10 * 60_000L
         private const val AUTO_TYPE_MIN_M = 200.0
         private const val MIN_PACE_DISTANCE_M = 20.0
         /** No accepted movement for this long = the user stopped. */
@@ -172,6 +174,9 @@ class TrackingService : LifecycleService(), SensorEventListener {
     private var monthGoalM = 0.0
     private var monthDoneM = 0.0
     private var monthGoalAnnounced = false
+    /** Next week / month total (m) at which the goal is reminded: every 5 km of the week, every 10 km of the month. */
+    private var nextWeekRemindM = 0.0
+    private var nextMonthRemindM = 0.0
 
     // Training: auto-pause, pace alert, intervals
     private var training = TrainingSettings()
@@ -181,6 +186,13 @@ class TrackingService : LifecycleService(), SensorEventListener {
     private var intervals: Intervals? = null
     private var intervalPhase = -1
     private var intervalWarned = -1
+    /** The current interval phase is a run. */
+    private var intervalPhaseWork = false
+    /** Time the program clock is held back, because the user kept running after a run ended. */
+    private var intervalShiftMs = 0L
+    /** Held time in the current run, to stop holding after [MAX_RUN_EXTEND_MS]. */
+    private var runExtendedMs = 0L
+    private var runExtending = false
     private var kmSplitter = KmSplitter()
     /** The training plan session of this workout. Null = a free workout. */
     private var planSession: PlanSession? = null
@@ -277,6 +289,7 @@ class TrackingService : LifecycleService(), SensorEventListener {
         goalM = 0.0; weekDoneM = 0.0; goalAnnounced = false
         monthGoalM = 0.0; monthDoneM = 0.0; monthGoalAnnounced = false
         autoPaused = false; lastPaceAlert = 0L; intervals = null; intervalPhase = -1; intervalWarned = -1
+        intervalPhaseWork = false; intervalShiftMs = 0L; runExtendedMs = 0L; runExtending = false
         kmSplitter = KmSplitter()
         hrSum = 0; hrCount = 0; hrMax = 0
         HeartRateHub.clear()
@@ -363,6 +376,8 @@ class TrackingService : LifecycleService(), SensorEventListener {
             val (from, to) = Week.monthRange()
             monthDoneM = app.workouts.between(from, to).sumOf { it.distanceM }
         }
+        nextWeekRemindM = GoalReminder.next(weekDoneM, GoalReminder.WEEK_STEP_M)
+        nextMonthRemindM = GoalReminder.next(monthDoneM, GoalReminder.MONTH_STEP_M)
         if (requestedGhostId != null) {
             val ref = app.workouts.getWorkout(requestedGhostId)
             val refPoints = app.workouts.getPoints(requestedGhostId)
@@ -809,12 +824,35 @@ class TrackingService : LifecycleService(), SensorEventListener {
         voice.speak(text)
     }
 
+    /** The interval program clock: active time, minus the time a run was extended. */
+    private fun programMs(): Long = elapsedMs() - intervalShiftMs
+
+    /** Running now, from the recent pace (faster than the walk/run threshold). */
+    private fun runningNow(): Boolean =
+        recentPaceSecPerKm()?.let { it <= 1000.0 / RUN_SPEED_MPS } ?: false
+
     /** Announces each change of phase, and 5 seconds before it. */
     private fun checkIntervals() {
         val iv = intervals ?: return
-        val p = iv.at(elapsedMs())
+        val p = iv.at(programMs())
+        // The run time is over but the user still runs: keep the run, and start the walk when they slow down.
+        if (intervalPhaseWork && p.index == intervalPhase + 1 && runExtendedMs < MAX_RUN_EXTEND_MS && runningNow()) {
+            val ago = iv.walkAfterRunStartedAgo(p)
+            if (ago != null) {
+                intervalShiftMs += ago + 1
+                runExtendedMs += ago + 1
+                if (!runExtending) {
+                    runExtending = true
+                    voice.speak("ממשיך בריצה. ההליכה תתחיל כשתאט.")
+                }
+                return
+            }
+        }
         if (p.index != intervalPhase) {
             intervalPhase = p.index
+            intervalPhaseWork = p.work
+            runExtending = false
+            runExtendedMs = 0L
             val workMs = iv.workMs
             val restMs = iv.restMs
             voice.speak(
@@ -841,23 +879,41 @@ class TrackingService : LifecycleService(), SensorEventListener {
     /** Text for the workout screen, for example "ריצה · סבב 3/8 · 1:12". */
     private fun intervalLabel(): String? {
         val iv = intervals ?: return null
-        val p = iv.at(elapsedMs())
+        val p = iv.at(programMs())
+        if (runExtending && p.work) return "ריצה · ממשיך · סבב ${p.round}/${iv.repeats}"
         val left = p.remainingMs ?: return if (planSession != null) "שחרור: הליכה" else "אינטרוולים: הסתיים"
         if (p.warmup) return "חימום · הליכה · ${Format.duration(left + 999)}"
         if (p.cooldown) return "שחרור · הליכה · ${Format.duration(left + 999)}"
         return "${if (p.work) "ריצה" else "הליכה"} · סבב ${p.round}/${iv.repeats} · ${Format.duration(left + 999)}"
     }
 
-    /** One announcement when this workout brings the week to the goal. */
+    /**
+     * One announcement when this workout brings the week (or month) to the goal, and a reminder of
+     * the goal every 5 km of the week and every 10 km of the month.
+     */
     private fun checkWeeklyGoal() {
-        if (goalM > 0 && !goalAnnounced && weekDoneM < goalM && weekDoneM + distanceM >= goalM) {
-            goalAnnounced = true
-            voice.speak("כל הכבוד! הגעת ליעד השבועי של ${Format.kmSpeech(goalM)} קילומטר.")
+        val parts = mutableListOf<String>()
+        val week = weekDoneM + distanceM
+        val month = monthDoneM + distanceM
+        var weekReached = false
+        var monthReached = false
+        if (goalM > 0 && !goalAnnounced && weekDoneM < goalM && week >= goalM) {
+            goalAnnounced = true; weekReached = true
+            parts += "כל הכבוד! הגעת ליעד השבועי של ${Format.kmSpeech(goalM)} קילומטר."
         }
-        if (monthGoalM > 0 && !monthGoalAnnounced && monthDoneM < monthGoalM && monthDoneM + distanceM >= monthGoalM) {
-            monthGoalAnnounced = true
-            voice.speak("כל הכבוד! הגעת ליעד החודשי של ${Format.kmSpeech(monthGoalM)} קילומטר.")
+        if (monthGoalM > 0 && !monthGoalAnnounced && monthDoneM < monthGoalM && month >= monthGoalM) {
+            monthGoalAnnounced = true; monthReached = true
+            parts += "כל הכבוד! הגעת ליעד החודשי של ${Format.kmSpeech(monthGoalM)} קילומטר."
         }
+        if (goalM > 0 && week >= nextWeekRemindM) {
+            nextWeekRemindM = GoalReminder.next(week, GoalReminder.WEEK_STEP_M)
+            if (!weekReached) parts += GoalReminder.text("השבועי", "השבוע", week, goalM)
+        }
+        if (monthGoalM > 0 && month >= nextMonthRemindM) {
+            nextMonthRemindM = GoalReminder.next(month, GoalReminder.MONTH_STEP_M)
+            if (!monthReached) parts += GoalReminder.text("החודשי", "החודש", month, monthGoalM)
+        }
+        if (parts.isNotEmpty()) voice.speak(parts.joinToString(" "))
     }
 
     private fun checkTimeAnnouncement() {

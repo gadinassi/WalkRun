@@ -74,6 +74,7 @@ fun StatsScreen(app: WalkRunApp, onBack: () -> Unit) {
             }
 
             TrainingLoadCard(app, workouts)
+            AiCoachCard(app, workouts)
 
             val byDay = Analysis.kmByDay(workouts)
             Card(Modifier.fillMaxWidth()) {

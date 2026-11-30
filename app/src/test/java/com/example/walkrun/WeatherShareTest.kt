@@ -92,3 +92,45 @@ class AdFreePeriodTest {
         assertTrue(!com.example.walkrun.ads.StartAd.isFree(installed, installed + 20 * day))
     }
 }
+
+class GoalsIntervalsAiTest {
+    @Test
+    fun goalRemindersEvery5And10Km() {
+        val g = com.example.walkrun.tracking.GoalReminder
+        assertEquals(5000.0, g.next(0.0, g.WEEK_STEP_M), 0.1)
+        assertEquals(15000.0, g.next(12300.0, g.WEEK_STEP_M), 0.1)
+        assertEquals(20000.0, g.next(10000.0, g.MONTH_STEP_M), 0.1)
+        assertEquals("היעד השבועי: השבוע עשית 10 קילומטר מתוך 20. ", g.text("השבועי", "השבוע", 10000.0, 20000.0).substringBefore("נותרו"))
+    }
+
+    @Test
+    fun walkAfterRunCanBeHeld() {
+        // 1 min warm-up, 2 × (30 s run / 60 s walk), 60 s cool-down.
+        val iv = com.example.walkrun.tracking.Intervals(30_000, 60_000, 2, 60_000, 60_000)
+        // 10 s into the first walk.
+        val walk = iv.at(60_000 + 30_000 + 10_000)
+        assertTrue(!walk.work)
+        assertEquals(10_000L, iv.walkAfterRunStartedAgo(walk))
+        // Holding the clock back by that much gives the run again, with the full walk still ahead.
+        assertTrue(iv.at(60_000 + 30_000 + 10_000 - 10_001).work)
+        assertEquals(60_000L, iv.at(60_000 + 30_000).remainingMs)
+        // The cool-down after the last run counts too; the warm-up and a run do not.
+        assertEquals(5_000L, iv.walkAfterRunStartedAgo(iv.at(iv.totalMs + 5_000)))
+        assertNull(iv.walkAfterRunStartedAgo(iv.at(10_000)))
+        assertNull(iv.walkAfterRunStartedAgo(iv.at(60_000 + 1_000)))
+    }
+
+    @Test
+    fun aiPromptHidesWhatTheUserTurnedOff() {
+        val w = TestData.workout().copy(avgHr = 128, startTime = System.currentTimeMillis() - 3_600_000)
+        val p = com.example.walkrun.data.UserProfile(heightCm = 170, weightKg = 77.8)
+        val all = com.example.walkrun.report.AiCoach.prompt(listOf(w), p, com.example.walkrun.data.ReportSettings(weeklyGoalKm = 20.0),
+            com.example.walkrun.data.TrainingSettings(), com.example.walkrun.report.AiCoach.Options(true, true))
+        assertTrue(all, all.contains("גובה 170"))
+        assertTrue(all.contains("דופק ממוצע 128"))
+        assertTrue(all.contains("יעד שבועי 20.0"))
+        val none = com.example.walkrun.report.AiCoach.prompt(listOf(w), p, com.example.walkrun.data.ReportSettings(),
+            com.example.walkrun.data.TrainingSettings(), com.example.walkrun.report.AiCoach.Options(false, false))
+        assertTrue(!none.contains("גובה") && !none.contains("דופק ממוצע"))
+    }
+}
