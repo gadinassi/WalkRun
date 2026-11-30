@@ -10,7 +10,10 @@ class Intervals(
     val restMs: Long,
     val repeats: Int,
     val warmupMs: Long = 0,
-    val cooldownMs: Long = 0
+    val cooldownMs: Long = 0,
+    /** Spoken and shown names of the work and the rest ("ריצה" / "הליכה" unless the wizard chose others). */
+    val workName: String = "ריצה",
+    val restName: String = "הליכה"
 ) {
 
     /**
@@ -24,7 +27,7 @@ class Intervals(
 
     /** Every interval workout starts with at least [MIN_WARMUP_MS] of walking (the user's rule). */
     fun withMinWarmup(): Intervals =
-        if (warmupMs >= MIN_WARMUP_MS) this else Intervals(workMs, restMs, repeats, MIN_WARMUP_MS, cooldownMs)
+        if (warmupMs >= MIN_WARMUP_MS) this else Intervals(workMs, restMs, repeats, MIN_WARMUP_MS, cooldownMs, workName, restName)
 
     companion object {
         const val MIN_WARMUP_SEC = 300

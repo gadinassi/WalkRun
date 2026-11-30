@@ -40,7 +40,9 @@ data class TrackingSnapshot(
     /** Part of the followed route done, 0..1 (repeated workout or planned route). Null = no route. */
     val routeProgress: Float? = null,
     /** Steps per minute now, from the step sensor. Null = no sensor. */
-    val cadence: Int? = null
+    val cadence: Int? = null,
+    /** The interval phase now is the effort (run / fast part), for the label color. */
+    val intervalWork: Boolean = false
 )
 
 /** Shared state between TrackingService and the UI. */

@@ -106,7 +106,8 @@ fun AppNav(app: WalkRunApp) {
                 onStats = { nav.navigate("stats") },
                 onShoes = { nav.navigate("shoes") },
                 onPlan = { nav.navigate("plan") },
-                onRoutes = { nav.navigate("routes") }
+                onRoutes = { nav.navigate("routes") },
+                onWizard = { nav.navigate("wizard") }
             )
         }
         composable("stats") {
@@ -157,6 +158,9 @@ fun AppNav(app: WalkRunApp) {
         }
         composable("route_new") {
             RoutePlannerScreen(app, onBack = { nav.popBackStack() })
+        }
+        composable("wizard") {
+            WizardScreen(app, onBack = { nav.popBackStack() }, onRecording = { nav.navigate("record") { launchSingleTop = true } })
         }
         composable("plan") {
             PlanScreen(app, onBack = { nav.popBackStack() }, onRecording = { nav.navigate("record") { launchSingleTop = true } })

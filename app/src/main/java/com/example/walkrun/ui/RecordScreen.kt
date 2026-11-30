@@ -80,7 +80,7 @@ fun RecordScreen(keepScreenOn: Boolean, onBack: () -> Unit) {
                     it,
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
-                    color = if (it.startsWith("ריצה")) StopRed else StartGreen
+                    color = if (s.intervalWork) StopRed else StartGreen
                 )
             }
             Text(

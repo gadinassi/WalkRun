@@ -1,0 +1,229 @@
+package com.example.walkrun.data
+
+import com.example.walkrun.tracking.HrZones
+import com.example.walkrun.tracking.Intervals
+import com.example.walkrun.tracking.Metrics
+import com.example.walkrun.util.TimeText
+import kotlin.math.roundToInt
+
+/** The goals the wizard offers, after the time is chosen. */
+enum class WizardGoal(val icon: String, val label: String, val about: String) {
+    BURN("🔥", "שריפת קלוריות", "זמן ארוך באזור דופק 2–3, עם האצות קצרות"),
+    FITNESS("❤️", "שיפור כושר אירובי", "קטעים מאומצים באזור 3–4 ומנוחה פעילה"),
+    SPEED("⚡", "שיפור מהירות", "קטעים קצרים ומהירים, מנוחה ארוכה"),
+    START_RUN("🏃", "להתחיל לרוץ", "ריצה והליכה לסירוגין, מותאם לרמה שלך"),
+    K5("🎯", "הכנה ל-5 ק\"מ", "ריצה בקצב המטרה, עם הפסקות קצרות"),
+    K10("🎯", "הכנה ל-10 ק\"מ", "קטעי קצב ארוכים, סיבולת"),
+    HALF("🏅", "הכנה לחצי מרתון", "ריצה ארוכה בקצב קל"),
+    MARATHON("🏆", "הכנה למרתון", "סיבולת ארוכה בקצב קל מאוד"),
+    RECOVERY("🧘", "התאוששות", "הליכה קלה באזור 1–2, אחרי ימים עמוסים")
+}
+
+/**
+ * A workout made by the wizard: warm-up, [repeats] rounds of work and rest, cool-down.
+ * It runs on the interval engine, with its own names for the work and the rest ("ריצה", "הליכה מהירה"...).
+ */
+data class WizardWorkout(
+    val goal: WizardGoal,
+    val type: WorkoutType,
+    val workSec: Int,
+    val restSec: Int,
+    val repeats: Int,
+    val warmupSec: Int,
+    val cooldownSec: Int,
+    val workName: String,
+    val restName: String,
+    /** Target pace (s/km) of the work, the rest and the warm-up/cool-down walk. */
+    val workPace: Int,
+    val restPace: Int,
+    val easyPace: Int,
+    /** Heart rate range of the work, bpm. */
+    val workHr: IntRange,
+    val distanceM: Double,
+    val kcal: Double,
+    val notes: List<String>
+) {
+    val totalSec: Int get() = warmupSec + repeats * workSec + (repeats - 1) * restSec + cooldownSec
+
+    fun intervals() = Intervals(
+        workSec * 1000L, restSec * 1000L, repeats, warmupSec * 1000L, cooldownSec * 1000L,
+        workName = workName, restName = restName
+    )
+
+    /** The key the workout service gets (it rebuilds the workout from it). */
+    val key: String
+        get() = listOf(PREFIX, goal.name, type.name, workSec, restSec, repeats, warmupSec, cooldownSec, workName, restName)
+            .joinToString("|")
+
+    /** For example "6 × ריצה 1:00 / הליכה 2:00" or "ריצה 30:00 ברצף". */
+    val main: String
+        get() = if (repeats == 1) "$workName ${TimeText.mmss(workSec)} ברצף"
+        else "$repeats × $workName ${TimeText.mmss(workSec)} / $restName ${TimeText.mmss(restSec)}"
+
+    companion object {
+        const val PREFIX = "wiz"
+
+        /** The workout settings from a key; the paces and estimates are not in the key. */
+        fun decode(key: String?): WizardWorkout? {
+            val p = key?.split("|") ?: return null
+            if (p.size != 10 || p[0] != PREFIX) return null
+            return runCatching {
+                WizardWorkout(
+                    WizardGoal.valueOf(p[1]), WorkoutType.valueOf(p[2]), p[3].toInt(), p[4].toInt(), p[5].toInt(),
+                    p[6].toInt(), p[7].toInt(), p[8], p[9], 0, 0, 0, 0..0, 0.0, 0.0, emptyList()
+                )
+            }.getOrNull()
+        }
+    }
+}
+
+/** Builds a workout from the time, the goal, the workout history, the age and the weight. */
+object WorkoutWizard {
+    val MINUTES = listOf(20, 30, 45, 60, 75, 90)
+
+    /** What the history says about the user. */
+    data class Level(
+        /** Typical walk and run pace, s/km. */
+        val walkPace: Int,
+        val runPace: Int,
+        /** Ran at least twice in the last 6 weeks. */
+        val runner: Boolean,
+        /** Longest workout of the last 6 weeks, minutes. */
+        val longestMin: Int,
+        /** Load of the last 7 days against the usual week (null = not enough history). */
+        val loadRatio: Double?
+    )
+
+    fun level(workouts: List<WorkoutEntity>, maxHr: Int, now: Long = System.currentTimeMillis()): Level {
+        val recent = workouts.filter { it.startTime >= now - 42L * 24 * 3600_000 && it.distanceM >= 500 }
+        fun median(l: List<Int>) = l.sorted().let { if (it.isEmpty()) null else it[it.size / 2] }
+        fun pace(w: WorkoutEntity) = (w.durationMs / 1000.0 / (w.distanceM / 1000.0)).roundToInt()
+        val walks = recent.filter { it.type == WorkoutType.WALK.name }.map(::pace).filter { it in 420..1200 }
+        val runs = recent.filter { it.type == WorkoutType.RUN.name }.map(::pace).filter { it in 200..540 }
+        val walkPace = median(walks) ?: 600
+        val runPace = median(runs) ?: (walkPace * 0.72).roundToInt().coerceIn(330, 480)
+        return Level(
+            walkPace, runPace, runs.size >= 2,
+            (recent.maxOfOrNull { it.durationMs } ?: 0L).div(60_000).toInt(),
+            Training.status(workouts, maxHr, now).ratio
+        )
+    }
+
+    /** Goals that fit [level], the best fit first (recovery first after a very heavy week). */
+    fun recommended(level: Level): WizardGoal? = when {
+        (level.loadRatio ?: 1.0) > 1.4 -> WizardGoal.RECOVERY
+        !level.runner -> WizardGoal.BURN
+        else -> null
+    }
+
+    fun build(minutes: Int, goal: WizardGoal, level: Level, profile: UserProfile): WizardWorkout {
+        val maxHr = HrZones.maxHr(profile.age)
+        val bmi = profile.weightKg / Math.pow(profile.heightCm / 100.0, 2.0)
+        val older = profile.age >= 60
+        val heavy = bmi >= 30
+        val tired = (level.loadRatio ?: 1.0) > 1.3
+        val notes = mutableListOf<String>()
+
+        val w = level.walkPace
+        val r = level.runPace
+        val easyWalk = (w * 1.06).roundToInt()
+        val briskWalk = (w * 0.94).roundToInt()
+        val fastWalk = (w * 0.86).roundToInt()
+        val easyRun = (r * 1.10).roundToInt()
+        val tempoRun = (r * 0.96).roundToInt()
+        val fastRun = (r * 0.88).roundToInt()
+
+        // Warm-up: at least 5 minutes (the app rule); cool-down 5 minutes, 3 in short workouts.
+        val warm = Intervals.MIN_WARMUP_SEC
+        val cool = if (minutes <= 20) 180 else 300
+        val middle = minutes * 60 - warm - cool
+
+        class Shape(val type: WorkoutType, val work: Int, val rest: Int, val workName: String, val restName: String,
+                    val workPace: Int, val restPace: Int, val zone: IntRange)
+
+        // Running goals for someone who does not run yet, or with a high BMI: run/walk with short runs.
+        fun runWalk(runSec: Int, walkSec: Int, pace: Int) =
+            Shape(WorkoutType.RUN, runSec, walkSec, "ריצה", "הליכה", pace, easyWalk, 3..3)
+
+        val shape = when (goal) {
+            WizardGoal.RECOVERY -> Shape(WorkoutType.WALK, middle, 0, "הליכה קלה", "", easyWalk, easyWalk, 1..2)
+            WizardGoal.BURN ->
+                if (level.runner && !heavy && !older && minutes <= 45)
+                    Shape(WorkoutType.RUN, 300, 60, "ריצה קלה", "הליכה", easyRun, easyWalk, 2..3)
+                else Shape(WorkoutType.WALK, 60, 240, "הליכה מהירה מאוד", "הליכה מהירה", fastWalk, briskWalk, 2..3)
+            WizardGoal.FITNESS ->
+                if (level.runner && !heavy) Shape(WorkoutType.RUN, 240, 120, "ריצה בקצב", "הליכה", tempoRun, easyWalk, 3..4)
+                else Shape(WorkoutType.WALK, 180, 120, "הליכה מהירה מאוד", "הליכה קלה", fastWalk, easyWalk, 3..4)
+            WizardGoal.SPEED ->
+                if (level.runner && !heavy) Shape(WorkoutType.RUN, if (older) 45 else 60, 90, "ריצה מהירה", "הליכה", fastRun, easyWalk, 4..4)
+                else Shape(WorkoutType.WALK, 60, 90, "הליכה מהירה מאוד", "הליכה קלה", fastWalk, easyWalk, 3..4)
+            WizardGoal.START_RUN ->
+                if (level.runner) runWalk(180, 60, easyRun) else runWalk(if (heavy || older) 45 else 60, 120, easyRun)
+            WizardGoal.K5 ->
+                if (level.runner && !heavy) Shape(WorkoutType.RUN, 480, 90, "ריצה בקצב 5 ק\"מ", "הליכה", tempoRun, easyWalk, 3..4)
+                else runWalk(90, 90, easyRun)
+            WizardGoal.K10 ->
+                if (level.runner && !heavy) Shape(WorkoutType.RUN, 720, 120, "ריצה בקצב 10 ק\"מ", "הליכה", (r * 1.0).roundToInt(), easyWalk, 3..3)
+                else runWalk(120, 90, easyRun)
+            WizardGoal.HALF ->
+                if (level.runner && !heavy) Shape(WorkoutType.RUN, 900, 60, "ריצה קלה", "הליכה", easyRun, easyWalk, 2..3)
+                else runWalk(180, 60, easyRun)
+            WizardGoal.MARATHON ->
+                if (level.runner && !heavy) Shape(WorkoutType.RUN, 1200, 60, "ריצה קלה מאוד", "הליכה", (r * 1.15).roundToInt(), easyWalk, 2..2)
+                else runWalk(240, 60, (r * 1.15).roundToInt())
+        }
+
+        // Rounds that fit the time; the seconds left over go to the cool-down.
+        var work = shape.work.coerceAtMost(middle)
+        var rest = shape.rest
+        if (tired && goal != WizardGoal.RECOVERY) {
+            // A heavy week: shorter efforts, longer rests.
+            work = (work * 0.8).roundToInt()
+            rest = (rest * 1.3).roundToInt()
+            notes += "השבוע שלך עמוס מהרגיל, לכן הקטעים קצרים יותר והמנוחה ארוכה יותר."
+        }
+        val repeats = if (rest == 0) 1 else ((middle + rest) / (work + rest)).coerceAtLeast(1)
+        if (repeats == 1) { work = middle; rest = 0 }
+        val used = repeats * work + (repeats - 1) * rest
+        val cooldown = cool + (middle - used)
+
+        // Distance and calories, phase by phase.
+        val parts = listOf(
+            Triple(warm, easyWalk, WorkoutType.WALK),
+            Triple(repeats * work, shape.workPace, shape.type),
+            Triple((repeats - 1) * rest, shape.restPace, WorkoutType.WALK),
+            Triple(cooldown, easyWalk, WorkoutType.WALK)
+        )
+        var dist = 0.0
+        var kcal = Metrics.restingKcal(profile, (minutes * 60_000).toLong())
+        for ((sec, pace, type) in parts) {
+            if (sec <= 0 || pace <= 0) continue
+            val speed = 1000.0 / pace
+            dist += speed * sec
+            kcal += Metrics.activeKcal(type, speed, 0.0, sec.toDouble(), profile.weightKg)
+        }
+
+        val zoneLow = (maxHr * (0.4 + shape.zone.first * 0.1)).roundToInt()
+        val zoneHigh = (maxHr * (0.5 + shape.zone.last * 0.1)).roundToInt()
+
+        when (goal) {
+            WizardGoal.MARATHON -> notes += "הכנה למרתון לוקחת 16 שבועות ויותר, עם 4 אימונים בשבוע. אימון ארוך אחד בשבוע הוא הבסיס."
+            WizardGoal.HALF -> notes += "לחצי מרתון כדאי 10–12 שבועות הכנה. אימון ארוך אחד בשבוע מאריך את הסיבולת."
+            WizardGoal.BURN -> notes += "שריפת שומן טובה ביותר באזור דופק 2–3: אפשר לדבר, אבל במאמץ."
+            WizardGoal.RECOVERY -> notes += "הקצב קל בכוונה: המטרה לתת לגוף להתאושש."
+            else -> {}
+        }
+        if ((goal == WizardGoal.HALF || goal == WizardGoal.MARATHON) && minutes < 60) {
+            notes += "לאימון סיבולת אמיתי בחר 60 דקות או יותר."
+        }
+        if (heavy && shape.type == WorkoutType.RUN) notes += "הריצות קצרות כדי לשמור על הברכיים. אפשר להאריך בהדרגה."
+        if (older) notes += "בגיל ${profile.age} חשוב חימום מלא ולהישאר בטווח הדופק."
+        if (!level.runner && shape.type == WorkoutType.RUN) notes += "אין עדיין ריצות בהיסטוריה, לכן הקצב מוערך מההליכות שלך."
+
+        return WizardWorkout(
+            goal, shape.type, work, rest, repeats, warm, cooldown, shape.workName,
+            if (rest == 0) "" else shape.restName, shape.workPace, shape.restPace, easyWalk,
+            zoneLow..zoneHigh, dist, kcal, notes
+        )
+    }
+}

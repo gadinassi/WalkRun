@@ -196,6 +196,8 @@ class TrackingService : LifecycleService(), SensorEventListener {
     private var kmSplitter = KmSplitter()
     /** The training plan session of this workout. Null = a free workout. */
     private var planSession: PlanSession? = null
+    /** A workout made by the workout wizard. Null = none. */
+    private var wizard: com.example.walkrun.data.WizardWorkout? = null
 
     // Heart rate
     private val hrMonitor by lazy { HeartRateMonitor(this) }
@@ -253,6 +255,7 @@ class TrackingService : LifecycleService(), SensorEventListener {
                 // The program: a plan session key ("2-3") or a planned route ("route:12").
                 val program = intent.getStringExtra(EXTRA_PLAN)
                 planSession = TrainingPlan.byKey(program)
+                wizard = com.example.walkrun.data.WizardWorkout.decode(program)
                 val routeId = program?.removePrefix(ROUTE_PREFIX)?.takeIf { program.startsWith(ROUTE_PREFIX) }?.toLongOrNull()
                 lifecycleScope.launch { begin(g, routeId) }
             } else {
@@ -359,7 +362,7 @@ class TrackingService : LifecycleService(), SensorEventListener {
         app.settings.hrDevice.first()?.let { (address, _) -> hrMonitor.connect(address) }
         training = app.settings.training.first()
         // A plan session has its own intervals, in place of the intervals in the settings.
-        intervals = planSession?.intervals() ?: if (training.intervals && training.intervalsByTime) {
+        intervals = wizard?.intervals() ?: planSession?.intervals() ?: if (training.intervals && training.intervalsByTime) {
             IntervalPlanner.plan(training.totalMin * 60, training.workSec, training.warmupSec, training.cooldownSec)?.intervals()
         } else if (training.intervals) {
             Intervals(training.workSec * 1000L, training.restSec * 1000L, training.repeats.coerceAtLeast(1))
@@ -410,7 +413,15 @@ class TrackingService : LifecycleService(), SensorEventListener {
             }
         )
         val plan = planSession
-        if (plan != null) {
+        val wiz = wizard
+        if (wiz != null) {
+            voice.speak(
+                "אימון מותאם: ${wiz.goal.label}. " +
+                    (if (wiz.repeats == 1) "${wiz.workName} ${Format.durationSpeech(wiz.workSec * 1000L)} ברצף."
+                    else "${wiz.repeats} סבבים של ${Format.durationSpeech(wiz.workSec * 1000L)} ${wiz.workName} " +
+                        "ו-${Format.durationSpeech(wiz.restSec * 1000L)} ${wiz.restName}.")
+            )
+        } else if (plan != null) {
             voice.speak(
                 "תוכנית אימונים, שבוע ${plan.week}, אימון ${plan.day}. " +
                     (if (plan.repeats == 1) "ריצה של ${Format.durationSpeech(plan.runSec * 1000L)} ברצף."
@@ -863,8 +874,9 @@ class TrackingService : LifecycleService(), SensorEventListener {
                     p.remainingMs == null && iv.cooldownMs > 0 -> "סיום השחרור. האימון הושלם."
                     p.remainingMs == null -> "סיימת את כל ${iv.repeats} הסבבים. כל הכבוד!" +
                         (planSession?.let { " עכשיו ${Format.durationSpeech(it.cooldownSec * 1000L)} הליכת שחרור." } ?: "")
-                    p.work -> "ריצה! ${Format.durationSpeech(workMs)}. סבב ${p.round} מתוך ${iv.repeats}."
-                    else -> "הליכה. ${Format.durationSpeech(restMs)} מנוחה."
+                    p.work && iv.repeats == 1 -> "${iv.workName}! ${Format.durationSpeech(workMs)}."
+                    p.work -> "${iv.workName}! ${Format.durationSpeech(workMs)}. סבב ${p.round} מתוך ${iv.repeats}."
+                    else -> "${iv.restName}. ${Format.durationSpeech(restMs)}."
                 }
             )
             return
@@ -880,11 +892,12 @@ class TrackingService : LifecycleService(), SensorEventListener {
     private fun intervalLabel(): String? {
         val iv = intervals ?: return null
         val p = iv.at(programMs())
-        if (runExtending && p.work) return "ריצה · ממשיך · סבב ${p.round}/${iv.repeats}"
+        if (runExtending && p.work) return "${iv.workName} · ממשיך · סבב ${p.round}/${iv.repeats}"
         val left = p.remainingMs ?: return if (planSession != null) "שחרור: הליכה" else "אינטרוולים: הסתיים"
         if (p.warmup) return "חימום · הליכה · ${Format.duration(left + 999)}"
         if (p.cooldown) return "שחרור · הליכה · ${Format.duration(left + 999)}"
-        return "${if (p.work) "ריצה" else "הליכה"} · סבב ${p.round}/${iv.repeats} · ${Format.duration(left + 999)}"
+        if (iv.repeats == 1 && p.work) return "${iv.workName} · ${Format.duration(left + 999)}"
+        return "${if (p.work) iv.workName else iv.restName} · סבב ${p.round}/${iv.repeats} · ${Format.duration(left + 999)}"
     }
 
     /**
@@ -1078,7 +1091,8 @@ class TrackingService : LifecycleService(), SensorEventListener {
                 hrZone = HeartRateHub.current()?.let { HrZones.zone(it, userMaxHr) } ?: 0,
                 navText = navText,
                 routeProgress = routeProgress(),
-                cadence = cadence()
+                cadence = cadence(),
+                intervalWork = intervals?.let { it.at(programMs()).work } ?: false
             )
         TrackingStore.update(snapshot)
         WearBridge.push(this, snapshot)

@@ -134,3 +134,50 @@ class GoalsIntervalsAiTest {
         assertTrue(!none.contains("גובה") && !none.contains("דופק ממוצע"))
     }
 }
+
+class WizardTest {
+    private val now = 1_800_000_000_000L
+    private val day = 24L * 3600_000
+    private fun walks(n: Int) = (1..n).map { TestData.workout(id = it.toLong(), distanceM = 5000.0, durationMs = 2_700_000, startTime = now - it * 2 * day) }
+    private val profile = com.example.walkrun.data.UserProfile(heightCm = 170, weightKg = 77.8,
+        birthDate = java.time.LocalDate.now().minusYears(51))
+
+    @Test
+    fun fitsTheTimeAndStartsWithWarmup() {
+        val W = com.example.walkrun.data.WorkoutWizard
+        val level = W.level(walks(6), 169, now)
+        assertEquals(540, level.walkPace) // 45 min for 5 km
+        assertTrue(!level.runner)
+        for (m in W.MINUTES) for (g in com.example.walkrun.data.WizardGoal.entries) {
+            val w = W.build(m, g, level, profile)
+            assertEquals("$m $g", m * 60, w.totalSec)
+            assertTrue(w.warmupSec >= 300)
+            assertTrue(w.repeats >= 1 && w.workSec > 0)
+            assertTrue(w.kcal > 0 && w.distanceM > 0)
+        }
+    }
+
+    @Test
+    fun walkerGetsWalkingForBurnAndShortRunsForAStart() {
+        val W = com.example.walkrun.data.WorkoutWizard
+        val level = W.level(walks(6), 169, now)
+        val burn = W.build(45, com.example.walkrun.data.WizardGoal.BURN, level, profile)
+        assertEquals(com.example.walkrun.data.WorkoutType.WALK, burn.type)
+        val start = W.build(30, com.example.walkrun.data.WizardGoal.START_RUN, level, profile)
+        assertEquals(com.example.walkrun.data.WorkoutType.RUN, start.type)
+        assertTrue(start.workSec <= 60)
+        // The key carries the workout to the service.
+        val back = com.example.walkrun.data.WizardWorkout.decode(start.key)!!
+        assertEquals(start.repeats, back.repeats)
+        assertEquals("ריצה", back.intervals().workName)
+        assertEquals(start.totalSec * 1000L, back.intervals().endMs)
+    }
+
+    @Test
+    fun recoveryIsOneEasyWalk() {
+        val W = com.example.walkrun.data.WorkoutWizard
+        val r = W.build(30, com.example.walkrun.data.WizardGoal.RECOVERY, W.level(walks(3), 169, now), profile)
+        assertEquals(1, r.repeats)
+        assertEquals("הליכה קלה", r.workName)
+    }
+}
