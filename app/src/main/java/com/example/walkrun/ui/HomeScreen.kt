@@ -61,7 +61,9 @@ fun HomeScreen(
     onShoes: () -> Unit,
     onPlan: () -> Unit,
     onRoutes: () -> Unit,
-    onWizard: () -> Unit = {}
+    onWizard: () -> Unit = {},
+    onProgram: () -> Unit = {},
+    onBadges: () -> Unit = {}
 ) {
     val reports by app.settings.reports.collectAsStateWithLifecycle(initialValue = ReportSettings())
     val training by app.settings.training.collectAsStateWithLifecycle(initialValue = TrainingSettings())
@@ -176,7 +178,10 @@ fun HomeScreen(
                     }
                 }
             }
+            item { StepsCard(app) }
+            item { ProgramHomeCard(app, onOpen = onProgram, onRecording = onRecording) }
             item { TextButton(onClick = onWizard) { Text("✨ אשף אימון מותאם אישית ›") } }
+            item { TextButton(onClick = onBadges) { Text("🏅 הישגים ›") } }
             item { TextButton(onClick = onRoutes) { Text("🗺️ מסלולים מתוכננים וניווט ›") } }
             if (reports.weeklyGoalKm > 0) {
                 item {

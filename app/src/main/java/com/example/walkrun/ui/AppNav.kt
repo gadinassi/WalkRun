@@ -107,11 +107,13 @@ fun AppNav(app: WalkRunApp) {
                 onShoes = { nav.navigate("shoes") },
                 onPlan = { nav.navigate("plan") },
                 onRoutes = { nav.navigate("routes") },
-                onWizard = { nav.navigate("wizard") }
+                onWizard = { nav.navigate("wizard") },
+                onProgram = { nav.navigate("program") },
+                onBadges = { nav.navigate("badges") }
             )
         }
         composable("stats") {
-            StatsScreen(app, onBack = { nav.popBackStack() })
+            StatsScreen(app, onBack = { nav.popBackStack() }, onYear = { nav.navigate("year") }, onBadges = { nav.navigate("badges") })
         }
         composable("records") {
             RecordsScreen(
@@ -160,7 +162,17 @@ fun AppNav(app: WalkRunApp) {
             RoutePlannerScreen(app, onBack = { nav.popBackStack() })
         }
         composable("wizard") {
-            WizardScreen(app, onBack = { nav.popBackStack() }, onRecording = { nav.navigate("record") { launchSingleTop = true } })
+            WizardScreen(app, onBack = { nav.popBackStack() }, onRecording = { nav.navigate("record") { launchSingleTop = true } },
+                onProgram = { nav.navigate("program") { popUpTo("home") } })
+        }
+        composable("program") {
+            ProgramScreen(app, onBack = { nav.popBackStack() }, onRecording = { nav.navigate("record") { launchSingleTop = true } })
+        }
+        composable("badges") {
+            AchievementsScreen(app, onBack = { nav.popBackStack() })
+        }
+        composable("year") {
+            YearScreen(app, onBack = { nav.popBackStack() })
         }
         composable("plan") {
             PlanScreen(app, onBack = { nav.popBackStack() }, onRecording = { nav.navigate("record") { launchSingleTop = true } })

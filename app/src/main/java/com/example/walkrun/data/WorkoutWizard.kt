@@ -41,7 +41,11 @@ data class WizardWorkout(
     val workHr: IntRange,
     val distanceM: Double,
     val kcal: Double,
-    val notes: List<String>
+    val notes: List<String>,
+    /** The session of a wizard program ("2-3" = week 2, workout 3). Null = a single workout. */
+    val programId: String? = null,
+    /** For example "שבוע 2 · אימון קל". Empty for a single workout. */
+    val sessionTitle: String = ""
 ) {
     val totalSec: Int get() = warmupSec + repeats * workSec + (repeats - 1) * restSec + cooldownSec
 
@@ -52,8 +56,8 @@ data class WizardWorkout(
 
     /** The key the workout service gets (it rebuilds the workout from it). */
     val key: String
-        get() = listOf(PREFIX, goal.name, type.name, workSec, restSec, repeats, warmupSec, cooldownSec, workName, restName)
-            .joinToString("|")
+        get() = (listOf(PREFIX, goal.name, type.name, workSec, restSec, repeats, warmupSec, cooldownSec, workName, restName) +
+            listOfNotNull(programId)).joinToString("|")
 
     /** For example "6 × ריצה 1:00 / הליכה 2:00" or "ריצה 30:00 ברצף". */
     val main: String
@@ -66,11 +70,11 @@ data class WizardWorkout(
         /** The workout settings from a key; the paces and estimates are not in the key. */
         fun decode(key: String?): WizardWorkout? {
             val p = key?.split("|") ?: return null
-            if (p.size != 10 || p[0] != PREFIX) return null
+            if (p.size !in 10..11 || p[0] != PREFIX) return null
             return runCatching {
                 WizardWorkout(
                     WizardGoal.valueOf(p[1]), WorkoutType.valueOf(p[2]), p[3].toInt(), p[4].toInt(), p[5].toInt(),
-                    p[6].toInt(), p[7].toInt(), p[8], p[9], 0, 0, 0, 0..0, 0.0, 0.0, emptyList()
+                    p[6].toInt(), p[7].toInt(), p[8], p[9], 0, 0, 0, 0..0, 0.0, 0.0, emptyList(), p.getOrNull(10)
                 )
             }.getOrNull()
         }
@@ -116,7 +120,11 @@ object WorkoutWizard {
         else -> null
     }
 
-    fun build(minutes: Int, goal: WizardGoal, level: Level, profile: UserProfile): WizardWorkout {
+    /**
+     * [intensity]: 1 = the normal workout; lower = shorter efforts and longer rests (easy days,
+     * early weeks of a program), higher = longer efforts (later weeks).
+     */
+    fun build(minutes: Int, goal: WizardGoal, level: Level, profile: UserProfile, intensity: Double = 1.0): WizardWorkout {
         val maxHr = HrZones.maxHr(profile.age)
         val bmi = profile.weightKg / Math.pow(profile.heightCm / 100.0, 2.0)
         val older = profile.age >= 60
@@ -174,8 +182,8 @@ object WorkoutWizard {
         }
 
         // Rounds that fit the time; the seconds left over go to the cool-down.
-        var work = shape.work.coerceAtMost(middle)
-        var rest = shape.rest
+        var work = (shape.work * intensity).roundToInt().coerceIn(20, middle)
+        var rest = if (shape.rest == 0) 0 else (shape.rest / intensity).roundToInt().coerceAtLeast(30)
         if (tired && goal != WizardGoal.RECOVERY) {
             // A heavy week: shorter efforts, longer rests.
             work = (work * 0.8).roundToInt()
@@ -227,5 +235,63 @@ object WorkoutWizard {
             if (rest == 0) "" else shape.restName, shape.workPace, shape.restPace, easyWalk,
             zoneLow..zoneHigh, dist, kcal, notes
         )
+    }
+}
+
+/**
+ * A program of [weeks] weeks with [perWeek] workouts a week, made by the wizard. The workouts are
+ * built again when they start, from the current history: the program follows the user's progress.
+ */
+data class WizardProgram(val goal: WizardGoal, val minutes: Int, val weeks: Int, val perWeek: Int, val startEpochDay: Long) {
+    fun encode() = listOf(goal.name, minutes, weeks, perWeek, startEpochDay).joinToString("|")
+
+    /** Session ids in order: "1-1", "1-2", ... */
+    val ids: List<String> get() = (1..weeks).flatMap { w -> (1..perWeek).map { d -> "$w-$d" } }
+
+    fun next(done: Set<String>): String? = ids.firstOrNull { it !in done }
+
+    val title: String get() = "${goal.label} · $weeks שבועות"
+
+    companion object {
+        val WEEKS = listOf(4, 8, 12)
+        val PER_WEEK = listOf(2, 3, 4)
+
+        fun decode(s: String?): WizardProgram? {
+            val p = s?.split("|") ?: return null
+            if (p.size != 5) return null
+            return runCatching { WizardProgram(WizardGoal.valueOf(p[0]), p[1].toInt(), p[2].toInt(), p[3].toInt(), p[4].toLong()) }.getOrNull()
+        }
+
+        private val RACES = setOf(WizardGoal.K5, WizardGoal.K10, WizardGoal.HALF, WizardGoal.MARATHON)
+
+        /** How hard week [week] is: up from 0.75 to 1.25, an easier week every 4th week, a taper before a race. */
+        fun weekFactor(week: Int, weeks: Int, goal: WizardGoal): Double {
+            var f = 0.75 + 0.5 * (week - 1) / (weeks - 1).coerceAtLeast(1)
+            if (week % 4 == 0 && week < weeks) f *= 0.85
+            if (goal in RACES && week == weeks && weeks >= 4) f *= 0.75
+            return f
+        }
+    }
+
+    /** The workout of session [id] ("2-3"), built for today's level. */
+    fun session(id: String, level: WorkoutWizard.Level, profile: UserProfile): WizardWorkout {
+        val (w, d) = id.split("-").map { it.toInt() }
+        var f = weekFactor(w, weeks, goal)
+        var mins = minutes
+        var g = goal
+        var kind = ""
+        when {
+            // One easy workout in the middle of the week (with 3-4 workouts a week).
+            perWeek >= 3 && d == 2 -> { f *= 0.7; kind = " · אימון קל"; if (g == WizardGoal.SPEED) g = WizardGoal.BURN }
+            // The last workout of the week is the long one, for a race.
+            goal in RACES && perWeek >= 3 && d == perWeek -> {
+                mins = (minutes + 15 + (w - 1) * 5).coerceAtMost(150); f *= 0.9; kind = " · אימון ארוך"
+            }
+        }
+        if (w % 4 == 0 && w < weeks) kind += " · שבוע קל"
+        if (goal in RACES && w == weeks && weeks >= 4) kind += " · לפני המרוץ"
+        // Whole 5 minutes, so the rounds fit nicely.
+        mins = (mins / 5) * 5
+        return WorkoutWizard.build(mins, g, level, profile, f).copy(programId = id, sessionTitle = "שבוע $w$kind")
     }
 }

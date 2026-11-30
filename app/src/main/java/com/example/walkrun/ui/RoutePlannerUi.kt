@@ -142,6 +142,9 @@ fun RoutePlannerScreen(app: WalkRunApp, onBack: () -> Unit) {
     var snapFailed by remember { mutableStateOf(false) }
     var askName by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf("") }
+    var askLoop by remember { mutableStateOf(false) }
+    var loopKm by remember { mutableStateOf(5) }
+    var loopBusy by remember { mutableStateOf(false) }
 
     val map = remember {
         MapView(context).apply {
@@ -185,6 +188,29 @@ fun RoutePlannerScreen(app: WalkRunApp, onBack: () -> Unit) {
         routing = false
         snapFailed = snapped == null
         path = snapped ?: pts
+    }
+
+    /** An automatic loop of [loopKm] from the map center (the user's location when the screen opened). */
+    fun buildLoop() {
+        val c = map.mapCenter
+        val start = waypoints.firstOrNull() ?: LatLon(c.latitude, c.longitude)
+        loopBusy = true
+        scope.launch {
+            val res = com.example.walkrun.data.LoopRoute.build(start, loopKm * 1000.0, Math.random() * 360)
+            loopBusy = false
+            if (res == null) {
+                Toast.makeText(context, "אין חיבור לשרת המסלולים. נסה שוב.", Toast.LENGTH_LONG).show()
+                return@launch
+            }
+            snap = true
+            loop = true
+            waypoints.clear()
+            waypoints.addAll(res.waypoints)
+            runCatching {
+                map.zoomToBoundingBox(org.osmdroid.util.BoundingBox.fromGeoPoints(res.path.map { GeoPoint(it.lat, it.lon) }), true, 60)
+            }
+            if (name.isBlank()) name = "סיבוב $loopKm ק\"מ"
+        }
     }
 
     Scaffold(
@@ -231,6 +257,9 @@ fun RoutePlannerScreen(app: WalkRunApp, onBack: () -> Unit) {
                     fontWeight = FontWeight.Bold
                 )
                 if (snapFailed) Text("אין חיבור לשרת המסלולים. הקו ישר בין הנקודות.", style = MaterialTheme.typography.bodySmall)
+                OutlinedButton(enabled = !loopBusy, onClick = { askLoop = true }, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (loopBusy) "בונה מסלול..." else "🔄 מסלול מעגלי אוטומטי")
+                }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = snap, onCheckedChange = { snap = it })
                     Text("צמוד לרחובות ולשבילים", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
@@ -256,6 +285,26 @@ fun RoutePlannerScreen(app: WalkRunApp, onBack: () -> Unit) {
                 }
             }
         }
+    }
+
+    if (askLoop) {
+        AlertDialog(
+            onDismissRequest = { askLoop = false },
+            title = { Text("מסלול מעגלי אוטומטי") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("מסלול שמתחיל ונגמר " + (if (waypoints.isEmpty()) "במרכז המפה (המיקום שלך)." else "בנקודה הראשונה שבחרת."))
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(2, 3, 5, 7, 10).forEach { k ->
+                            androidx.compose.material3.FilterChip(selected = loopKm == k, onClick = { loopKm = k }, label = { Text("$k") })
+                        }
+                    }
+                    Text("ק\"מ. כל לחיצה נוספת בונה מסלול בכיוון אחר.", style = MaterialTheme.typography.bodySmall)
+                }
+            },
+            confirmButton = { TextButton(onClick = { askLoop = false; buildLoop() }) { Text("בניית מסלול") } },
+            dismissButton = { TextButton(onClick = { askLoop = false }) { Text("ביטול") } }
+        )
     }
 
     if (askName) {

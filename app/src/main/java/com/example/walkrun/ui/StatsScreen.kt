@@ -47,7 +47,7 @@ private val WEEKDAYS = listOf("א׳", "ב׳", "ג׳", "ד׳", "ה׳", "ו׳", "�
 /** Calendar of workout days, streaks, and the monthly trend. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun StatsScreen(app: WalkRunApp, onBack: () -> Unit) {
+fun StatsScreen(app: WalkRunApp, onBack: () -> Unit, onYear: () -> Unit = {}, onBadges: () -> Unit = {}) {
     val workouts by app.workouts.all.collectAsStateWithLifecycle(initialValue = emptyList())
     val reports by app.settings.reports.collectAsStateWithLifecycle(initialValue = ReportSettings())
     var month by remember { mutableStateOf(YearMonth.now()) }
@@ -73,6 +73,10 @@ fun StatsScreen(app: WalkRunApp, onBack: () -> Unit) {
                 }
             }
 
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                androidx.compose.material3.OutlinedButton(onClick = onYear, modifier = Modifier.weight(1f)) { Text("🎉 השנה שלך") }
+                androidx.compose.material3.OutlinedButton(onClick = onBadges, modifier = Modifier.weight(1f)) { Text("🏅 הישגים") }
+            }
             TrainingLoadCard(app, workouts)
             AiCoachCard(app, workouts)
 

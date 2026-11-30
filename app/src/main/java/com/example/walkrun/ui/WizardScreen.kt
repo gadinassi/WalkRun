@@ -45,11 +45,13 @@ import com.example.walkrun.tracking.TrackingStore
 import com.example.walkrun.util.Format
 import com.example.walkrun.util.TimeText
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 /** Workout wizard: 1) how much time, 2) the goal, 3) a workout fitted to the history, age and weight. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun WizardScreen(app: WalkRunApp, onBack: () -> Unit, onRecording: () -> Unit) {
+fun WizardScreen(app: WalkRunApp, onBack: () -> Unit, onRecording: () -> Unit, onProgram: () -> Unit = {}) {
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     val workouts by app.workouts.all.collectAsStateWithLifecycle(initialValue = emptyList())
     val profile by app.settings.profile.collectAsStateWithLifecycle(initialValue = UserProfile())
     val tracking by TrackingStore.state.collectAsStateWithLifecycle()
@@ -130,7 +132,7 @@ fun WizardScreen(app: WalkRunApp, onBack: () -> Unit, onRecording: () -> Unit) {
                 }
                 else -> {
                     val w = WorkoutWizard.build(minutes!!, goal!!, level, profile)
-                    WorkoutCard(w)
+                    WizardWorkoutCard(w)
                     Button(
                         enabled = tracking.status == TrackingStatus.IDLE,
                         onClick = { start(w.type, null, w.key) },
@@ -138,6 +140,14 @@ fun WizardScreen(app: WalkRunApp, onBack: () -> Unit, onRecording: () -> Unit) {
                         modifier = Modifier.fillMaxWidth().height(56.dp)
                     ) { Text("▶ התחלת האימון", style = MaterialTheme.typography.titleMedium) }
                     OutlinedButton(onClick = { goal = null }, modifier = Modifier.fillMaxWidth()) { Text("מטרה אחרת") }
+                    ProgramCreateCard(goal!!, minutes!!) { weeks, perWeek ->
+                        scope.launch {
+                            app.settings.setWizardProgram(
+                                com.example.walkrun.data.WizardProgram(goal!!, minutes!!, weeks, perWeek, java.time.LocalDate.now().toEpochDay())
+                            )
+                            onProgram()
+                        }
+                    }
                     Text(
                         "ההודעות הקוליות אומרות מתי להאיץ ומתי להאט. אם ממשיכים לרוץ אחרי סוף הריצה, ההליכה מתחילה כשמאטים.",
                         style = MaterialTheme.typography.bodySmall,
@@ -161,7 +171,7 @@ private fun LevelLine(level: WorkoutWizard.Level) {
 }
 
 @Composable
-private fun WorkoutCard(w: WizardWorkout) {
+internal fun WizardWorkoutCard(w: WizardWorkout) {
     Card(
         Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = Color(0xFFE3F1FA), contentColor = Color(0xFF0D2A4A))

@@ -74,6 +74,25 @@ object HealthSync {
         return app.workouts.addHeartRate(w.id, samples)
     }
 
+    /** Steps of the whole day, from the phone's step counting (Google Fit, Samsung Health...) and watches. */
+    val STEPS_READ = setOf(HealthPermission.getReadPermission(StepsRecord::class))
+
+    suspend fun canReadSteps(context: Context): Boolean = available(context) &&
+        HealthConnectClient.getOrCreate(context).permissionController.getGrantedPermissions().containsAll(STEPS_READ)
+
+    /** Steps since midnight, all sources (Health Connect removes the overlaps). Null = no access. */
+    suspend fun stepsToday(context: Context): Long? {
+        if (!canReadSteps(context)) return null
+        val client = HealthConnectClient.getOrCreate(context)
+        val from = java.time.LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant()
+        val res = client.aggregate(
+            androidx.health.connect.client.request.AggregateRequest(
+                setOf(StepsRecord.COUNT_TOTAL), TimeRangeFilter.between(from, Instant.now())
+            )
+        )
+        return res[StepsRecord.COUNT_TOTAL] ?: 0L
+    }
+
     /** Reading body weight written by a scale or health app (Samsung Health, Garmin Connect, Fit...). */
     val WEIGHT_READ = setOf(HealthPermission.getReadPermission(WeightRecord::class))
 

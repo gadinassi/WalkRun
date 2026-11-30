@@ -205,6 +205,8 @@ fun SummaryScreen(app: WalkRunApp, id: Long, onBack: () -> Unit, onRecording: ()
                 }
             }
 
+            NewBadgesCard(app, w)
+
             SplitsSection(app, w)
 
             val userProfile by app.settings.profile.collectAsStateWithLifecycle(initialValue = com.example.walkrun.data.UserProfile())

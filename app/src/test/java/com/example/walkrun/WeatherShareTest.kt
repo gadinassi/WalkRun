@@ -181,3 +181,66 @@ class WizardTest {
         assertEquals("הליכה קלה", r.workName)
     }
 }
+
+class ProgramBadgesYearLoopTest {
+    private val now = System.currentTimeMillis()
+    private val day = 24L * 3600_000
+    private val profile = com.example.walkrun.data.UserProfile(heightCm = 170, weightKg = 77.8,
+        birthDate = java.time.LocalDate.now().minusYears(51))
+
+    @Test
+    fun programGrowsEasesAndTapers() {
+        val P = com.example.walkrun.data.WizardProgram
+        val g = com.example.walkrun.data.WizardGoal.K10
+        assertTrue(P.weekFactor(3, 8, g) > P.weekFactor(1, 8, g))
+        assertTrue(P.weekFactor(4, 8, g) < P.weekFactor(3, 8, g)) // easier 4th week
+        assertTrue(P.weekFactor(8, 8, g) < P.weekFactor(7, 8, g)) // taper before the race
+        val p = com.example.walkrun.data.WizardProgram(g, 45, 8, 3, 0)
+        assertEquals(24, p.ids.size)
+        assertEquals("1-2", p.next(setOf("1-1")))
+        assertEquals(p, com.example.walkrun.data.WizardProgram.decode(p.encode()))
+        val level = com.example.walkrun.data.WorkoutWizard.Level(540, 400, true, 50, null)
+        val easy = p.session("2-2", level, profile)
+        val long = p.session("2-3", level, profile)
+        assertTrue(easy.sessionTitle.contains("קל"))
+        assertTrue(long.totalSec > p.session("2-1", level, profile).totalSec)
+        // The session id travels in the key, for marking it done.
+        assertEquals("2-3", com.example.walkrun.data.WizardWorkout.decode(long.key)!!.programId)
+    }
+
+    @Test
+    fun badgesAndNewOnes() {
+        val ws = (1..10).map { TestData.workout(id = it.toLong(), distanceM = 5200.0, startTime = now - (11 - it) * day) }
+        val t = com.example.walkrun.data.Achievements.totals(ws)
+        val ids = com.example.walkrun.data.Achievements.earned(t).map { it.id }
+        assertTrue(ids.containsAll(listOf("first", "w10", "km50", "long5", "streak7")))
+        assertEquals(listOf("w10", "km50"), com.example.walkrun.data.Achievements.newIn(ws.last(), ws).map { it.id })
+    }
+
+    @Test
+    fun yearReview() {
+        val y = java.time.LocalDate.now().year
+        val ws = (1..4).map { TestData.workout(id = it.toLong(), distanceM = 6000.0, startTime = now - it * day) }
+        val r = com.example.walkrun.data.YearReview.of(ws, y)
+        assertEquals(4, r.count)
+        assertEquals(24.0, r.km, 0.01)
+        assertEquals(0, com.example.walkrun.data.YearReview.of(ws, y - 5).count)
+    }
+
+    @Test
+    fun loopGrowsToTheTarget() = kotlinx.coroutines.runBlocking {
+        val start = com.example.walkrun.tracking.LatLon(32.18, 34.87)
+        // A stand-in router: straight lines, 30% longer (streets).
+        val res = com.example.walkrun.data.LoopRoute.build(start, 5000.0, 45.0) { pts ->
+            val out = mutableListOf<com.example.walkrun.tracking.LatLon>()
+            pts.zipWithNext().forEach { (a, b) ->
+                val mid = com.example.walkrun.tracking.LatLon((a.lat + b.lat) / 2 + (b.lon - a.lon) * 0.35, (a.lon + b.lon) / 2 - (b.lat - a.lat) * 0.35)
+                out += a; out += mid
+            }
+            out + pts.last()
+        }!!
+        assertEquals(5000.0, res.lengthM, 400.0)
+        assertEquals(start, res.waypoints.first())
+        assertEquals(4, res.waypoints.size)
+    }
+}

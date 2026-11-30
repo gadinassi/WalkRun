@@ -135,6 +135,11 @@ class SettingsRepository(private val context: Context) {
         val HR_ADDRESS = stringPreferencesKey("hr_device_address")
         val HR_NAME = stringPreferencesKey("hr_device_name")
         val PLAN_DONE = stringSetPreferencesKey("plan_done")
+        /** The wizard program (WizardProgram.encode) and its sessions done ("2-3"). */
+        val WIZ_PROGRAM = stringPreferencesKey("wizard_program")
+        val WIZ_DONE = stringSetPreferencesKey("wizard_program_done")
+        /** Daily step goal. 0 = off. */
+        val DAILY_STEPS = intPreferencesKey("daily_steps_goal")
         val LAST_BACKUP = longPreferencesKey("last_backup_ms")
         val PACE_ALERT = booleanPreferencesKey("pace_alert")
         val SLOW_PACE = intPreferencesKey("pace_alert_slow_sec")
@@ -312,6 +317,29 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun resetPlan() {
         context.dataStore.edit { it.remove(Keys.PLAN_DONE) }
+    }
+
+    /** The multi-week program made by the wizard. Null = none. */
+    val wizardProgram: Flow<WizardProgram?> = context.dataStore.data.map { WizardProgram.decode(it[Keys.WIZ_PROGRAM]) }
+    val wizardDone: Flow<Set<String>> = context.dataStore.data.map { it[Keys.WIZ_DONE] ?: emptySet() }
+
+    /** A new program (or null to stop it); the sessions done are cleared. */
+    suspend fun setWizardProgram(p: WizardProgram?) {
+        context.dataStore.edit {
+            if (p == null) it.remove(Keys.WIZ_PROGRAM) else it[Keys.WIZ_PROGRAM] = p.encode()
+            it.remove(Keys.WIZ_DONE)
+        }
+    }
+
+    suspend fun markWizardDone(id: String) {
+        context.dataStore.edit { it[Keys.WIZ_DONE] = (it[Keys.WIZ_DONE] ?: emptySet()) + id }
+    }
+
+    /** Daily step goal, 0 = off. */
+    val dailyStepsGoal: Flow<Int> = context.dataStore.data.map { it[Keys.DAILY_STEPS] ?: 8000 }
+
+    suspend fun setDailyStepsGoal(steps: Int) {
+        context.dataStore.edit { it[Keys.DAILY_STEPS] = steps }
     }
 
     /** The shoes for new workouts. 0 = none. */

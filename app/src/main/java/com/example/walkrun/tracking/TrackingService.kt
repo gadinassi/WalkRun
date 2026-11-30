@@ -416,7 +416,7 @@ class TrackingService : LifecycleService(), SensorEventListener {
         val wiz = wizard
         if (wiz != null) {
             voice.speak(
-                "אימון מותאם: ${wiz.goal.label}. " +
+                "אימון מותאם: ${wiz.goal.label}" + (wiz.programId?.let { id -> ", שבוע ${id.substringBefore('-')}, אימון ${id.substringAfter('-')}" } ?: "") + ". " +
                     (if (wiz.repeats == 1) "${wiz.workName} ${Format.durationSpeech(wiz.workSec * 1000L)} ברצף."
                     else "${wiz.repeats} סבבים של ${Format.durationSpeech(wiz.workSec * 1000L)} ${wiz.workName} " +
                         "ו-${Format.durationSpeech(wiz.restSec * 1000L)} ${wiz.restName}.")
@@ -573,6 +573,12 @@ class TrackingService : LifecycleService(), SensorEventListener {
             if (duration >= s.intervals().totalMs) {
                 app.settings.markPlanDone(s.key)
                 " האימון של שבוע ${s.week}, יום ${s.day} בתוכנית הושלם."
+            } else " האימון בתוכנית לא הושלם, אפשר לחזור עליו."
+        }.orEmpty() + wizard?.programId?.let { id ->
+            // A program session is done when its rounds were done (the cool-down is optional).
+            if (duration >= (wizard?.intervals()?.totalMs ?: Long.MAX_VALUE)) {
+                app.settings.markWizardDone(id)
+                " אימון ${id.substringAfter('-')} של שבוע ${id.substringBefore('-')} בתוכנית הושלם."
             } else " האימון בתוכנית לא הושלם, אפשר לחזור עליו."
         }.orEmpty()
         val shoeText = shoe?.let { s ->

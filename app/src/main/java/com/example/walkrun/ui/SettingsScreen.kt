@@ -108,6 +108,7 @@ fun SettingsScreen(app: WalkRunApp, onBack: () -> Unit, onSignedOut: () -> Unit,
     var repImprove by remember { mutableStateOf(true) }
     var goalKm by remember { mutableStateOf("") }
     var monthGoalKm by remember { mutableStateOf("") }
+    var stepsGoal by remember { mutableStateOf("8000") }
     var autoPause by remember { mutableStateOf(true) }
     var paceAlert by remember { mutableStateOf(false) }
     var slowPace by remember { mutableStateOf("") }
@@ -208,6 +209,7 @@ fun SettingsScreen(app: WalkRunApp, onBack: () -> Unit, onSignedOut: () -> Unit,
         repImprove = r.onImprovement
         goalKm = if (r.weeklyGoalKm > 0) r.weeklyGoalKm.toString() else "0"
         monthGoalKm = if (r.monthlyGoalKm > 0) r.monthlyGoalKm.toString() else "0"
+        stepsGoal = app.settings.dailyStepsGoal.first().toString()
         val tr = app.settings.training.first()
         autoPause = tr.autoPause
         paceAlert = tr.paceAlert
@@ -440,6 +442,7 @@ fun SettingsScreen(app: WalkRunApp, onBack: () -> Unit, onSignedOut: () -> Unit,
             if (sec == SettingsSection.GOALS) {
             NumberField("יעד שבועי, ראשון עד שבת (ק\"מ, 0 = ללא יעד)", goalKm, decimal = true, step = 1.0, min = 0.0, max = 500.0) { goalKm = it }
             NumberField("יעד חודשי (ק\"מ, 0 = ללא יעד)", monthGoalKm, decimal = true, step = 5.0, min = 0.0, max = 2000.0) { monthGoalKm = it }
+            NumberField("יעד צעדים יומי (0 = ללא יעד)", stepsGoal, step = 500.0, min = 0.0, max = 50000.0) { stepsGoal = it }
             NumberField("לא לשמור אימון קצר מ- (ק\"מ)", minSaveKm, decimal = true, step = 0.1, min = 0.0, max = 20.0) { minSaveKm = it }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(checked = repWeekly, onCheckedChange = { repWeekly = it })
@@ -476,7 +479,7 @@ fun SettingsScreen(app: WalkRunApp, onBack: () -> Unit, onSignedOut: () -> Unit,
                         } else if (!HealthSync.available(context)) {
                             Toast.makeText(context, "Health Connect לא זמין במכשיר.", Toast.LENGTH_LONG).show()
                         } else {
-                            healthPermission.launch(HealthSync.PERMISSIONS + HealthSync.HR_READ + HealthSync.WEIGHT_READ)
+                            healthPermission.launch(HealthSync.PERMISSIONS + HealthSync.HR_READ + HealthSync.WEIGHT_READ + HealthSync.STEPS_READ)
                         }
                     }
                 )
@@ -618,6 +621,7 @@ fun SettingsScreen(app: WalkRunApp, onBack: () -> Unit, onSignedOut: () -> Unit,
                         minSaveKm = m!!, weekly = repWeekly, onImprovement = repImprove,
                         weeklyGoalKm = g!!, monthlyGoalKm = mg!!
                     ))
+                    app.settings.setDailyStepsGoal((stepsGoal.toIntOrNull() ?: 0).coerceIn(0, 50000))
                     WalkRunWidget.refresh(context)
                     Toast.makeText(context, "ההגדרות נשמרו.", Toast.LENGTH_SHORT).show()
                     section = null
