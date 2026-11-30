@@ -140,6 +140,9 @@ class SettingsRepository(private val context: Context) {
         val WIZ_DONE = stringSetPreferencesKey("wizard_program_done")
         /** Daily step goal. 0 = off. */
         val DAILY_STEPS = intPreferencesKey("daily_steps_goal")
+        /** Route planner start points (SavedPlace.encode). */
+        val HOME_PLACE = stringPreferencesKey("home_place")
+        val WORK_PLACE = stringPreferencesKey("work_place")
         val LAST_BACKUP = longPreferencesKey("last_backup_ms")
         val PACE_ALERT = booleanPreferencesKey("pace_alert")
         val SLOW_PACE = intPreferencesKey("pace_alert_slow_sec")
@@ -340,6 +343,18 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setDailyStepsGoal(steps: Int) {
         context.dataStore.edit { it[Keys.DAILY_STEPS] = steps }
+    }
+
+    /** Home and work, the quick start points of the route planner. */
+    val homePlace: Flow<SavedPlace?> = context.dataStore.data.map { SavedPlace.decode(it[Keys.HOME_PLACE]) }
+    val workPlace: Flow<SavedPlace?> = context.dataStore.data.map { SavedPlace.decode(it[Keys.WORK_PLACE]) }
+
+    suspend fun setHomePlace(p: SavedPlace?) {
+        context.dataStore.edit { if (p == null) it.remove(Keys.HOME_PLACE) else it[Keys.HOME_PLACE] = p.encode() }
+    }
+
+    suspend fun setWorkPlace(p: SavedPlace?) {
+        context.dataStore.edit { if (p == null) it.remove(Keys.WORK_PLACE) else it[Keys.WORK_PLACE] = p.encode() }
     }
 
     /** The shoes for new workouts. 0 = none. */

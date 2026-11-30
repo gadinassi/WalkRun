@@ -85,6 +85,28 @@ object AddressLookup {
         }.getOrDefault(emptyList())
     }
 
+    /** A short name for a point (street and number, or the place), for the stops list. Null offline. */
+    suspend fun nameOf(context: Context, p: LatLon): String? {
+        if (!Geocoder.isPresent()) return null
+        val g = Geocoder(context, Locale.forLanguageTag("he"))
+        val a: Address? = runCatching {
+            if (Build.VERSION.SDK_INT >= 33) {
+                suspendCancellableCoroutine<Address?> { c ->
+                    g.getFromLocation(p.lat, p.lon, 1, object : Geocoder.GeocodeListener {
+                        override fun onGeocode(list: MutableList<Address>) { if (c.isActive) c.resume(list.firstOrNull()) }
+                        override fun onError(errorMessage: String?) { if (c.isActive) c.resume(null) }
+                    })
+                }
+            } else withContext(Dispatchers.IO) {
+                @Suppress("DEPRECATION")
+                g.getFromLocation(p.lat, p.lon, 1)?.firstOrNull()
+            }
+        }.getOrNull()
+        a ?: return null
+        val street = listOfNotNull(a.thoroughfare, a.subThoroughfare).joinToString(" ")
+        return street.ifBlank { a.featureName ?: a.locality }
+    }
+
     private fun title(a: Address): String =
         (0..a.maxAddressLineIndex).mapNotNull { a.getAddressLine(it) }.joinToString(", ").ifBlank {
             listOfNotNull(a.featureName, a.thoroughfare, a.locality).joinToString(", ")
@@ -96,7 +118,10 @@ object AddressLookup {
  * "+ נקודה" also adds it to the route ([onAdd]).
  */
 @Composable
-fun AddressSearchBar(near: () -> LatLon?, onShow: (LatLon) -> Unit, onAdd: (LatLon) -> Unit) {
+fun AddressSearchBar(
+    near: () -> LatLon?, onShow: (LatLon) -> Unit, onAdd: (AddressLookup.Place) -> Unit,
+    addLabel: String = "+ נקודה"
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val focus = LocalFocusManager.current
@@ -157,7 +182,7 @@ fun AddressSearchBar(near: () -> LatLon?, onShow: (LatLon) -> Unit, onAdd: (LatL
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f)
                             )
-                            TextButton(onClick = { onAdd(p.point); results = null }) { Text("+ נקודה") }
+                            TextButton(onClick = { onAdd(p); results = null }) { Text(addLabel) }
                         }
                     }
                 }
