@@ -177,7 +177,7 @@ private fun WorkoutCard(w: WizardWorkout) {
             Step("1", "חימום", "${TimeText.mmss(w.warmupSec)} הליכה קלה · קצב ${TimeText.mmss(w.easyPace)}")
             Step(
                 "2", w.main,
-                "${w.workName}: קצב ${TimeText.mmss(w.workPace)}, דופק ${w.workHr.first}–${w.workHr.last}" +
+                "${w.workName}: קצב ${TimeText.mmss(w.workPace)}, דופק בין ${w.workHr.first} ל-${w.workHr.last}" +
                     if (w.repeats > 1) " · ${w.restName}: קצב ${TimeText.mmss(w.restPace)}" else ""
             )
             Step("3", "שחרור", "${TimeText.mmss(w.cooldownSec)} הליכה קלה")

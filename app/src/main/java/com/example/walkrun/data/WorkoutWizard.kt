@@ -184,6 +184,8 @@ object WorkoutWizard {
         }
         val repeats = if (rest == 0) 1 else ((middle + rest) / (work + rest)).coerceAtLeast(1)
         if (repeats == 1) { work = middle; rest = 0 }
+        // The time left over is spread over the rests (whole seconds); only the remainder goes to the cool-down.
+        if (repeats > 1) rest = (middle - repeats * work) / (repeats - 1)
         val used = repeats * work + (repeats - 1) * rest
         val cooldown = cool + (middle - used)
 
