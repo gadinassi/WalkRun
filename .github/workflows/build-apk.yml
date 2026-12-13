@@ -1,0 +1,66 @@
+name: Build APK
+
+# Builds the app on every push to main (and on demand from the Actions tab), runs the unit tests,
+# and publishes app-debug.apk as a downloadable artifact.
+#
+# To get an APK signed with the permanent WalkRun key (needed to update the app already on your phone, and for
+# Google sign-in), add these two repository secrets: Settings > Secrets and variables > Actions
+#   WALKRUN_KEYSTORE_B64        the keystore file, as base64 (Windows PowerShell:
+#                               [Convert]::ToBase64String([IO.File]::ReadAllBytes("signing\<keystore file>")) )
+#   WALKRUN_KEYSTORE_PROPERTIES the full text of signing/keystore.properties
+# Without them the APK is signed with a temporary debug key: it installs on a phone that does not have WalkRun yet,
+# but cannot update an installed copy signed with the permanent key.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Restore the permanent signing key (if the secrets exist)
+        env:
+          KEYSTORE_B64: ${{ secrets.WALKRUN_KEYSTORE_B64 }}
+          KEYSTORE_PROPS: ${{ secrets.WALKRUN_KEYSTORE_PROPERTIES }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$KEYSTORE_PROPS" ]; then
+            mkdir -p signing
+            printf '%s' "$KEYSTORE_PROPS" > signing/keystore.properties
+            file=$(grep '^storeFile=' signing/keystore.properties | cut -d= -f2- | tr -d '\r')
+            printf '%s' "$KEYSTORE_B64" | base64 -d > "signing/$file"
+            echo "Signing with the permanent WalkRun key."
+          else
+            echo "::warning::No signing secrets: the APK is signed with a temporary debug key and cannot update an installed WalkRun."
+          fi
+
+      - name: Unit tests
+        run: chmod +x gradlew && ./gradlew :app:testDebugUnitTest --stacktrace
+
+      - name: Build the APK
+        run: ./gradlew :app:assembleDebug --stacktrace
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: walkrun-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 30
