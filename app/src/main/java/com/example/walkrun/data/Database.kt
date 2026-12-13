@@ -117,11 +117,14 @@ interface WorkoutDao {
     @Insert
     suspend fun insertPlannedRoute(r: PlannedRouteEntity): Long
 
-    @Query("SELECT * FROM planned_routes ORDER BY createdAt DESC")
+    @Query("SELECT * FROM planned_routes ORDER BY pinned DESC, createdAt DESC")
     fun observePlannedRoutes(): Flow<List<PlannedRouteEntity>>
 
     @Query("SELECT * FROM planned_routes WHERE id = :id")
     suspend fun getPlannedRoute(id: Long): PlannedRouteEntity?
+
+    @Query("UPDATE planned_routes SET pinned = :pinned WHERE id = :id")
+    suspend fun setPlannedRoutePinned(id: Long, pinned: Boolean)
 
     @Query("DELETE FROM planned_routes WHERE id = :id")
     suspend fun deletePlannedRoute(id: Long)
@@ -129,7 +132,7 @@ interface WorkoutDao {
 
 @Database(
     entities = [WorkoutEntity::class, TrackPointEntity::class, SegmentEntity::class, ShoeEntity::class, PlannedRouteEntity::class],
-    version = 7,
+    version = 8,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -203,9 +206,16 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** Version 8: a planned route can be pinned to the top of the list. */
+        private val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE planned_routes ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
         fun build(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "walkrun.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
                 .build()
     }
 }

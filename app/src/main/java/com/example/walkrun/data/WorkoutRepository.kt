@@ -134,6 +134,7 @@ class WorkoutRepository(private val db: AppDatabase) {
     suspend fun addPlannedRoute(r: PlannedRouteEntity): Long = dao.insertPlannedRoute(r)
     suspend fun getPlannedRoute(id: Long): PlannedRouteEntity? = dao.getPlannedRoute(id)
     suspend fun deletePlannedRoute(id: Long) = dao.deletePlannedRoute(id)
+    suspend fun setPlannedRoutePinned(id: Long, pinned: Boolean) = dao.setPlannedRoutePinned(id, pinned)
 
     // ---------------- Segments ----------------
 

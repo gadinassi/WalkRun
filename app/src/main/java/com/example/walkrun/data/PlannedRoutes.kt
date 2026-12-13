@@ -17,7 +17,9 @@ data class PlannedRouteEntity(
     val name: String,
     val pointsText: String,
     val lengthM: Double,
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    /** A pinned route stays at the top of the list. */
+    val pinned: Boolean = false
 ) {
     val points: List<LatLon> get() = RouteGeometry.decode(pointsText)
 }

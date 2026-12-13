@@ -209,6 +209,23 @@ class ProgramBadgesYearLoopTest {
     }
 
     @Test
+    fun favoriteTimeBelongsToTheFavoriteDay() {
+        // Two Saturday evenings, but mornings on three other days: the favorite day is Saturday and its time is the evening.
+        val zone = java.time.ZoneOffset.UTC
+        fun at(date: String, hour: Int) = java.time.LocalDate.parse(date).atTime(hour, 0).atZone(zone).toInstant().toEpochMilli()
+        val ws = listOf(
+            TestData.workout(id = 1, startTime = at("2026-01-03", 20)), // Saturday evening
+            TestData.workout(id = 2, startTime = at("2026-01-10", 19)), // Saturday evening
+            TestData.workout(id = 3, startTime = at("2026-01-04", 7)),  // Sunday morning
+            TestData.workout(id = 4, startTime = at("2026-01-05", 7)),  // Monday morning
+            TestData.workout(id = 5, startTime = at("2026-01-06", 7))   // Tuesday morning
+        )
+        val r = com.example.walkrun.data.YearReview.of(ws, 2026, zone)
+        assertEquals(java.time.DayOfWeek.SATURDAY, r.favoriteDay)
+        assertEquals("ערב", r.favoriteTime)
+    }
+
+    @Test
     fun badgesAndNewOnes() {
         val ws = (1..10).map { TestData.workout(id = it.toLong(), distanceM = 5200.0, startTime = now - (11 - it) * day) }
         val t = com.example.walkrun.data.Achievements.totals(ws)

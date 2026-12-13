@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Switch
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import com.example.walkrun.data.SavedPlace
@@ -109,11 +110,15 @@ fun PlannedRoutesScreen(app: WalkRunApp, onBack: () -> Unit, onNew: () -> Unit, 
                 Card(Modifier.fillMaxWidth()) {
                     Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text(r.name, fontWeight = FontWeight.Bold)
+                            Text((if (r.pinned) "📌 " else "") + r.name, fontWeight = FontWeight.Bold)
                             Text(
                                 t("${Format.km(r.lengthM)} ק\"מ · ${RouteGeometry.turns(r.points).size} פניות", "${Format.km(r.lengthM)} km · ${RouteGeometry.turns(r.points).size} turns"),
                                 style = MaterialTheme.typography.bodySmall
                             )
+                        }
+                        IconButton(onClick = { scope.launch { app.workouts.setPlannedRoutePinned(r.id, !r.pinned) } }) {
+                            Text("📌", modifier = Modifier.alpha(if (r.pinned) 1f else 0.35f),
+                                style = MaterialTheme.typography.titleMedium)
                         }
                         IconButton(onClick = { confirmDelete = r }) { Icon(Icons.Filled.Delete, contentDescription = t("מחיקה", "Delete")) }
                         RoundIconButton(
