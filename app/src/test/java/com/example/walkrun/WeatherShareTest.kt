@@ -100,7 +100,7 @@ class GoalsIntervalsAiTest {
         assertEquals(5000.0, g.next(0.0, g.WEEK_STEP_M), 0.1)
         assertEquals(15000.0, g.next(12300.0, g.WEEK_STEP_M), 0.1)
         assertEquals(20000.0, g.next(10000.0, g.MONTH_STEP_M), 0.1)
-        assertEquals("היעד השבועי: השבוע עשית 10 קילומטר מתוך 20. ", g.text("השבועי", "השבוע", 10000.0, 20000.0).substringBefore("נותרו"))
+        assertEquals("היעד השבועי: השבוע עשית 10 קילומטר מתוך 20. ", g.text("השבועי", "השבוע", 10000.0, 20000.0).substringBefore("נשארו"))
     }
 
     @Test
