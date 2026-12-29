@@ -33,7 +33,8 @@
 | `tracking/Metrics.kt` | קלוריות, BMR, אורך צעד, חישוב טיפוס |
 | `tracking/GhostComparator.kt` | השוואה למסלול קודם, זיהוי סטייה |
 | `data/RouteNavigator.kt` | ניווט ליעד: התקדמות, עצירות שנותרו, מתי לחשב מסלול חדש |
-| `tracking/VoiceAnnouncer.kt` | TTS בעברית |
+| `tracking/VoiceAnnouncer.kt` | הקראה, בחירת קול ומהירות |
+| `util/HebrewSpeech.kt` | מספרים במילים, במין הנכון, לפני ההקראה בעברית |
 | `tracking/TrackingStore.kt` | מצב משותף בין השירות לממשק |
 | `data/*` | Room (אימונים ונקודות), DataStore (הגדרות), חישוב מגמה |
 | `update/AppUpdate.kt` | בדיקה אם יש גרסה חדשה |

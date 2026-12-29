@@ -101,9 +101,9 @@ fun TrendBadge(trend: String?) {
 fun GhostLine(diffMs: Long) {
     val sec = kotlin.math.abs(diffMs) / 1000
     val (text, color) = when {
-        diffMs > 5000 -> t("פיגור של $sec שניות אחרי הביצוע הקודם", "$sec seconds behind your previous effort") to Color(0xFFC62828)
-        diffMs < -5000 -> t("הקדמה של $sec שניות על הביצוע הקודם", "$sec seconds ahead of your previous effort") to Color(0xFF2E7D32)
-        else -> t("בקצב של הביצוע הקודם", "On pace with your previous effort") to Color(0xFF616161)
+        diffMs > 5000 -> t("$sec שניות לאט יותר מהפעם הקודמת", "$sec seconds behind your previous effort") to Color(0xFFC62828)
+        diffMs < -5000 -> t("$sec שניות מהר יותר מהפעם הקודמת", "$sec seconds ahead of your previous effort") to Color(0xFF2E7D32)
+        else -> t("באותו קצב כמו בפעם הקודמת", "On pace with your previous effort") to Color(0xFF616161)
     }
     Text(text, color = color, fontWeight = FontWeight.Bold)
 }

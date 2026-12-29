@@ -326,7 +326,7 @@ class TrackingService : LifecycleService(), SensorEventListener {
     private fun guide(n: RouteNavigator) {
         if (n.arrived) {
             rerouteJob?.cancel()
-            voice.speak(t("הגעת לסוף המסלול המתוכנן.", "You reached the end of the planned route."))
+            voice.speak(t("הגעת לסוף המסלול.", "You reached the end of the planned route."))
             navText = t("הגעת לסוף המסלול", "End of route reached")
             return
         }
@@ -336,7 +336,7 @@ class TrackingService : LifecycleService(), SensorEventListener {
             val d = turn.atM - n.alongM
             if (d in 40.0..120.0 && turnFarWarned != nextTurn) {
                 turnFarWarned = nextTurn
-                voice.speak(t("בעוד ${((d / 10).toInt() * 10)} מטר, ${turn.speech}.", "In ${((d / 10).toInt() * 10)} meters, ${turn.speech.replaceFirstChar { it.lowercase() }}."))
+                voice.speak(t("עוד ${((d / 10).toInt() * 10)} מטר ${turn.speech}.", "In ${((d / 10).toInt() * 10)} meters, ${turn.speech.replaceFirstChar { it.lowercase() }}."))
             }
             if (d <= 25 && turnNearWarned != nextTurn) {
                 turnNearWarned = nextTurn
@@ -367,7 +367,7 @@ class TrackingService : LifecycleService(), SensorEventListener {
                 navText = t("מחוץ למסלול · ${n.offM.toInt()} מ'", "Off route · ${n.offM.toInt()} m")
                 if (lastOffRouteNav == 0L || time - lastOffRouteNav > ALERT_INTERVAL_MS) {
                     lastOffRouteNav = time
-                    voice.speak(t("סטית מהמסלול. אין חיבור לעדכון המסלול ליעד.", "You left the route. No connection to update the route."))
+                    voice.speak(t("יצאת מהמסלול. אין חיבור לאינטרנט, והמסלול עוד לא התעדכן.", "You left the route. No connection to update the route."))
                 }
                 return@launch
             }
@@ -375,7 +375,7 @@ class TrackingService : LifecycleService(), SensorEventListener {
             nextTurn = 0; turnFarWarned = -1; turnNearWarned = -1
             if (lastRerouteVoice == 0L || time - lastRerouteVoice > ALERT_INTERVAL_MS) {
                 lastRerouteVoice = time
-                voice.speak(t("המסלול ליעד עודכן. נותרו ${Format.distanceSpeech(n.leftM)}.", "Route updated. ${Format.distanceSpeech(n.leftM)} left."))
+                voice.speak(t("יש מסלול חדש ליעד. נשארו ${Format.distanceSpeech(n.leftM)}.", "Route updated. ${Format.distanceSpeech(n.leftM)} left."))
             }
             guide(n)
             publish()
@@ -397,6 +397,7 @@ class TrackingService : LifecycleService(), SensorEventListener {
         profile = app.settings.profile.first()
         announce = app.settings.announce.first()
         voice.duckMusic = announce.duckMusic
+        voice.choice = app.settings.voice.first()
         userMaxHr = HrZones.maxHr(profile.age)
         app.settings.hrDevice.first()?.let { (address, _) -> hrMonitor.connect(address) }
         training = app.settings.training.first()
@@ -446,7 +447,7 @@ class TrackingService : LifecycleService(), SensorEventListener {
         publish()
         voice.speak(
             when {
-                ghost != null -> t("האימון התחיל. השוואה לביצוע קודם במסלול.", "Workout started. Comparing with your previous time on this route.")
+                ghost != null -> t("האימון התחיל, עם השוואה לפעם הקודמת במסלול.", "Workout started. Comparing with your previous time on this route.")
                 route != null -> t(
                     "האימון התחיל. ניווט במסלול ${route!!.name}, ${Format.distanceSpeech(route!!.lengthM)}.",
                     "Workout started. Navigating route ${route!!.name}, ${Format.distanceSpeech(route!!.lengthM)}."
@@ -496,7 +497,7 @@ class TrackingService : LifecycleService(), SensorEventListener {
                         "and ${Format.durationSpeech(it.restMs)} walking."
                 ) +
                     (if (it.endMs > it.totalMs) t(
-                        " בסוף ${Format.durationSpeech(it.cooldownMs)} הליכת שחרור.",
+                        " בסוף הליכת שחרור של ${Format.durationSpeech(it.cooldownMs)}.",
                         " Then ${Format.durationSpeech(it.cooldownMs)} cool-down walk."
                     ) else "")
             )
@@ -510,7 +511,7 @@ class TrackingService : LifecycleService(), SensorEventListener {
     private fun pause(auto: Boolean = false) {
         if (status == TrackingStatus.PAUSED && autoPaused && !auto) {
             autoPaused = false
-            voice.speak(t("האימון הושהה.", "Workout paused."))
+            voice.speak(t("האימון בהפסקה.", "Workout paused."))
             publish()
             return
         }
@@ -521,7 +522,7 @@ class TrackingService : LifecycleService(), SensorEventListener {
         status = TrackingStatus.PAUSED
         autoPaused = auto
         currentSpeed = 0f
-        voice.speak(if (auto) t("עצירה. השהיה אוטומטית.", "Stopped. Auto-pause.") else t("האימון הושהה.", "Workout paused."))
+        voice.speak(if (auto) t("זיהיתי עצירה. האימון בהפסקה.", "Stopped. Auto-pause.") else t("האימון בהפסקה.", "Workout paused."))
         publish()
         updateNotification()
     }
@@ -555,7 +556,7 @@ class TrackingService : LifecycleService(), SensorEventListener {
         elevation.reset()
         speedWindow.reset()
         status = TrackingStatus.RECORDING
-        voice.speak(t("האימון חודש.", "Workout resumed."))
+        voice.speak(t("ממשיכים באימון.", "Workout resumed."))
         publish()
         updateNotification()
     }
@@ -635,11 +636,11 @@ class TrackingService : LifecycleService(), SensorEventListener {
         }.orEmpty()
         val goalText = if (goalM > 0) {
             val left = goalM - weekDoneM - distanceM
-            if (left > 0) t(" ליעד השבועי נותרו ${Format.distanceSpeech(left)}.", " ${Format.distanceSpeech(left)} to your weekly goal.") else ""
+            if (left > 0) t(" ליעד השבועי נשארו ${Format.distanceSpeech(left)}.", " ${Format.distanceSpeech(left)} to your weekly goal.") else ""
         } else ""
         val monthText = if (monthGoalM > 0) {
             val left = monthGoalM - monthDoneM - distanceM
-            if (left > 0) t(" ליעד החודשי נותרו ${Format.distanceSpeech(left)}.", " ${Format.distanceSpeech(left)} to your monthly goal.") else ""
+            if (left > 0) t(" ליעד החודשי נשארו ${Format.distanceSpeech(left)}.", " ${Format.distanceSpeech(left)} to your monthly goal.") else ""
         } else ""
         // A plan session is done when all its run/walk rounds were done (the cool-down is optional).
         val planText = planSession?.let { s ->
@@ -914,8 +915,8 @@ class TrackingService : LifecycleService(), SensorEventListener {
         if (now - lastPaceAlert < PACE_ALERT_GAP_MS) return
         val pace = recentPaceSecPerKm()?.takeIf { it <= 3600 } ?: return
         val text = when {
-            pace > training.slowPaceSec -> t("קצב איטי, ${Format.paceSpeech(pace)} לקילומטר. הגבר.", "Slow pace, ${Format.paceSpeech(pace)} per kilometer. Speed up.")
-            pace < training.fastPaceSec -> t("קצב מהיר, ${Format.paceSpeech(pace)} לקילומטר. האט.", "Fast pace, ${Format.paceSpeech(pace)} per kilometer. Slow down.")
+            pace > training.slowPaceSec -> t("הקצב איטי, ${Format.paceSpeech(pace)} לקילומטר. אפשר להגביר.", "Slow pace, ${Format.paceSpeech(pace)} per kilometer. Speed up.")
+            pace < training.fastPaceSec -> t("הקצב מהיר, ${Format.paceSpeech(pace)} לקילומטר. כדאי להוריד קצב.", "Fast pace, ${Format.paceSpeech(pace)} per kilometer. Slow down.")
             else -> return
         }
         lastPaceAlert = now
@@ -941,7 +942,7 @@ class TrackingService : LifecycleService(), SensorEventListener {
                 runExtendedMs += ago + 1
                 if (!runExtending) {
                     runExtending = true
-                    voice.speak(t("ממשיך בריצה. ההליכה תתחיל כשתאט.", "Keep running. The walk will start when you slow down."))
+                    voice.speak(t("ממשיכים בריצה. ההליכה תתחיל כשהקצב יירד.", "Keep running. The walk will start when you slow down."))
                 }
                 return
             }
@@ -955,18 +956,18 @@ class TrackingService : LifecycleService(), SensorEventListener {
             val restMs = iv.restMs
             voice.speak(
                 when {
-                    p.warmup -> t("חימום: הליכה ${Format.durationSpeech(p.remainingMs ?: 0)}.", "Warm-up: walk ${Format.durationSpeech(p.remainingMs ?: 0)}.")
+                    p.warmup -> t("מתחילים בחימום. הליכה של ${Format.durationSpeech(p.remainingMs ?: 0)}.", "Warm-up: walk ${Format.durationSpeech(p.remainingMs ?: 0)}.")
                     p.cooldown -> t(
-                        "סיימת את כל ${iv.repeats} הסבבים. כל הכבוד! " +
-                            "עכשיו ${Format.durationSpeech(p.remainingMs ?: 0)} הליכת שחרור.",
+                        "סיימת את כל הסבבים. כל הכבוד! " +
+                            "עכשיו הליכת שחרור של ${Format.durationSpeech(p.remainingMs ?: 0)}.",
                         "You finished all ${iv.repeats} rounds. Well done! " +
                             "Now ${Format.durationSpeech(p.remainingMs ?: 0)} cool-down walk."
                     )
-                    p.remainingMs == null && iv.cooldownMs > 0 -> t("סיום השחרור. האימון הושלם.", "Cool-down finished. Workout complete.")
-                    p.remainingMs == null -> t("סיימת את כל ${iv.repeats} הסבבים. כל הכבוד!", "You finished all ${iv.repeats} rounds. Well done!") +
+                    p.remainingMs == null && iv.cooldownMs > 0 -> t("השחרור הסתיים. סיימת את האימון.", "Cool-down finished. Workout complete.")
+                    p.remainingMs == null -> t("סיימת את כל הסבבים. כל הכבוד!", "You finished all ${iv.repeats} rounds. Well done!") +
                         (planSession?.let {
                             t(
-                                " עכשיו ${Format.durationSpeech(it.cooldownSec * 1000L)} הליכת שחרור.",
+                                " עכשיו הליכת שחרור של ${Format.durationSpeech(it.cooldownSec * 1000L)}.",
                                 " Now ${Format.durationSpeech(it.cooldownSec * 1000L)} cool-down walk."
                             )
                         } ?: "")
@@ -1058,19 +1059,19 @@ class TrackingService : LifecycleService(), SensorEventListener {
     private fun buildAnnouncement(): String {
         val e = elapsedMs()
         val sb = StringBuilder()
-        sb.append(t("מרחק ${Format.kmSpeech(distanceM)} קילומטר. ", "Distance ${Format.kmSpeech(distanceM)} kilometers. "))
+        sb.append(t("עד עכשיו ${Format.distanceSpeech(distanceM)}. ", "Distance ${Format.distanceSpeech(distanceM)}. "))
         sb.append(t("זמן ${Format.durationSpeech(e)}. ", "Time ${Format.durationSpeech(e)}. "))
         // Slower than 60 minutes per km is treated as standing.
         val current = recentPaceSecPerKm()?.takeIf { it <= 3600 }
         if (current != null) {
-            sb.append(t("קצב נוכחי ${Format.paceSpeech(current)} לקילומטר. ", "Current pace ${Format.paceSpeech(current)} per kilometer. "))
+            sb.append(t("הקצב עכשיו ${Format.paceSpeech(current)} לקילומטר. ", "Current pace ${Format.paceSpeech(current)} per kilometer. "))
         } else {
-            sb.append(t("קצב נוכחי: עצירה. ", "Current pace: stopped. "))
+            sb.append(t("כרגע בעצירה. ", "Current pace: stopped. "))
         }
         if (distanceM >= 100) {
             sb.append(
                 t(
-                    "קצב ממוצע ${Format.paceSpeech(e / 1000.0 / (distanceM / 1000.0))} לקילומטר. ",
+                    "בממוצע ${Format.paceSpeech(e / 1000.0 / (distanceM / 1000.0))} לקילומטר. ",
                     "Average pace ${Format.paceSpeech(e / 1000.0 / (distanceM / 1000.0))} per kilometer. "
                 )
             )
@@ -1078,8 +1079,8 @@ class TrackingService : LifecycleService(), SensorEventListener {
         ghost?.let { g ->
             val remaining = g.totalDistance - distanceM
             sb.append(
-                if (remaining > 0) t("נותרו ${Format.distanceSpeech(remaining)} לפי המסלול. ", "${Format.distanceSpeech(remaining)} left on the route. ")
-                else t("עברת את אורך המסלול של הביצוע הקודם. ", "You passed the length of the previous route. ")
+                if (remaining > 0) t("נשארו ${Format.distanceSpeech(remaining)} לפי המסלול. ", "${Format.distanceSpeech(remaining)} left on the route. ")
+                else t("המרחק כבר ארוך יותר מהפעם הקודמת. ", "You passed the length of the previous route. ")
             )
         }
         ghostDiffMs(e)?.let { sb.append(ghostPhrase(it)) }
@@ -1088,10 +1089,10 @@ class TrackingService : LifecycleService(), SensorEventListener {
             sb.append(t("דופק $hr", "Heart rate $hr") + (if (z > 0) t(", אזור $z, ${HrZones.NAMES[z - 1]}", ", zone $z, ${HrZones.NAMES[z - 1]}") else "") + ". ")
         }
         nav?.let { n ->
-            if (n.leftM > 0) sb.append(t("נותרו ${Format.distanceSpeech(n.leftM)} עד סוף המסלול. ", "${Format.distanceSpeech(n.leftM)} left to the end of the route. "))
+            if (n.leftM > 0) sb.append(t("נשארו ${Format.distanceSpeech(n.leftM)} עד סוף המסלול. ", "${Format.distanceSpeech(n.leftM)} left to the end of the route. "))
         }
         val toGoal = goalM - weekDoneM - distanceM
-        if (goalM > 0 && toGoal > 0) sb.append(t("ליעד השבועי נותרו ${Format.distanceSpeech(toGoal)}. ", "${Format.distanceSpeech(toGoal)} to your weekly goal. "))
+        if (goalM > 0 && toGoal > 0) sb.append(t("ליעד השבועי נשארו ${Format.distanceSpeech(toGoal)}. ", "${Format.distanceSpeech(toGoal)} to your weekly goal. "))
         return sb.toString()
     }
 
@@ -1119,9 +1120,9 @@ class TrackingService : LifecycleService(), SensorEventListener {
     private fun ghostPhrase(diffMs: Long): String {
         val sec = abs(diffMs) / 1000
         return when {
-            diffMs > GHOST_TOLERANCE_MS -> t("פיגור של $sec שניות אחרי הביצוע הקודם.", "$sec seconds behind your previous time.")
-            diffMs < -GHOST_TOLERANCE_MS -> t("הקדמה של $sec שניות על הביצוע הקודם.", "$sec seconds ahead of your previous time.")
-            else -> t("בקצב של הביצוע הקודם.", "On pace with your previous time.")
+            diffMs > GHOST_TOLERANCE_MS -> t("$sec שניות לאט יותר מהפעם הקודמת.", "$sec seconds behind your previous time.")
+            diffMs < -GHOST_TOLERANCE_MS -> t("$sec שניות מהר יותר מהפעם הקודמת.", "$sec seconds ahead of your previous time.")
+            else -> t("באותו קצב כמו בפעם הקודמת.", "On pace with your previous time.")
         }
     }
 
@@ -1133,7 +1134,7 @@ class TrackingService : LifecycleService(), SensorEventListener {
         val off = g.distanceFromRoute(loc.latitude, loc.longitude)
         if (off > OFF_ROUTE_M && now - lastOffRouteAlert > ALERT_INTERVAL_MS) {
             lastOffRouteAlert = now
-            voice.speak(t("סטייה מהמסלול: ${off.toInt()} מטר.", "Off route: ${off.toInt()} meters."))
+            voice.speak(t("יצאת מהמסלול. המרחק ממנו ${off.toInt()} מטר.", "Off route: ${off.toInt()} meters."))
         }
 
         val diff = ghostDiffMs(elapsedMs()) ?: return
@@ -1145,8 +1146,7 @@ class TrackingService : LifecycleService(), SensorEventListener {
         if (newState != ghostState && now - lastGhostAlert > ALERT_INTERVAL_MS) {
             ghostState = newState
             lastGhostAlert = now
-            val head = if (newState == 1) t("קצב איטי מהביצוע הקודם.", "Slower than your previous time.") else t("קצב מהיר מהביצוע הקודם.", "Faster than your previous time.")
-            voice.speak("$head ${ghostPhrase(diff)}")
+            voice.speak(ghostPhrase(diff))
         }
     }
 

@@ -17,7 +17,7 @@ class LangTest {
         assertEquals("Turn right", Turn(0.0, 90.0).speech)
         Lang.force(Lang.HE)
         assertEquals("ריצה", t("ריצה", "Run"))
-        assertEquals("פנה ימינה", Turn(0.0, 90.0).speech)
+        assertEquals("פונים ימינה", Turn(0.0, 90.0).speech)
     }
 
     @Test fun autoFollowsLocale() {

@@ -52,8 +52,8 @@ class RouteGeometryTest {
         assertEquals(200.0, turns[0].atM, 15.0)
         assertFalse(turns[1].right)
         assertEquals(400.0, turns[1].atM, 15.0)
-        assertEquals("פנה ימינה", turns[0].speech)
-        assertEquals("פנה שמאלה", turns[1].speech)
+        assertEquals("פונים ימינה", turns[0].speech)
+        assertEquals("פונים שמאלה", turns[1].speech)
     }
 
     @Test

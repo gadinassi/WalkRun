@@ -13,6 +13,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.time.LocalDate
 import java.time.Period
+import com.example.walkrun.tracking.VoiceChoice
+import com.example.walkrun.tracking.VoiceSpeed
 import com.example.walkrun.update.AppUpdate
 import com.example.walkrun.update.NewVersion
 import com.example.walkrun.util.t
@@ -156,6 +158,8 @@ class SettingsRepository(private val context: Context) {
         val HOME_PLACE = stringPreferencesKey("home_place")
         val WORK_PLACE = stringPreferencesKey("work_place")
         val LAST_BACKUP = longPreferencesKey("last_backup_ms")
+        val VOICE_NAME = stringPreferencesKey("voice_name")
+        val VOICE_SPEED = stringPreferencesKey("voice_speed")
         /** Last search for a newer app version: when, from which installed version, and what was found. */
         val UPDATE_CHECKED = longPreferencesKey("update_checked_ms")
         val UPDATE_FOR = stringPreferencesKey("update_checked_for")
@@ -206,6 +210,18 @@ class SettingsRepository(private val context: Context) {
             duckMusic = p[Keys.ANN_DUCK] ?: ad.duckMusic,
             kmSummary = p[Keys.ANN_KM_SUMMARY] ?: ad.kmSummary
         )
+    }
+
+    /** The voice of the announcements and its speed. */
+    val voice: Flow<VoiceChoice> = context.dataStore.data.map { p ->
+        VoiceChoice(p[Keys.VOICE_NAME], VoiceSpeed.entries.firstOrNull { it.name == p[Keys.VOICE_SPEED] } ?: VoiceSpeed.NORMAL)
+    }
+
+    suspend fun setVoice(choice: VoiceChoice) {
+        context.dataStore.edit {
+            if (choice.name == null) it.remove(Keys.VOICE_NAME) else it[Keys.VOICE_NAME] = choice.name
+            it[Keys.VOICE_SPEED] = choice.speed.name
+        }
     }
 
     private val rd = ReportSettings()

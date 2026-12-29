@@ -40,9 +40,9 @@ data class Turn(val atM: Double, val angle: Double) {
 
     val speech: String
         get() = when {
-            abs(angle) >= 120 -> if (right) t("פנה חדות ימינה", "Turn sharp right") else t("פנה חדות שמאלה", "Turn sharp left")
-            abs(angle) >= 60 -> if (right) t("פנה ימינה", "Turn right") else t("פנה שמאלה", "Turn left")
-            else -> if (right) t("פנה קלות ימינה", "Turn slightly right") else t("פנה קלות שמאלה", "Turn slightly left")
+            abs(angle) >= 120 -> if (right) t("פונים חד ימינה", "Turn sharp right") else t("פונים חד שמאלה", "Turn sharp left")
+            abs(angle) >= 60 -> if (right) t("פונים ימינה", "Turn right") else t("פונים שמאלה", "Turn left")
+            else -> if (right) t("פונים קצת ימינה", "Turn slightly right") else t("פונים קצת שמאלה", "Turn slightly left")
         }
 }
 

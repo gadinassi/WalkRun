@@ -429,6 +429,7 @@ fun SettingsScreen(app: WalkRunApp, onBack: () -> Unit, onSignedOut: () -> Unit,
             }
 
             if (sec == SettingsSection.VOICE) {
+            VoiceSettings(app)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(t("הפעלה", "On"), modifier = Modifier.weight(1f))
                 Switch(checked = annEnabled, onCheckedChange = { annEnabled = it })

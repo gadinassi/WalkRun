@@ -17,14 +17,14 @@ object GoalReminder {
     /** The next multiple of [step] above [doneM]. */
     fun next(doneM: Double, step: Double): Double = (Math.floor(doneM / step) + 1) * step
 
-    /** For example "היעד השבועי: השבוע הלכת 10 קילומטר מתוך 20. נותרו 10 קילומטר." */
+    /** For example "היעד השבועי: השבוע עשית 10 קילומטר מתוך 20. נשארו 10 קילומטר." */
     fun text(goalName: String, period: String, doneM: Double, goalM: Double): String {
         val left = goalM - doneM
         return t(
             "היעד $goalName: $period עשית ${km(doneM)} קילומטר מתוך ${km(goalM)}. ",
             "${goalName.replaceFirstChar { it.uppercase() }} goal: $period you've done ${km(doneM)} of ${km(goalM)} kilometers. "
         ) +
-            if (left > 0) t("נותרו ${Format.distanceSpeech(left)}.", "${Format.distanceSpeech(left)} to go.")
+            if (left > 0) t("נשארו ${Format.distanceSpeech(left)}.", "${Format.distanceSpeech(left)} to go.")
             else t("עברת את היעד ב-${Format.distanceSpeech(-left)}.", "You passed the goal by ${Format.distanceSpeech(-left)}.")
     }
 }

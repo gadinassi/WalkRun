@@ -114,11 +114,11 @@ object Weather {
         val feels = n.feelsC.roundToInt()
         return when {
             feels >= 35 -> t(
-                "אזהרת חום: $feels מעלות מורגשות. עדיף לקצר את האימון, לשתות הרבה ולחפש צל.",
+                "אזהרת חום: מרגיש כמו $feels מעלות. עדיף לקצר את האימון, לשתות הרבה ולחפש צל.",
                 "Heat warning: feels like $feels degrees. Better to shorten the workout, drink plenty and look for shade."
             )
             feels >= 30 -> t(
-                "חם בחוץ: $feels מעלות מורגשות. קח מים והאט את הקצב.",
+                "חם בחוץ: מרגיש כמו $feels מעלות. כדאי לקחת מים ולהוריד קצב.",
                 "It's hot out: feels like $feels degrees. Take water and slow your pace."
             )
             else -> null

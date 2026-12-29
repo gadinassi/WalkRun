@@ -54,6 +54,6 @@ object Format {
 
     fun paceSpeech(secPerKm: Double): String {
         val v = secPerKm.roundToInt()
-        return t("${v / 60} דקות ו-${v % 60} שניות", "${v / 60} minutes ${v % 60} seconds")
+        return durationSpeech(v * 1000L)
     }
 }
