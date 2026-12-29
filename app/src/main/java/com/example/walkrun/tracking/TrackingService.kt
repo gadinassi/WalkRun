@@ -32,8 +32,8 @@ import com.example.walkrun.data.ShoeWear
 import com.example.walkrun.data.PlanSession
 import com.example.walkrun.data.TrainingPlan
 import com.example.walkrun.data.PlannedRouteEntity
-import com.example.walkrun.data.RouteGeometry
-import com.example.walkrun.data.Turn
+import com.example.walkrun.data.RouteNavigator
+import com.example.walkrun.data.RouteSnapper
 import com.example.walkrun.data.Trend
 import com.example.walkrun.data.Week
 import com.example.walkrun.report.Reports
@@ -98,7 +98,8 @@ class TrackingService : LifecycleService(), SensorEventListener {
         private const val AUTO_RESUME_M = 15f
         private const val PACE_ALERT_GAP_MS = 60_000L
         private const val PACE_ALERT_MIN_M = 200.0
-        private const val ROUTE_OFF_M = 40.0
+        /** At most one new way to the destination in this time (also between tries without internet). */
+        private const val REROUTE_GAP_MS = 20_000L
 
         /** [planKey]: a training plan session ("2-3") whose intervals this workout follows. */
         fun start(context: Context, type: WorkoutType, ghostWorkoutId: Long?, planKey: String? = null) {
@@ -213,15 +214,15 @@ class TrackingService : LifecycleService(), SensorEventListener {
 
     // Planned route navigation
     private var route: PlannedRouteEntity? = null
-    private var routePoints: List<LatLon> = emptyList()
-    private var routeTurns: List<Turn> = emptyList()
-    private var routeAlongM = 0.0
-    private var routeIndex = 0
+    /** The way to the destination now. It is calculated again when the user leaves it. */
+    private var nav: RouteNavigator? = null
     private var nextTurn = 0
     private var turnFarWarned = -1
     private var turnNearWarned = -1
+    private var rerouteJob: Job? = null
+    private var lastReroute = 0L
+    private var lastRerouteVoice = 0L
     private var lastOffRouteNav = 0L
-    private var routeEndAnnounced = false
     private var navText: String? = null
 
     private var tickJob: Job? = null
@@ -297,35 +298,42 @@ class TrackingService : LifecycleService(), SensorEventListener {
         kmSplitter = KmSplitter()
         hrSum = 0; hrCount = 0; hrMax = 0
         HeartRateHub.clear()
-        route = null; routePoints = emptyList(); routeTurns = emptyList(); routeAlongM = 0.0; routeIndex = 0
-        nextTurn = 0; turnFarWarned = -1; turnNearWarned = -1; lastOffRouteNav = 0L; routeEndAnnounced = false
+        route = null; nav = null; rerouteJob?.cancel(); rerouteJob = null
+        nextTurn = 0; turnFarWarned = -1; turnNearWarned = -1
+        lastReroute = 0L; lastRerouteVoice = 0L; lastOffRouteNav = 0L
         navText = null
     }
 
-    /** Voice guidance along a planned route: turns ahead, off-route alert, end of the route. */
+    /**
+     * Voice guidance to the destination of a planned route: turns ahead and the arrival.
+     * When the user leaves the way, a new one is calculated from the current location (see [reroute]).
+     */
     private fun checkRouteGuidance(loc: Location) {
-        val r = route ?: return
-        val pts = routePoints
-        val proj = RouteGeometry.project(pts, LatLon(loc.latitude, loc.longitude), routeIndex) ?: return
-        val now = SystemClock.elapsedRealtime()
-        if (proj.offM > ROUTE_OFF_M) {
-            navText = t("מחוץ למסלול · ${proj.offM.toInt()} מ'", "Off route · ${proj.offM.toInt()} m")
-            if (now - lastOffRouteNav > ALERT_INTERVAL_MS) {
-                lastOffRouteNav = now
-                voice.speak(t("סטית מהמסלול המתוכנן.", "You left the planned route."))
-            }
+        val n = nav ?: return
+        if (n.arrived) return
+        val here = LatLon(loc.latitude, loc.longitude)
+        n.onLocation(here)
+        if (n.needsReroute) reroute(n, here)
+        if (n.offRoute) {
+            navText = if (rerouteJob?.isActive == true) t("מחשב מסלול חדש ליעד...", "Calculating a new route...")
+            else t("מחוץ למסלול · ${n.offM.toInt()} מ'", "Off route · ${n.offM.toInt()} m")
             return
         }
-        // Progress only goes forward (a little GPS jitter back is ignored).
-        if (proj.alongM >= routeAlongM - 30) {
-            routeAlongM = maxOf(routeAlongM, proj.alongM)
-            routeIndex = proj.index
+        guide(n)
+    }
+
+    /** The next turn, or the distance left, on the way the user follows now. */
+    private fun guide(n: RouteNavigator) {
+        if (n.arrived) {
+            rerouteJob?.cancel()
+            voice.speak(t("הגעת לסוף המסלול המתוכנן.", "You reached the end of the planned route."))
+            navText = t("הגעת לסוף המסלול", "End of route reached")
+            return
         }
-        while (nextTurn < routeTurns.size && routeTurns[nextTurn].atM < routeAlongM - 10) nextTurn++
-        val turn = routeTurns.getOrNull(nextTurn)
-        val left = r.lengthM - routeAlongM
+        while (nextTurn < n.turns.size && n.turns[nextTurn].atM < n.alongM - 10) nextTurn++
+        val turn = n.turns.getOrNull(nextTurn)
         navText = if (turn != null) {
-            val d = turn.atM - routeAlongM
+            val d = turn.atM - n.alongM
             if (d in 40.0..120.0 && turnFarWarned != nextTurn) {
                 turnFarWarned = nextTurn
                 voice.speak(t("בעוד ${((d / 10).toInt() * 10)} מטר, ${turn.speech}.", "In ${((d / 10).toInt() * 10)} meters, ${turn.speech.replaceFirstChar { it.lowercase() }}."))
@@ -335,11 +343,42 @@ class TrackingService : LifecycleService(), SensorEventListener {
                 voice.speak("${turn.speech}.")
             }
             t("בעוד ${d.toInt().coerceAtLeast(0)} מ' ${turn.speech}", "In ${d.toInt().coerceAtLeast(0)} m ${turn.speech.replaceFirstChar { it.lowercase() }}")
-        } else t("ישר עד הסוף · נותרו ${Format.km(left.coerceAtLeast(0.0))} ק\"מ", "Straight to the end · ${Format.km(left.coerceAtLeast(0.0))} km left")
-        if (left <= 25 && !routeEndAnnounced) {
-            routeEndAnnounced = true
-            voice.speak(t("הגעת לסוף המסלול המתוכנן.", "You reached the end of the planned route."))
-            navText = t("הגעת לסוף המסלול", "End of route reached")
+        } else t("ישר עד הסוף · נותרו ${Format.km(n.leftM)} ק\"מ", "Straight to the end · ${Format.km(n.leftM)} km left")
+    }
+
+    /**
+     * A new way from [here], through the stops not reached yet, to the destination. It replaces the way chosen at
+     * the start: the map, the turns, the distance left and the progress follow it.
+     * Without internet the old way stays, and the next locations try again.
+     */
+    private fun reroute(n: RouteNavigator, here: LatLon) {
+        val r = route ?: return
+        val now = SystemClock.elapsedRealtime()
+        if (rerouteJob?.isActive == true || (lastReroute != 0L && now - lastReroute < REROUTE_GAP_MS)) return
+        lastReroute = now
+        rerouteJob = lifecycleScope.launch {
+            val points = n.waypointsFrom(here)
+            // A route planned with straight lines stays that way, and nothing is sent to the server.
+            val path = if (r.onStreets) RouteSnapper.route(points) else points
+            // Meanwhile the workout ended, or the user came back to the way.
+            if (nav !== n || !n.offRoute || (status != TrackingStatus.RECORDING && status != TrackingStatus.PAUSED)) return@launch
+            val time = SystemClock.elapsedRealtime()
+            if (path == null || path.size < 2) {
+                navText = t("מחוץ למסלול · ${n.offM.toInt()} מ'", "Off route · ${n.offM.toInt()} m")
+                if (lastOffRouteNav == 0L || time - lastOffRouteNav > ALERT_INTERVAL_MS) {
+                    lastOffRouteNav = time
+                    voice.speak(t("סטית מהמסלול. אין חיבור לעדכון המסלול ליעד.", "You left the route. No connection to update the route."))
+                }
+                return@launch
+            }
+            n.replacePath(path, here, distanceM)
+            nextTurn = 0; turnFarWarned = -1; turnNearWarned = -1
+            if (lastRerouteVoice == 0L || time - lastRerouteVoice > ALERT_INTERVAL_MS) {
+                lastRerouteVoice = time
+                voice.speak(t("המסלול ליעד עודכן. נותרו ${Format.distanceSpeech(n.leftM)}.", "Route updated. ${Format.distanceSpeech(n.leftM)} left."))
+            }
+            guide(n)
+            publish()
         }
     }
 
@@ -347,8 +386,7 @@ class TrackingService : LifecycleService(), SensorEventListener {
         plannedRouteId?.let { id ->
             app.workouts.getPlannedRoute(id)?.let { r ->
                 route = r
-                routePoints = r.points
-                routeTurns = RouteGeometry.turns(routePoints)
+                nav = RouteNavigator(r.points, r.targets)
                 routeTitle = r.name
             }
         }
@@ -799,6 +837,8 @@ class TrackingService : LifecycleService(), SensorEventListener {
         sensorManager.unregisterListener(this)
         tickJob?.cancel()
         tickJob = null
+        rerouteJob?.cancel()
+        rerouteJob = null
     }
 
     // ---------------- Calculations ----------------
@@ -1047,9 +1087,8 @@ class TrackingService : LifecycleService(), SensorEventListener {
             val z = HrZones.zone(hr, userMaxHr)
             sb.append(t("דופק $hr", "Heart rate $hr") + (if (z > 0) t(", אזור $z, ${HrZones.NAMES[z - 1]}", ", zone $z, ${HrZones.NAMES[z - 1]}") else "") + ". ")
         }
-        route?.let { r ->
-            val left = r.lengthM - routeAlongM
-            if (left > 0) sb.append(t("נותרו ${Format.distanceSpeech(left)} במסלול המתוכנן. ", "${Format.distanceSpeech(left)} left on the planned route. "))
+        nav?.let { n ->
+            if (n.leftM > 0) sb.append(t("נותרו ${Format.distanceSpeech(n.leftM)} עד סוף המסלול. ", "${Format.distanceSpeech(n.leftM)} left to the end of the route. "))
         }
         val toGoal = goalM - weekDoneM - distanceM
         if (goalM > 0 && toGoal > 0) sb.append(t("ליעד השבועי נותרו ${Format.distanceSpeech(toGoal)}. ", "${Format.distanceSpeech(toGoal)} to your weekly goal. "))
@@ -1125,13 +1164,11 @@ class TrackingService : LifecycleService(), SensorEventListener {
 
     /**
      * Repeated workout: distance done against the reference distance.
-     * Planned route: the furthest point reached along the route (so a detour does not count).
+     * Planned route: the furthest point reached along the way to the destination, as it is now.
      */
     private fun routeProgress(): Float? {
         ghost?.let { g -> if (g.totalDistance > 0) return (distanceM / g.totalDistance).toFloat().coerceIn(0f, 1f) }
-        val r = route ?: return null
-        if (r.lengthM <= 0) return null
-        return (routeAlongM / r.lengthM).toFloat().coerceIn(0f, 1f)
+        return nav?.progress
     }
 
     private fun publish() {
@@ -1150,7 +1187,7 @@ class TrackingService : LifecycleService(), SensorEventListener {
                 calories = totalCalories(elapsed),
                 elevationGainM = elevation.gain,
                 segments = segmentsSnapshot,
-                reference = ghost?.path ?: routePoints,
+                reference = ghost?.path ?: nav?.path.orEmpty(),
                 ghostDiffMs = ghostDiffMs(elapsed),
                 autoPaused = autoPaused,
                 intervalLabel = intervalLabel(),

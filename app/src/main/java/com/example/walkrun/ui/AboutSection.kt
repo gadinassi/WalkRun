@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
 import com.example.walkrun.BuildConfig
 import com.example.walkrun.HealthPrivacyActivity
+import com.example.walkrun.WalkRunApp
 import com.example.walkrun.ads.StartAd
 import com.example.walkrun.util.Format
 import com.example.walkrun.util.t
@@ -67,6 +68,8 @@ fun AboutSection() {
             textAlign = TextAlign.Center
         )
     }
+
+    UpdateCheckButton(context.applicationContext as WalkRunApp)
 
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {

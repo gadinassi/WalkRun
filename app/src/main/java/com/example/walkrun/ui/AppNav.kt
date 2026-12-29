@@ -11,7 +11,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -29,6 +32,7 @@ import com.example.walkrun.StartRequest
 import com.example.walkrun.data.WorkoutType
 import com.example.walkrun.report.WalkRunWidget
 import com.example.walkrun.tracking.TrackingStatus
+import com.example.walkrun.update.AppUpdate
 import com.example.walkrun.util.t
 
 @Composable
@@ -92,6 +96,12 @@ fun AppNav(app: WalkRunApp) {
         runCatching { app.workouts.backfillWeather() }
         // The newest weight from a scale or health app, when there is a new weighing.
         runCatching { com.example.walkrun.report.HealthSync.syncWeight(app) }
+    }
+
+    // Look for a newer version when the app comes to the front (at most twice a day, see AppUpdate).
+    val owner = LocalLifecycleOwner.current
+    LaunchedEffect(owner) {
+        owner.repeatOnLifecycle(Lifecycle.State.STARTED) { AppUpdate.checkIfDue(app) }
     }
 
     NavHost(navController = nav, startDestination = startRoute) {

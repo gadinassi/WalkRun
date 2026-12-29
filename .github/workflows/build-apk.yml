@@ -2,6 +2,8 @@ name: Build APK
 
 # Builds the app on every push to main (and on demand from the Actions tab), runs the unit tests,
 # and publishes app-debug.apk as a downloadable artifact.
+# On main, when the APK is signed with the permanent key and app/build.gradle.kts has a new versionName, it also
+# publishes a GitHub release (v1.1, v1.2...). The installed app looks there for a newer version and offers it.
 #
 # To get an APK signed with the permanent WalkRun key (needed to update the app already on your phone, and for
 # Google sign-in), add these two repository secrets: Settings > Secrets and variables > Actions
@@ -9,7 +11,7 @@ name: Build APK
 #                               [Convert]::ToBase64String([IO.File]::ReadAllBytes("signing\<keystore file>")) )
 #   WALKRUN_KEYSTORE_PROPERTIES the full text of signing/keystore.properties
 # Without them the APK is signed with a temporary debug key: it installs on a phone that does not have WalkRun yet,
-# but cannot update an installed copy signed with the permanent key.
+# but cannot update an installed copy signed with the permanent key, so no release is published.
 
 on:
   push:
@@ -27,6 +29,9 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    outputs:
+      signed: ${{ steps.key.outputs.signed }}
+      version: ${{ steps.version.outputs.name }}
     steps:
       - uses: actions/checkout@v4
 
@@ -37,7 +42,15 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      - name: Read the version
+        id: version
+        run: |
+          name=$(sed -n 's/^ *versionName = "\([0-9.]*\)".*/\1/p' app/build.gradle.kts)
+          test -n "$name"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+
       - name: Restore the permanent signing key (if the secrets exist)
+        id: key
         env:
           KEYSTORE_B64: ${{ secrets.WALKRUN_KEYSTORE_B64 }}
           KEYSTORE_PROPS: ${{ secrets.WALKRUN_KEYSTORE_PROPERTIES }}
@@ -48,8 +61,10 @@ jobs:
             file=$(grep '^storeFile=' signing/keystore.properties | cut -d= -f2- | tr -d '\r')
             printf '%s' "$KEYSTORE_B64" | base64 -d > "signing/$file"
             echo "Signing with the permanent WalkRun key."
+            echo "signed=true" >> "$GITHUB_OUTPUT"
           else
-            echo "::warning::No signing secrets: the APK is signed with a temporary debug key and cannot update an installed WalkRun."
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::No signing secrets: the APK is signed with a temporary debug key and cannot update an installed WalkRun. No release is published."
           fi
 
       - name: Unit tests
@@ -64,3 +79,29 @@ jobs:
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 30
+
+  # The version the installed app offers as an update (AppUpdate.kt).
+  release:
+    needs: build
+    if: github.ref == 'refs/heads/main' && needs.build.outputs.signed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: walkrun-debug-apk
+
+      - name: Publish a release, if this version has none yet
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          if gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "::notice::Version $VERSION is already published. Raise versionCode and versionName to publish a new one."
+          else
+            mv app-debug.apk "WalkRun-$VERSION.apk"
+            gh release create "v$VERSION" "WalkRun-$VERSION.apk" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+              --title "WalkRun $VERSION" --generate-notes
+          fi

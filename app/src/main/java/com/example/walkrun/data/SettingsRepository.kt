@@ -13,6 +13,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.time.LocalDate
 import java.time.Period
+import com.example.walkrun.update.AppUpdate
+import com.example.walkrun.update.NewVersion
 import com.example.walkrun.util.t
 
 private val Context.dataStore by preferencesDataStore(name = "settings")
@@ -154,6 +156,13 @@ class SettingsRepository(private val context: Context) {
         val HOME_PLACE = stringPreferencesKey("home_place")
         val WORK_PLACE = stringPreferencesKey("work_place")
         val LAST_BACKUP = longPreferencesKey("last_backup_ms")
+        /** Last search for a newer app version: when, from which installed version, and what was found. */
+        val UPDATE_CHECKED = longPreferencesKey("update_checked_ms")
+        val UPDATE_FOR = stringPreferencesKey("update_checked_for")
+        val UPDATE_ID = stringPreferencesKey("update_id")
+        val UPDATE_NAME = stringPreferencesKey("update_name")
+        val UPDATE_URL = stringPreferencesKey("update_url")
+        val UPDATE_HIDDEN = stringPreferencesKey("update_hidden_id")
         val PACE_ALERT = booleanPreferencesKey("pace_alert")
         val SLOW_PACE = intPreferencesKey("pace_alert_slow_sec")
         val FAST_PACE = intPreferencesKey("pace_alert_fast_sec")
@@ -365,6 +374,39 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setWorkPlace(p: SavedPlace?) {
         context.dataStore.edit { if (p == null) it.remove(Keys.WORK_PLACE) else it[Keys.WORK_PLACE] = p.encode() }
+    }
+
+    /** When a newer version was last looked for. 0 = never, or not since the app was updated. */
+    val updateChecked: Flow<Long> = context.dataStore.data.map {
+        if (it[Keys.UPDATE_FOR] == AppUpdate.INSTALLED) it[Keys.UPDATE_CHECKED] ?: 0L else 0L
+    }
+
+    /** The newer version to offer on the home screen. Null = none, or the user chose "not now" for it. */
+    val newVersion: Flow<NewVersion?> = context.dataStore.data.map { p ->
+        val id = p[Keys.UPDATE_ID]
+        val url = p[Keys.UPDATE_URL]
+        // Found before the app was updated: not relevant any more.
+        if (id == null || url == null || p[Keys.UPDATE_FOR] != AppUpdate.INSTALLED || p[Keys.UPDATE_HIDDEN] == id) null
+        else NewVersion(id, p[Keys.UPDATE_NAME], url)
+    }
+
+    /** Saves the result of a check. [found] null = the installed version is the newest. */
+    suspend fun saveUpdateCheck(found: NewVersion?) {
+        context.dataStore.edit {
+            it[Keys.UPDATE_CHECKED] = System.currentTimeMillis()
+            it[Keys.UPDATE_FOR] = AppUpdate.INSTALLED
+            it.remove(Keys.UPDATE_ID); it.remove(Keys.UPDATE_NAME); it.remove(Keys.UPDATE_URL)
+            if (found != null) {
+                it[Keys.UPDATE_ID] = found.id
+                found.name?.let { n -> it[Keys.UPDATE_NAME] = n }
+                it[Keys.UPDATE_URL] = found.url
+            }
+        }
+    }
+
+    /** "Not now": this version is not offered again on the home screen. The next one is. */
+    suspend fun hideNewVersion(id: String) {
+        context.dataStore.edit { it[Keys.UPDATE_HIDDEN] = id }
     }
 
     /** The shoes for new workouts. 0 = none. */

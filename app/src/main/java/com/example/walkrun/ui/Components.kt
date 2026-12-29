@@ -262,7 +262,7 @@ private class RouteOverlays {
     var lastTouchRealtime = 0L
     var lineColor = DarkBlue.toArgb()
     private var refLine: Polyline? = null
-    private var refSize = -1
+    private var shownRef: List<LatLon>? = null
     private val lines = mutableListOf<Polyline>()
     private val counts = mutableListOf<Int>()
 
@@ -271,12 +271,13 @@ private class RouteOverlays {
     /** Returns true if a line changed. */
     fun sync(map: MapView, segments: List<List<LatLon>>, reference: List<LatLon>): Boolean {
         var changed = false
-        if (reference.size != refSize) {
+        // Compared by content: a new way to the destination can have the same number of points.
+        if (reference != shownRef) {
             refLine?.let { map.overlays.remove(it) }
             refLine = if (reference.size > 1) {
                 polyline(reference, 0xFF9E9E9E.toInt(), 10f).also { map.overlays.add(0, it) }
             } else null
-            refSize = reference.size
+            shownRef = reference
             changed = true
         }
         // A new workout starts again with fewer points: remove the old lines.

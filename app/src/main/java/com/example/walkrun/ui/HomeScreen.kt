@@ -117,6 +117,8 @@ fun HomeScreen(
             }
         }
 
+        UpdateCard(app)
+
         TodayCard(
             steps = steps,
             weekKm = Week.currentRange().let { (from, to) -> workouts.filter { it.startTime in from until to }.sumOf { it.distanceM } / 1000 },

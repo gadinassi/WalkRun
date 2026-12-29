@@ -19,9 +19,18 @@ data class PlannedRouteEntity(
     val lengthM: Double,
     val createdAt: Long = System.currentTimeMillis(),
     /** A pinned route stays at the top of the list. */
-    val pinned: Boolean = false
+    val pinned: Boolean = false,
+    /**
+     * The points to pass after the start, in order: the stops, then the destination (in a loop: the start again).
+     * A new way to the destination is calculated from them when the user leaves the route.
+     * Empty = saved before version 1.1 (see [RouteGeometry.guessTargets]).
+     */
+    val targetsText: String = "",
+    /** The line follows streets and paths (routing server). False = straight lines between the points. */
+    val onStreets: Boolean = true
 ) {
     val points: List<LatLon> get() = RouteGeometry.decode(pointsText)
+    val targets: List<LatLon> get() = RouteGeometry.decode(targetsText).ifEmpty { RouteGeometry.guessTargets(points) }
 }
 
 /** A turn on a planned route: where it is (meters from the start) and which way. */
@@ -95,40 +104,114 @@ object RouteGeometry {
     }
 
     /**
+     * The points to pass, for a route saved without them. A route that ends far from its start leads to a
+     * destination: only its end matters. A route that comes back near its start is a tour: three points along it
+     * are kept too, so that a new way does not cut the tour short and go straight back.
+     */
+    fun guessTargets(points: List<LatLon>): List<LatLon> {
+        if (points.size < 2) return emptyList()
+        val length = length(points)
+        if (dist(points.first(), points.last()) > length * 0.25) return listOf(points.last())
+        return listOf(0.25, 0.5, 0.75).map { pointAt(points, length * it) } + points.last()
+    }
+
+    /** The point [alongM] meters from the start of the route. */
+    fun pointAt(points: List<LatLon>, alongM: Double): LatLon {
+        var left = alongM
+        for (i in 0 until points.size - 1) {
+            val d = dist(points[i], points[i + 1])
+            if (left <= d && d > 0) {
+                val f = (left / d).coerceIn(0.0, 1.0)
+                return LatLon(
+                    points[i].lat + (points[i + 1].lat - points[i].lat) * f,
+                    points[i].lon + (points[i + 1].lon - points[i].lon) * f
+                )
+            }
+            left -= d
+        }
+        return points.last()
+    }
+
+    /**
+     * Where each of [targets] is along the route, in meters from the start. They are passed in order, so each one is
+     * searched after the one before it. The route can pass a target twice (out and back): the first time counts.
+     */
+    fun alongOf(points: List<LatLon>, targets: List<LatLon>): List<Double> {
+        if (points.size < 2) return targets.map { 0.0 }
+        val cum = cumulative(points)
+        var from = 0.0
+        return targets.map { target ->
+            var bestOff = Double.MAX_VALUE
+            var bestAlong = from
+            for (i in 0 until points.size - 1) {
+                if (cum[i + 1] < from) continue
+                val (along, off) = onSegment(points, cum, i, target)
+                if (off < bestOff - 5) { bestOff = off; bestAlong = maxOf(along, from) }
+            }
+            from = bestAlong
+            bestAlong
+        }
+    }
+
+    private fun cumulative(points: List<LatLon>): DoubleArray {
+        val cum = DoubleArray(points.size)
+        for (i in 1 until points.size) cum[i] = cum[i - 1] + dist(points[i - 1], points[i])
+        return cum
+    }
+
+    /** The point of segment [i] nearest to [p]: its distance from the start of the route, and from [p]. */
+    private fun onSegment(points: List<LatLon>, cum: DoubleArray, i: Int, p: LatLon): Pair<Double, Double> {
+        val a = points[i]
+        val b = points[i + 1]
+        // Local flat projection (meters), good for short segments.
+        val kx = 111_320.0 * cos(Math.toRadians(a.lat))
+        val ky = 110_540.0
+        val bx = (b.lon - a.lon) * kx
+        val by = (b.lat - a.lat) * ky
+        val px = (p.lon - a.lon) * kx
+        val py = (p.lat - a.lat) * ky
+        val len2 = bx * bx + by * by
+        val t = if (len2 > 0) ((px * bx + py * by) / len2).coerceIn(0.0, 1.0) else 0.0
+        val dx = px - t * bx
+        val dy = py - t * by
+        return (cum[i] + t * kotlin.math.sqrt(len2)) to kotlin.math.sqrt(dx * dx + dy * dy)
+    }
+
+    /**
      * Where a position is on the route: distance along it and distance off it.
      * Searches near [fromIndex] first (the route can cross itself), so progress does not jump back.
      */
     data class Projection(val alongM: Double, val offM: Double, val index: Int)
 
-    fun project(points: List<LatLon>, p: LatLon, fromIndex: Int = 0, window: Int = 60): Projection? {
+    /**
+     * [expectedAlongM]: the progress so far. A route that goes out and back on the same street passes every point
+     * twice; the pass nearest to the expected progress is taken, so the progress does not jump to the way back.
+     */
+    fun project(
+        points: List<LatLon>, p: LatLon, fromIndex: Int = 0, window: Int = 60, expectedAlongM: Double? = null
+    ): Projection? {
         if (points.size < 2) return null
-        val cum = DoubleArray(points.size)
-        for (i in 1 until points.size) cum[i] = cum[i - 1] + dist(points[i - 1], points[i])
-        var best: Projection? = null
+        val cum = cumulative(points)
+        /** Extra "distance" for a place far from the expected progress. Going back costs more than going on. */
+        fun penalty(along: Double): Double {
+            val e = expectedAlongM ?: return 0.0
+            return if (along >= e) (along - e) * 0.05 else (e - along) * 0.2
+        }
+        fun search(range: IntRange, weight: Double): Projection? {
+            var best: Projection? = null
+            var bestScore = Double.MAX_VALUE
+            for (i in range) {
+                val (along, off) = onSegment(points, cum, i, p)
+                val score = off + weight * penalty(along)
+                if (score < bestScore) { bestScore = score; best = Projection(along, off, i) }
+            }
+            return best
+        }
         val start = (fromIndex - 2).coerceAtLeast(0)
         val end = (fromIndex + window).coerceAtMost(points.size - 1)
-        fun search(range: IntRange) {
-            for (i in range) {
-                val a = points[i]
-                val b = points[i + 1]
-                // Local flat projection (meters), good for short segments.
-                val kx = 111_320.0 * cos(Math.toRadians(a.lat))
-                val ky = 110_540.0
-                val bx = (b.lon - a.lon) * kx
-                val by = (b.lat - a.lat) * ky
-                val px = (p.lon - a.lon) * kx
-                val py = (p.lat - a.lat) * ky
-                val len2 = bx * bx + by * by
-                val t = if (len2 > 0) ((px * bx + py * by) / len2).coerceIn(0.0, 1.0) else 0.0
-                val dx = px - t * bx
-                val dy = py - t * by
-                val off = kotlin.math.sqrt(dx * dx + dy * dy)
-                if (best == null || off < best!!.offM) best = Projection(cum[i] + t * kotlin.math.sqrt(len2), off, i)
-            }
-        }
-        search(start until end)
-        // Far from the expected part: search the whole route.
-        if (best == null || best!!.offM > 50) search(0 until points.size - 1)
-        return best
+        val near = search(start until end, 1.0)
+        if (near != null && near.offM <= 50) return near
+        // Far from the expected part: search the whole route. The expected progress only decides between equal places.
+        return search(0 until points.size - 1, 0.01)
     }
 }

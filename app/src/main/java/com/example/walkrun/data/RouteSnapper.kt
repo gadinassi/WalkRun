@@ -13,7 +13,8 @@ import java.util.Locale
 /**
  * Walking route between the points the user tapped, along streets and paths.
  * Uses the public OSRM foot server of the OpenStreetMap Germany association (FOSSGIS).
- * Only the tapped points are sent. Returns null when the server cannot be reached.
+ * Used when planning a route (only the tapped points are sent), and during a workout when the user leaves the
+ * route (the current location, the stops left and the destination are sent). Returns null when the server cannot be reached.
  */
 object RouteSnapper {
     private const val SERVER = "https://routing.openstreetmap.de/routed-foot/route/v1/foot/"

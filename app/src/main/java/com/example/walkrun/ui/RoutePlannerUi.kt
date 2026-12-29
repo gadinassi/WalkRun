@@ -358,7 +358,10 @@ fun RoutePlannerScreen(app: WalkRunApp, onBack: () -> Unit) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = snap, onCheckedChange = { snap = it })
                     Text(
-                        t("צמוד לרחובות ולשבילים", "Follow streets and paths") + if (snap) t(" (הנקודות נשלחות ל-routing.openstreetmap.de)", " (points are sent to routing.openstreetmap.de)") else "",
+                        t("צמוד לרחובות ולשבילים", "Follow streets and paths") + if (snap) t(
+                            " (הנקודות, ובסטייה מהמסלול גם המיקום, נשלחים ל-routing.openstreetmap.de)",
+                            " (the points, and your location when you leave the route, are sent to routing.openstreetmap.de)"
+                        ) else "",
                         style = MaterialTheme.typography.labelSmall
                     )
                 }
@@ -491,7 +494,10 @@ fun RoutePlannerScreen(app: WalkRunApp, onBack: () -> Unit) {
                 TextButton(enabled = name.isNotBlank(), onClick = {
                     askName = false
                     val r = PlannedRouteEntity(
-                        name = name.trim(), pointsText = RouteGeometry.encode(path), lengthM = RouteGeometry.length(path)
+                        name = name.trim(), pointsText = RouteGeometry.encode(path), lengthM = RouteGeometry.length(path),
+                        // The stops and the destination: a new way to them is calculated when leaving the route.
+                        targetsText = RouteGeometry.encode(waypoints.drop(1) + if (loop) waypoints.take(1) else emptyList()),
+                        onStreets = snap
                     )
                     scope.launch {
                         app.workouts.addPlannedRoute(r)

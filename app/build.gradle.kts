@@ -17,8 +17,10 @@ android {
         applicationId = "com.gadinassi.walkrun"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0"
+        // Raise both for every version (and the watch, in wear/build.gradle.kts).
+        // GitHub publishes a release for a new versionName, and the installed app offers it.
+        versionCode = 2
+        versionName = "1.1"
 
         // OAuth 2.0 *Web application* client ID from Google Cloud Console.
         // An Android client with this package name and the signing SHA-1 must exist in the same project.
@@ -134,6 +136,9 @@ dependencies {
     // Google ad when the app opens (app open ad), with the Google consent form (UMP) where the law asks for one.
     implementation("com.google.android.gms:play-services-ads:25.5.0")
     implementation("com.google.android.ump:user-messaging-platform:3.2.0")
+
+    // Asks Google Play if a newer version is available (only the Play build; see AppUpdate).
+    implementation("com.google.android.play:app-update:2.1.0")
 
     testImplementation("junit:junit:4.13.2")
     // The real org.json for JVM tests (Android's copy is only a stub there).
