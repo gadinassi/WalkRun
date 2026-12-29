@@ -13,7 +13,7 @@ android {
 
     defaultConfig {
         // The Google Play id. Play rejects com.example.*, and the id can never change after publishing.
-        // Debug builds keep the old id (see androidComponents below) so the phone's current app keeps its data.
+        // Debug builds (the APK on GitHub) have their own id, see androidComponents below.
         applicationId = "com.gadinassi.walkrun"
         minSdk = 26
         targetSdk = 36
@@ -94,9 +94,12 @@ android {
     }
 }
 
-// Debug builds keep the old id: the installed app, its data and its Google Cloud OAuth client stay as they are.
+// The APK published on GitHub. Its id is not the Play id, so both can be installed on one phone.
+// Until version 1.0 the id was com.example.walkrun. The key that signed it was lost, and Android updates an app only
+// with the same key. With a new id, the new app is installed next to the old one, and the workouts move with the
+// Google Drive backup (the hidden Drive folder belongs to the Google Cloud project, not to the id or the key).
 androidComponents {
-    onVariants(selector().withBuildType("debug")) { it.applicationId.set("com.example.walkrun") }
+    onVariants(selector().withBuildType("debug")) { it.applicationId.set("com.gadinassi.walkrun.direct") }
 }
 
 dependencies {

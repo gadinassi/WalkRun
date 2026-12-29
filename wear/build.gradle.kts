@@ -14,7 +14,7 @@ android {
         // Same application id as the phone app: the Wear OS Data Layer connects only apps
         // with the same id and the same signing key.
         applicationId = "com.gadinassi.walkrun"
-        // Debug builds keep the old id, like the phone app (see androidComponents below).
+        // Debug builds have the id of the phone's debug build (see androidComponents below).
         minSdk = 30
         targetSdk = 36
         // Play needs a different versionCode for each bundle of the same app id: watch = 1,000,000 + phone.
@@ -68,7 +68,7 @@ android {
 }
 
 androidComponents {
-    onVariants(selector().withBuildType("debug")) { it.applicationId.set("com.example.walkrun") }
+    onVariants(selector().withBuildType("debug")) { it.applicationId.set("com.gadinassi.walkrun.direct") }
 }
 
 dependencies {

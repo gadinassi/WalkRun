@@ -20,7 +20,7 @@
 1. Google Cloud Console → צור פרויקט.
 2. הגדר OAuth consent screen (External). הוסף את החשבון שלך כ-Test user.
 3. Credentials → Create OAuth client ID → **Android**:
-   - Package name: `com.example.walkrun`
+   - Package name: `com.gadinassi.walkrun.direct` (קובץ ה-APK מ-GitHub). לגרסת Google Play: `com.gadinassi.walkrun`
    - SHA-1 של מפתח ה-debug: `keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android`
 4. Credentials → Create OAuth client ID → **Web application**. העתק את ה-Client ID.
 5. ב-`app/build.gradle.kts` החלף את `YOUR_WEB_CLIENT_ID.apps.googleusercontent.com` בערך שהעתקת.
