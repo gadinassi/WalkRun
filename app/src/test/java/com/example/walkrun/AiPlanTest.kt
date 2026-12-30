@@ -1,0 +1,154 @@
+package com.example.walkrun
+
+import com.example.walkrun.data.AiDay
+import com.example.walkrun.data.AiPlan
+import com.example.walkrun.data.AiPlan.Companion.Parsed
+import com.example.walkrun.data.AiPlan.Reminder
+import com.example.walkrun.data.WorkoutType
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneOffset
+
+class AiPlanTest {
+    private val zone = ZoneOffset.UTC
+    private val today = LocalDate.parse("2026-12-30")
+    private fun at(date: String) = LocalDate.parse(date).atTime(8, 0).atZone(zone).toInstant().toEpochMilli()
+    private fun found(text: String) = (AiPlan.parse(text, today) as Parsed.Found).plan
+
+    private val answer = """
+        הנה ההערכה שלי: מצבך טוב. בשבוע הבא:
+        - יום חמישי: הליכה קלה
+        WALKRUN-PLAN
+        2026-12-31 | WALK | 5 km | 9:30 | הליכה קלה, דופק עד 125
+        2027-01-01 | REST | - | - | -
+        2027-01-02 | RUN | 6x1:00/2:00 | - | לא לרוץ מהר מדי
+        2027-01-03 | WALK | 40 min | 10:00 |
+        END
+        בהצלחה!
+    """.trimIndent()
+
+    @Test
+    fun readsTheFormatThatWasAskedFor() {
+        val p = found(answer)
+        assertEquals(4, p.days.size)
+        assertEquals(AiDay(LocalDate.parse("2026-12-31"), WorkoutType.WALK, km = 5.0, paceSec = 570, note = "הליכה קלה, דופק עד 125"), p.days[0])
+        assertTrue(p.days[1].rest)
+        assertEquals(AiDay.Rounds(6, 60, 120), p.days[2].rounds)
+        assertEquals(40, p.days[3].minutes)
+        assertEquals("הליכה · 5 ק\"מ · קצב 9:30", p.days[0].summary)
+        assertEquals("6 × ריצה 1:00 / הליכה 2:00", p.days[2].summary)
+        assertEquals("הליכה · 40 דקות · קצב 10:00", p.days[3].summary)
+        assertEquals("מנוחה", p.days[1].summary)
+    }
+
+    @Test
+    fun aPlanIsTheSameAfterItIsSaved() {
+        val p = found(answer)
+        assertEquals(p, AiPlan.decode(p.encode()))
+        assertEquals(p.days[2], AiDay.byKey(p.days[2].key))
+        assertNull(AiDay.byKey("2-3"))
+        assertNull(AiDay.byKey(null))
+        assertNull(AiPlan.decode(null))
+        assertNull(AiPlan.decode(""))
+    }
+
+    @Test
+    fun readsATableInHebrew() {
+        // As copied from a chat: a Markdown table, direction marks, dates without a year, bold text.
+        val p = found("""
+            | תאריך | יום | סוג | כמות | קצב | הערה |
+            |---|---|---|---|---|---|
+            | 31/12 | חמישי | **הליכה מהירה** | 4,5 ק"מ | 9:15 | |
+            | ${'\u200f'}1/1 | שישי | מנוחה | | | |
+            | 2.1.2027 | שבת | ריצה קלה | 25 דקות | – | בשטח ישר |
+        """.trimIndent())
+        assertEquals(listOf("2026-12-31", "2027-01-01", "2027-01-02"), p.days.map { it.date.toString() })
+        assertEquals(4.5, p.days[0].km!!, 0.0)
+        assertEquals(WorkoutType.WALK, p.days[0].type)
+        assertTrue(p.days[1].rest)
+        assertEquals(WorkoutType.RUN, p.days[2].type)
+        assertEquals(25, p.days[2].minutes)
+        assertEquals("בשטח ישר", p.days[2].note)
+    }
+
+    @Test
+    fun theRequestItselfIsNotAPlan() {
+        val request = AiPlan.request(LocalDate.parse("2026-12-31"))
+        assertEquals(Parsed.Nothing, AiPlan.parse(request, today))
+        assertTrue(request, request.contains("2026-12-31 (חמישי)") && request.contains("2027-01-06"))
+        // The whole chat was copied, the request and the answer.
+        assertEquals(found(answer), found(request + "\n" + answer))
+        assertEquals(Parsed.Nothing, AiPlan.parse("שלום, מה שלומך?", today))
+        assertEquals(Parsed.Nothing, AiPlan.parse("", today))
+    }
+
+    @Test
+    fun oldDatesAndImpossibleValues() {
+        assertEquals(Parsed.Past, AiPlan.parse("2026-12-01 | WALK | 5 km | 9:30 |", today))
+        // Days that have passed are left out.
+        assertEquals(1, found("2026-12-29 | WALK | 5 km | - |\n2026-12-30 | WALK | 5 km | - |").days.size)
+        assertEquals(Parsed.Nothing, AiPlan.parse("2027-13-45 | WALK | 5 km | - |", today))
+        val odd = found("2026-12-31 | RUN | 500 km | 0:30 | " + "א".repeat(500))
+        assertNull(odd.days[0].paceSec)
+        assertEquals(160, odd.days[0].note.length)
+        // Only rest days: nothing to remind.
+        assertEquals(Parsed.Nothing, AiPlan.parse("2026-12-31 | REST | - | - |", today))
+    }
+
+    @Test
+    fun remindersComeOnWorkoutDaysAndWhenThePlanEnds() {
+        val p = found(answer)
+        val eight = 8 * 60
+        fun next(now: String) = p.nextReminder(LocalDateTime.parse(now), eight)?.toString()
+        assertEquals("2026-12-31T08:00", next("2026-12-30T22:00"))
+        assertEquals("2026-12-31T08:00", next("2026-12-31T07:59"))
+        // The rest day has none.
+        assertEquals("2027-01-02T08:00", next("2026-12-31T08:00"))
+        assertEquals("2027-01-04T08:00", next("2027-01-03T09:00"))
+        assertNull(next("2027-01-04T08:00"))
+        assertNull(next("2027-02-01T08:00"))
+        assertEquals(Reminder.Finished, p.reminderOn(LocalDate.parse("2027-01-04")))
+        assertNull(p.reminderOn(LocalDate.parse("2027-01-01")))
+        assertEquals(p.days[2], (p.reminderOn(LocalDate.parse("2027-01-02")) as Reminder.Workout).day)
+    }
+
+    @Test
+    fun whatWasDone() {
+        val p = found(answer)
+        val full = TestData.workout(id = 1, distanceM = 4100.0, startTime = at("2026-12-31"))
+        assertTrue(p.done(p.days[0], listOf(full), zone)!!.complete)
+        assertFalse(p.done(p.days[0], listOf(full.copy(distanceM = 1200.0)), zone)!!.complete)
+        assertNull(p.done(p.days[3], listOf(full), zone))
+        // 6 rounds and the warm-up: 21 minutes.
+        assertEquals(21 * 60_000L, p.days[2].targetMs)
+        assertTrue(p.done(p.days[2], listOf(full.copy(startTime = at("2027-01-02"), durationMs = 20 * 60_000L)), zone)!!.complete)
+        val report = AiPlan.report(p, listOf(full), LocalDate.parse("2027-01-02"), zone)
+        assertTrue(report, report.contains("2026-12-31: הליכה · 5 ק\"מ · קצב 9:30 ← 4.10 ק\"מ, 30:00"))
+        assertTrue(report, report.contains("2027-01-02: 6 × ריצה 1:00 / הליכה 2:00 ← לא בוצע"))
+        assertFalse(report.contains("2027-01-03"))
+    }
+
+    @Test
+    fun aPlanMuchLongerThanUsualIsNoticed() {
+        // 3 walks of 5 km in each of the last 4 weeks: 15 km a week.
+        val usual = (0 until 12).map { TestData.workout(id = it + 1L, distanceM = 5000.0, startTime = at("2026-12-29") - it * 56 * 3600_000L) }
+        fun plan(km: Int) = found((0L until 6L).joinToString("\n") { "${today.plusDays(it)} | WALK | $km km | - |" } + "\n${today.plusDays(6)} | REST | - | - |")
+        assertEquals(2.0, plan(5).againstUsual(usual, today, zone)!!, 0.01)
+        assertEquals(1.2, plan(3).againstUsual(usual, today, zone)!!, 0.01)
+        assertNull(plan(5).againstUsual(usual.take(2), today, zone))
+        // Two days are not measured as a whole week each.
+        assertTrue(found("2026-12-31 | WALK | 5 km | - |\n2027-01-02 | WALK | 5 km | - |").againstUsual(usual, today, zone)!! < 1)
+    }
+
+    @Test
+    fun startsTodayOnlyWhenThereIsStillTime() {
+        assertEquals("2026-12-30", AiPlan.firstDay(LocalDateTime.parse("2026-12-30T07:00"), false).toString())
+        assertEquals("2026-12-31", AiPlan.firstDay(LocalDateTime.parse("2026-12-30T07:00"), true).toString())
+        assertEquals("2026-12-31", AiPlan.firstDay(LocalDateTime.parse("2026-12-30T21:57"), false).toString())
+    }
+}

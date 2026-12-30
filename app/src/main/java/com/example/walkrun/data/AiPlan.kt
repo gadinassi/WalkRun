@@ -1,0 +1,280 @@
+package com.example.walkrun.data
+
+import com.example.walkrun.tracking.Intervals
+import com.example.walkrun.util.Format
+import com.example.walkrun.util.TimeText
+import com.example.walkrun.util.t
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.ZoneId
+import java.time.temporal.ChronoUnit
+import java.util.Locale
+import kotlin.math.roundToInt
+
+/** One day of a plan from an AI app. [type] null = a rest day. One of [km], [minutes] and [rounds] is the goal. */
+data class AiDay(
+    val date: LocalDate,
+    val type: WorkoutType?,
+    val km: Double? = null,
+    val minutes: Int? = null,
+    val rounds: Rounds? = null,
+    /** Target pace, seconds per km. */
+    val paceSec: Int? = null,
+    val note: String = ""
+) {
+    /** [repeats] times [workSec] of effort, with [restSec] easy between them. */
+    data class Rounds(val repeats: Int, val workSec: Int, val restSec: Int) {
+        fun encode() = "${repeats}x${TimeText.mmss(workSec)}/${TimeText.mmss(restSec)}"
+    }
+
+    val rest: Boolean get() = type == null
+
+    /** The goal of the day, for example "5 ק"מ" or "6 × ריצה 1:00 / הליכה 2:00". Empty when the plan gave none. */
+    val amount: String
+        get() = when {
+            rounds != null -> "${rounds.repeats} × $workName ${TimeText.mmss(rounds.workSec)} / $restName ${TimeText.mmss(rounds.restSec)}"
+            km != null -> t("${num(km)} ק\"מ", "${num(km)} km")
+            minutes != null -> t("$minutes דקות", "$minutes min")
+            else -> ""
+        }
+
+    /** One line, for example "הליכה · 5 ק"מ · קצב 9:30". */
+    val summary: String
+        get() = if (type == null) t("מנוחה", "Rest") else listOfNotNull(
+            type.label.takeIf { rounds == null || type == WorkoutType.WALK },
+            amount.takeIf { it.isNotEmpty() },
+            paceSec?.let { t("קצב ${TimeText.mmss(it)}", "pace ${TimeText.mmss(it)}") }
+        ).joinToString(" · ")
+
+    private val workName get() = if (type == WorkoutType.WALK) t("הליכה מהירה", "Brisk walk") else t("ריצה", "Run")
+    private val restName get() = if (type == WorkoutType.WALK) t("הליכה קלה", "Easy walk") else t("הליכה", "Walk")
+
+    /** The voice prompts of a day with rounds: a warm-up walk, the rounds, a cool-down walk. */
+    fun intervals(): Intervals? = rounds?.let {
+        Intervals(it.workSec * 1000L, it.restSec * 1000L, it.repeats, Intervals.MIN_WARMUP_MS, Intervals.MIN_WARMUP_MS, workName, restName)
+    }
+
+    val targetM: Double? get() = km?.times(1000)
+    val targetMs: Long? get() = minutes?.times(60_000L) ?: intervals()?.totalMs
+
+    /** The distance the day adds, for the comparison with a usual week. An estimate for a goal in minutes. */
+    val estimatedKm: Double
+        get() = if (type == null) 0.0 else km ?: ((targetMs ?: 0L) / 1000.0 / (paceSec ?: if (type == WorkoutType.RUN) 420 else 600))
+
+    /** One line of the plan, in the format the AI is asked for. It is also how the plan is saved. */
+    fun encode(): String = listOf(
+        date.toString(), type?.name ?: "REST",
+        rounds?.encode() ?: km?.let { "${num(it)} km" } ?: minutes?.let { "$it min" } ?: "-",
+        paceSec?.let { TimeText.mmss(it) } ?: "-", note
+    ).joinToString(" | ")
+
+    /** What the workout service gets when this workout starts. */
+    val key: String get() = PREFIX + encode()
+
+    companion object {
+        const val PREFIX = "ai:"
+        fun byKey(key: String?): AiDay? = key?.takeIf { it.startsWith(PREFIX) }?.let { AiPlan.parseLine(it.removePrefix(PREFIX), null) }
+        private fun num(v: Double) = if (v % 1.0 == 0.0) v.toInt().toString() else String.format(Locale.US, "%.1f", v)
+    }
+}
+
+/**
+ * A plan of a few days that an AI app wrote. The app asks for it in a fixed format ([request]), the user copies the
+ * answer back, checks it and approves it. Then there is a reminder on each workout day.
+ */
+data class AiPlan(val days: List<AiDay>) {
+    val last: LocalDate get() = days.last().date
+
+    fun on(date: LocalDate): AiDay? = days.firstOrNull { it.date == date }
+
+    fun encode(): String = days.joinToString("\n") { it.encode() }
+
+    /** What was done on the date of [day], against its goal. */
+    data class Done(val meters: Double, val ms: Long, val complete: Boolean)
+
+    fun done(day: AiDay, workouts: List<WorkoutEntity>, zone: ZoneId = ZoneId.systemDefault()): Done? {
+        val l = workouts.filter { Instant.ofEpochMilli(it.startTime).atZone(zone).toLocalDate() == day.date }
+        if (l.isEmpty()) return null
+        val m = l.sumOf { it.distanceM }
+        val ms = l.sumOf { it.durationMs }
+        val targetM = day.targetM
+        val targetMs = day.targetMs
+        return Done(m, ms, when {
+            targetM != null -> m >= targetM * ENOUGH
+            targetMs != null -> ms >= targetMs * ENOUGH
+            else -> true
+        })
+    }
+
+    /** What the reminder of a day is about. */
+    sealed interface Reminder {
+        data class Workout(val day: AiDay) : Reminder
+        /** The plan is over: time to ask for the next one. */
+        data object Finished : Reminder
+    }
+
+    fun reminderOn(date: LocalDate): Reminder? = when {
+        date == last.plusDays(1) -> Reminder.Finished
+        else -> on(date)?.takeIf { !it.rest }?.let { Reminder.Workout(it) }
+    }
+
+    /** The next reminder after [now]: a workout day, or the day after the plan. Null = there are no more. */
+    fun nextReminder(now: LocalDateTime, minuteOfDay: Int): LocalDateTime? {
+        val time = LocalTime.of(minuteOfDay / 60, minuteOfDay % 60)
+        return (0..ChronoUnit.DAYS.between(now.toLocalDate(), last.plusDays(1)))
+            .map { now.toLocalDate().plusDays(it) }
+            .firstOrNull { reminderOn(it) != null && it.atTime(time) > now }?.atTime(time)
+    }
+
+    /** How much longer the plan is than a usual week: 1.5 = half as much again. Null = too little history. */
+    fun againstUsual(workouts: List<WorkoutEntity>, today: LocalDate, zone: ZoneId = ZoneId.systemDefault()): Double? {
+        val from = today.minusDays(USUAL_DAYS).atStartOfDay(zone).toInstant().toEpochMilli()
+        val until = today.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+        val l = workouts.filter { it.startTime in from until until }
+        if (l.size < 3) return null
+        val perDay = l.sumOf { it.distanceM } / 1000 / USUAL_DAYS
+        val length = ChronoUnit.DAYS.between(days.first().date, last) + 1
+        return if (perDay <= 0) null else days.sumOf { it.estimatedKm } / maxOf(length, 7L) / perDay
+    }
+
+    companion object {
+        /** A workout of 80% of the goal counts as done. */
+        private const val ENOUGH = 0.8
+        private const val USUAL_DAYS = 28L
+        const val DAYS = 7
+        private const val MAX_DAYS = 14
+        private const val MAX_NOTE = 160
+        /** A plan this much longer than a usual week gets a warning. */
+        const val MUCH_MORE = 1.4
+        private const val START = "WALKRUN-PLAN"
+
+        /** The next [DAYS] days: from today, or from tomorrow in the evening or after a workout today. */
+        fun firstDay(now: LocalDateTime, workoutToday: Boolean): LocalDate =
+            if (workoutToday || now.hour >= 17) now.toLocalDate().plusDays(1) else now.toLocalDate()
+
+        /** The part of the request that asks for the plan in a format the app can read. */
+        fun request(first: LocalDate): String = buildString {
+            appendLine(t("## פורמט התוכנית", "## Plan format"))
+            appendLine(t(
+                "בסוף התשובה כתוב את התוכנית שוב, כטקסט פשוט, שורה אחת לכל יום, בדיוק בפורמט הזה (האפליקציה קוראת אותו):",
+                "At the end of the answer, write the plan again as plain text, one line for each day, in exactly this format (the app reads it):"
+            ))
+            appendLine(START)
+            appendLine(t("YYYY-MM-DD | WALK או RUN או REST | כמות | קצב | הערה קצרה", "YYYY-MM-DD | WALK or RUN or REST | amount | pace | short note"))
+            appendLine("END")
+            appendLine(t(
+                "כמות: \"5 km\", או \"40 min\", או סבבים \"6x1:00/2:00\" (6 פעמים דקה מהר ושתי דקות קל, בלי חימום ושחרור, האפליקציה מוסיפה 5 דקות לכל אחד). קצב: דקות לק\"מ כמו 9:30, או -.",
+                "Amount: \"5 km\", or \"40 min\", or rounds \"6x1:00/2:00\" (6 times 1 minute fast and 2 minutes easy, without warm-up and cool-down, the app adds 5 minutes of each). Pace: minutes per km like 9:30, or -."
+            ))
+            appendLine(t("התאריכים: ", "The dates: ") + (0L until DAYS).joinToString(", ") {
+                val d = first.plusDays(it)
+                "$d (${YearReview.DAYS[d.dayOfWeek]})"
+            } + ".")
+            append(t("השאר לפחות יום מנוחה אחד, ואל תוסיף יותר מכ-10% לעומת השבוע הרגיל שלי.",
+                "Keep at least one rest day, and do not add more than about 10% to my usual week."))
+        }
+
+        /** How the last plan went, for the next request. */
+        fun report(plan: AiPlan, workouts: List<WorkoutEntity>, today: LocalDate, zone: ZoneId = ZoneId.systemDefault()): String = buildString {
+            append(t("## התוכנית הקודמת, ומה ביצעתי", "## The last plan, and what I did"))
+            for (d in plan.days) {
+                if (d.date > today || d.rest) continue
+                val done = plan.done(d, workouts, zone)
+                append("\n${d.date}: ${d.summary} ← ")
+                append(
+                    if (done == null) t("לא בוצע", "not done")
+                    else "${Format.km(done.meters)} ${t("ק\"מ", "km")}, ${Format.duration(done.ms)}"
+                )
+            }
+        }
+
+        /**
+         * The plan in the answer that was copied from the AI app. Only days from [today] on.
+         * It reads the fixed format, and also a table with dates, in Hebrew or English.
+         */
+        fun parse(text: String, today: LocalDate): Parsed {
+            val copied = text.takeLast(MAX_TEXT)
+            // After the last mark: a whole chat can hold older plans too. Without a plan there, look everywhere.
+            val all = listOf(copied.substringAfterLast(START), copied)
+                .map { part -> part.lines().mapNotNull { parseLine(it, today) } }.firstOrNull { it.isNotEmpty() }.orEmpty()
+            val days = all.filter { it.date >= today && it.date <= today.plusDays(60) }
+                .associateBy { it.date }.values.sortedBy { it.date }.take(MAX_DAYS)
+            return when {
+                days.any { !it.rest } -> Parsed.Found(AiPlan(days))
+                all.any { it.date < today } -> Parsed.Past
+                else -> Parsed.Nothing
+            }
+        }
+
+        sealed interface Parsed {
+            data class Found(val plan: AiPlan) : Parsed
+            /** There is a plan, but its dates have passed. */
+            data object Past : Parsed
+            data object Nothing : Parsed
+        }
+
+        /** The saved plan. */
+        fun decode(s: String?): AiPlan? =
+            s?.lines()?.mapNotNull { parseLine(it, null) }?.sortedBy { it.date }?.takeIf { it.isNotEmpty() }?.let { AiPlan(it) }
+
+        private const val MAX_TEXT = 40_000
+        private val MARKS = Regex("[\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069*`]")
+        private val ISO = Regex("(20\\d\\d)-(\\d{1,2})-(\\d{1,2})")
+        private val DAY_FIRST = Regex("(\\d{1,2})[./](\\d{1,2})(?:[./](20\\d\\d|\\d\\d))?")
+        private val ROUNDS = Regex("(\\d{1,2})\\s*[x×X]\\s*(\\d{1,2}(?::\\d{2})?)\\s*/\\s*(\\d{1,2}(?::\\d{2})?)")
+        private val KM = Regex("(\\d{1,2}(?:[.,]\\d{1,2})?)\\s*(?:km|KM|Km|ק[\"״'׳”]{0,2}מ|קילומטר)")
+        private val MIN = Regex("(\\d{1,3})\\s*(?:min|MIN|דק)")
+        private val PACE = Regex("(\\d{1,2}:\\d{2})")
+
+        /** One line. [today] is for dates without a year; null = only the saved format. */
+        internal fun parseLine(raw: String, today: LocalDate?): AiDay? {
+            val cells = raw.replace(MARKS, "").trim().trim('|').split('|').map { it.trim() }
+            if (cells.size < 2) return null
+            val date = date(cells[0], today) ?: return null
+            // A table can have the name of the day in the second column.
+            val typeAt = cells.indices.drop(1).firstOrNull { kind(cells[it]) != null } ?: return null
+            val kind = kind(cells[typeAt])!!
+            if (kind == Kind.REST) return AiDay(date, null, note = note(cells.drop(typeAt + 1)))
+            val type = if (kind == Kind.RUN) WorkoutType.RUN else WorkoutType.WALK
+            val rest = cells.drop(typeAt + 1)
+            val amount = rest.getOrElse(0) { "" }
+            val rounds = ROUNDS.find(amount)?.destructured?.let { (n, w, r) ->
+                val work = TimeText.parse(w) ?: 0
+                val easy = TimeText.parse(r) ?: 0
+                AiDay.Rounds(n.toInt(), work, easy).takeIf { n.toInt() in 1..40 && work in 10..3600 && easy in 10..1800 }
+            }
+            val km = if (rounds == null) KM.find(amount)?.groupValues?.get(1)?.replace(',', '.')?.toDoubleOrNull()?.takeIf { it in 0.3..60.0 } else null
+            val minutes = if (rounds == null && km == null) MIN.find(amount)?.groupValues?.get(1)?.toIntOrNull()?.takeIf { it in 5..400 } else null
+            val pace = PACE.find(rest.getOrElse(1) { "" })?.value?.let { TimeText.parse(it) }?.takeIf { it in 150..1500 }
+            return AiDay(date, type, km?.let { (it * 10).roundToInt() / 10.0 }, minutes, rounds, pace, note(rest.drop(2)))
+        }
+
+        private enum class Kind { WALK, RUN, REST }
+
+        private fun kind(cell: String): Kind? {
+            val c = cell.lowercase()
+            return when {
+                "rest" in c || "מנוחה" in c || "חופש" in c -> Kind.REST
+                "run" in c || "ריצ" in c || "jog" in c -> Kind.RUN
+                "walk" in c || "הליכ" in c -> Kind.WALK
+                else -> null
+            }
+        }
+
+        private fun date(cell: String, today: LocalDate?): LocalDate? {
+            ISO.find(cell)?.destructured?.let { (y, m, d) -> return runCatching { LocalDate.of(y.toInt(), m.toInt(), d.toInt()) }.getOrNull() }
+            if (today == null) return null
+            val (d, m, y) = DAY_FIRST.find(cell)?.destructured ?: return null
+            return runCatching {
+                if (y.isNotEmpty()) LocalDate.of(if (y.length == 2) 2000 + y.toInt() else y.toInt(), m.toInt(), d.toInt())
+                // No year: the date nearest to today ("2/1" at the end of December is next year).
+                else (-1L..1L).map { LocalDate.of(today.year + it.toInt(), m.toInt(), d.toInt()) }.minBy { kotlin.math.abs(ChronoUnit.DAYS.between(today, it)) }
+            }.getOrNull()
+        }
+
+        private fun note(cells: List<String>) =
+            cells.filter { it.isNotEmpty() && it != "-" && it != "–" }.joinToString(", ").replace(Regex("\\s+"), " ").take(MAX_NOTE)
+    }
+}

@@ -22,6 +22,6 @@ object ShareApp {
             putExtra(Intent.EXTRA_SUBJECT, t("Walk&Run – אפליקציה להליכה וריצה", "Walk&Run – a walking and running app"))
             putExtra(Intent.EXTRA_TEXT, text())
         }
-        context.startActivity(Intent.createChooser(send, t("שיתוף Walk&Run", "Share Walk&Run")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        context.startActivity(com.example.walkrun.report.AiCoach.chooser(context, send, t("שיתוף Walk&Run", "Share Walk&Run")))
     }
 }

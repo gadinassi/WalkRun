@@ -19,14 +19,22 @@ import java.time.ZoneId
 import java.time.temporal.TemporalAdjusters
 
 /**
- * Scheduled jobs: the weekly report (Sunday about 08:00) and the nightly Drive backup (about 03:00).
+ * Scheduled jobs: the weekly report (Sunday about 08:00), the nightly Drive backup (about 03:00), and the reminder
+ * on the workout days of a plan from an AI app (PlanReminders).
  * Also sets the alarms again after the phone restarts or the app is updated.
  */
 class WeeklyReportReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
         when (intent.action) {
-            Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> schedule(context)
+            Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> {
+                schedule(context)
+                runAsync(context) { app -> PlanReminders.schedule(app) }
+            }
+            PlanReminders.ACTION -> runAsync(context) { app ->
+                PlanReminders.notifyToday(app)
+                PlanReminders.schedule(app) // The next workout day.
+            }
             ACTION_WEEKLY -> {
                 scheduleWeekly(context) // The next Sunday.
                 runAsync(context) { app ->

@@ -32,7 +32,7 @@ class MainActivity : ComponentActivity() {
         takeStartRequest(intent)
         // A Google ad when the app is opened (not after a rotation, not when the widget starts a workout).
         if (savedInstanceState == null) {
-            com.example.walkrun.ads.StartAd.onAppOpened(this, skip = StartRequest.pending.value)
+            com.example.walkrun.ads.StartAd.onAppOpened(this, skip = StartRequest.pending.value || AiPlanRequest.pending.value != null)
         }
         setContent {
             val display by app.settings.display.collectAsStateWithLifecycle(initialValue = DisplaySettings())
@@ -64,7 +64,35 @@ class MainActivity : ComponentActivity() {
             intent.removeExtra(WalkRunWidget.EXTRA_START)
             StartRequest.pending.value = true
         }
+        takeAiPlan(intent)
     }
+
+    /** A tap on the reminder of the AI plan, or an answer that was shared to the app from an AI app. */
+    private fun takeAiPlan(intent: Intent?) {
+        intent ?: return
+        // Opened again from the recent apps: the old intent comes back, and it was already handled.
+        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        if (intent.getBooleanExtra(EXTRA_AI_PLAN, false)) {
+            intent.removeExtra(EXTRA_AI_PLAN)
+            AiPlanRequest.pending.value = AiPlanRequest.Open(null)
+        } else if (intent.action == Intent.ACTION_SEND) {
+            val text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
+            intent.removeExtra(Intent.EXTRA_TEXT)
+            if (text != null) AiPlanRequest.pending.value = AiPlanRequest.Open(text)
+        }
+    }
+
+    companion object {
+        /** Opens the plan from the AI. */
+        const val EXTRA_AI_PLAN = "open_ai_plan"
+    }
+}
+
+/** A request from outside the app to open the AI plan screen. AppNav opens it and clears the request. */
+object AiPlanRequest {
+    /** [text]: the answer of the AI app. Null = open the saved plan. */
+    data class Open(val text: String?)
+    val pending = MutableStateFlow<Open?>(null)
 }
 
 /** A start request from outside the app (the widget). AppNav starts the workout and clears it. */

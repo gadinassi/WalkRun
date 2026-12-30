@@ -28,6 +28,7 @@ import androidx.compose.ui.platform.LocalContext
 import com.example.walkrun.report.WeeklyReportReceiver
 import java.util.Locale
 import com.example.walkrun.data.DisplaySettings
+import com.example.walkrun.AiPlanRequest
 import com.example.walkrun.StartRequest
 import com.example.walkrun.data.WorkoutType
 import com.example.walkrun.report.WalkRunWidget
@@ -80,9 +81,20 @@ fun AppNav(app: WalkRunApp) {
         if (TrackingStore.state.value.status == TrackingStatus.IDLE) starter(WorkoutType.WALK, null, null)
         else nav.navigate("record") { launchSingleTop = true }
     }
+    // The reminder of the AI plan was tapped, or an answer was shared to the app: open the plan (after the first sign-in screen).
+    var sharedPlan by remember { mutableStateOf<String?>(null) }
+    val planRequest by AiPlanRequest.pending.collectAsStateWithLifecycle()
+    LaunchedEffect(planRequest) {
+        val r = planRequest ?: return@LaunchedEffect
+        if (app.settings.account.first() == null) return@LaunchedEffect
+        AiPlanRequest.pending.value = null
+        sharedPlan = r.text
+        nav.navigate("ai_plan") { popUpTo("home"); launchSingleTop = true }
+    }
     LaunchedEffect(Unit) {
         WalkRunWidget.refresh(context)
         WeeklyReportReceiver.schedule(context)
+        runCatching { com.example.walkrun.report.PlanReminders.schedule(app) }
         // Best times of workouts saved before personal records existed.
         runCatching { app.workouts.backfillBests() }
         // One time: climb, max speed and trend text of workouts saved before the 29.11.2026 fix.
@@ -125,12 +137,13 @@ fun AppNav(app: WalkRunApp) {
                 onProgram = { nav.navigate("program") },
                 onBadges = { nav.navigate("badges") },
                 onHistory = { nav.navigate("history") },
-                onYear = { nav.navigate("year?y=$it") }
+                onYear = { nav.navigate("year?y=$it") },
+                onAiPlan = { nav.navigate("ai_plan") }
             )
         }
         composable("stats") {
             StatsScreen(app, onBack = { nav.popBackStack() }, onYear = { nav.navigate("year") }, onBadges = { nav.navigate("badges") },
-                onRecords = { nav.navigate("records") })
+                onRecords = { nav.navigate("records") }, onAiPlan = { nav.navigate("ai_plan") })
         }
         composable("records") {
             RecordsScreen(
@@ -194,6 +207,10 @@ fun AppNav(app: WalkRunApp) {
         }
         composable("year?y={y}", arguments = listOf(navArgument("y") { type = NavType.IntType; defaultValue = 0 })) { entry ->
             YearScreen(app, startYear = entry.arguments?.getInt("y")?.takeIf { it > 0 }, onBack = { nav.popBackStack() })
+        }
+        composable("ai_plan") {
+            AiPlanScreen(app, sharedText = sharedPlan, onSharedTextUsed = { sharedPlan = null }, onBack = { nav.popBackStack() },
+                onRecording = { nav.navigate("record") { launchSingleTop = true } })
         }
         composable("plan") {
             PlanScreen(app, onBack = { nav.popBackStack() }, onRecording = { nav.navigate("record") { launchSingleTop = true } })

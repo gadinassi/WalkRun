@@ -55,6 +55,19 @@
             </intent-filter>
         </activity>
 
+        <!-- "Share" in an AI app: the answer with the plan opens in the AI plan screen. The user checks it before it is used. -->
+        <activity-alias
+            android:name=".AiPlanShare"
+            android:exported="true"
+            android:label="@string/ai_plan_share"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity-alias>
+
         <service
             android:name=".tracking.TrackingService"
             android:exported="false"

@@ -64,6 +64,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
 import java.time.LocalDate
+import java.time.YearMonth
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -151,6 +152,14 @@ fun YearScreen(app: WalkRunApp, startYear: Int? = null, onBack: () -> Unit) {
                 }
             }
             FitnessAgeCard(fitness, configured, profile, allTime, year)
+            if (configured) {
+                // The 12 months up to the end of the year shown (up to now, in this year).
+                val trend = remember(workouts, shown, profile) {
+                    val now = YearMonth.now()
+                    FitnessAge.byMonth(workouts, profile, last = if (allTime) now else minOf(now, YearMonth.of(year, 12)), count = if (allTime) 24 else 12)
+                }
+                FitnessTrendCard(trend)
+            }
             Button(onClick = { scope.launch { share(context, r, fitness, perspective) } }, modifier = Modifier.fillMaxWidth().height(52.dp)) {
                 Text(if (allTime) t("שיתוף הסיכום", "Share the summary") else t("שיתוף סיכום השנה", "Share your year"))
             }

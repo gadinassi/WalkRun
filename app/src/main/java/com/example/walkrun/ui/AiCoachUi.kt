@@ -47,7 +47,7 @@ import com.example.walkrun.report.AiCoach
 
 /** Statistics → "Recommendations from AI": a preview of what will be sent, then the share sheet. */
 @Composable
-fun AiCoachCard(app: WalkRunApp, workouts: List<WorkoutEntity>) {
+fun AiCoachCard(app: WalkRunApp, workouts: List<WorkoutEntity>, onPlan: () -> Unit) {
     var open by rememberSaveable { mutableStateOf(false) }
     Card(
         Modifier.fillMaxWidth(),
@@ -58,20 +58,26 @@ fun AiCoachCard(app: WalkRunApp, workouts: List<WorkoutEntity>) {
             Text(
                 t(
                     "שולחים את הנתונים שלך לאפליקציית AI (ChatGPT, Gemini, Claude...) ומקבלים הערכה ותוכנית לשבוע הבא. " +
-                        "לפני השליחה רואים בדיוק מה נשלח.",
+                        "לפני השליחה רואים בדיוק מה נשלח. את התשובה מדביקים כאן, ומקבלים תזכורת בכל יום אימון.",
                     "Send your data to an AI app (ChatGPT, Gemini, Claude...) and get an assessment and a plan for next week. " +
-                        "You see exactly what is sent before sending."
+                        "You see exactly what is sent before sending. Paste the answer here to get a reminder on each workout day."
                 ),
                 style = MaterialTheme.typography.bodySmall
             )
             Button(onClick = { open = true }, modifier = Modifier.fillMaxWidth()) { Text(t("הכנת הנתונים ל-AI", "Prepare data for AI")) }
+            OutlinedButton(onClick = onPlan, modifier = Modifier.fillMaxWidth()) { Text(t("התוכנית שלי מה-AI", "My AI plan")) }
         }
     }
-    if (open) {
-        val goals by app.settings.reports.collectAsStateWithLifecycle(initialValue = ReportSettings())
-        val training by app.settings.training.collectAsStateWithLifecycle(initialValue = TrainingSettings())
-        AiCoachDialog(app, text = { profile, options -> AiCoach.prompt(workouts, profile, goals, training, options) }) { open = false }
-    }
+    if (open) AiPromptDialog(app, workouts) { open = false }
+}
+
+/** The request for an assessment and a plan, with what was done of the last plan. */
+@Composable
+fun AiPromptDialog(app: WalkRunApp, workouts: List<WorkoutEntity>, onClose: () -> Unit) {
+    val goals by app.settings.reports.collectAsStateWithLifecycle(initialValue = ReportSettings())
+    val training by app.settings.training.collectAsStateWithLifecycle(initialValue = TrainingSettings())
+    val lastPlan by app.settings.aiPlan.collectAsStateWithLifecycle(initialValue = null)
+    AiCoachDialog(app, text = { profile, options -> AiCoach.prompt(workouts, profile, goals, training, options, lastPlan = lastPlan) }, onClose = onClose)
 }
 
 /** Workout summary → feedback on this workout from an AI app. */

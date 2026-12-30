@@ -29,11 +29,13 @@ class WalkRunApp : Application() {
         }
         val channel = NotificationChannel(CHANNEL_ID, t("אימון פעיל", "Active workout"), NotificationManager.IMPORTANCE_LOW)
         val reports = NotificationChannel(REPORT_CHANNEL_ID, t("דוחות", "Reports"), NotificationManager.IMPORTANCE_DEFAULT)
-        getSystemService(NotificationManager::class.java).createNotificationChannels(listOf(channel, reports))
+        val plan = NotificationChannel(PLAN_CHANNEL_ID, t("תזכורת לאימון של היום", "Reminder of today's workout"), NotificationManager.IMPORTANCE_DEFAULT)
+        getSystemService(NotificationManager::class.java).createNotificationChannels(listOf(channel, reports, plan))
     }
 
     companion object {
         const val CHANNEL_ID = "workout_tracking"
         const val REPORT_CHANNEL_ID = "reports"
+        const val PLAN_CHANNEL_ID = "ai_plan"
     }
 }

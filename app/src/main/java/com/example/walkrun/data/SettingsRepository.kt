@@ -86,6 +86,9 @@ data class TrainingSettings(
     val cooldownSec: Int = 300
 )
 
+/** The reminder on each workout day of the plan from the AI. */
+data class PlanReminder(val on: Boolean = true, val minuteOfDay: Int = 8 * 60)
+
 enum class ThemeMode {
     SYSTEM, LIGHT, DARK;
 
@@ -152,6 +155,10 @@ class SettingsRepository(private val context: Context) {
         /** The wizard program (WizardProgram.encode) and its sessions done ("2-3"). */
         val WIZ_PROGRAM = stringPreferencesKey("wizard_program")
         val WIZ_DONE = stringSetPreferencesKey("wizard_program_done")
+        /** The plan from an AI app (AiPlan.encode), and its daily reminder. */
+        val AI_PLAN = stringPreferencesKey("ai_plan")
+        val AI_PLAN_REMIND = booleanPreferencesKey("ai_plan_remind")
+        val AI_PLAN_MINUTE = intPreferencesKey("ai_plan_minute_of_day")
         /** Daily step goal. 0 = off. */
         val DAILY_STEPS = intPreferencesKey("daily_steps_goal")
         /** Route planner start points (SavedPlace.encode). */
@@ -371,6 +378,21 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun markWizardDone(id: String) {
         context.dataStore.edit { it[Keys.WIZ_DONE] = (it[Keys.WIZ_DONE] ?: emptySet()) + id }
+    }
+
+    /** The plan the user approved from an AI app. Null = none. */
+    val aiPlan: Flow<AiPlan?> = context.dataStore.data.map { AiPlan.decode(it[Keys.AI_PLAN]) }
+
+    suspend fun setAiPlan(p: AiPlan?) {
+        context.dataStore.edit { if (p == null) it.remove(Keys.AI_PLAN) else it[Keys.AI_PLAN] = p.encode() }
+    }
+
+    val aiPlanReminder: Flow<PlanReminder> = context.dataStore.data.map {
+        PlanReminder(it[Keys.AI_PLAN_REMIND] ?: true, (it[Keys.AI_PLAN_MINUTE] ?: PlanReminder().minuteOfDay).coerceIn(0, 24 * 60 - 1))
+    }
+
+    suspend fun setAiPlanReminder(r: PlanReminder) {
+        context.dataStore.edit { it[Keys.AI_PLAN_REMIND] = r.on; it[Keys.AI_PLAN_MINUTE] = r.minuteOfDay }
     }
 
     /** Daily step goal, 0 = off. */

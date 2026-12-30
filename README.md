@@ -38,6 +38,8 @@
 | `tracking/TrackingStore.kt` | מצב משותף בין השירות לממשק |
 | `data/*` | Room (אימונים ונקודות), DataStore (הגדרות), חישוב מגמה |
 | `data/FitnessAge.kt` | גיל הכושר (VO₂max משוער מהאימון הטוב) |
+| `data/AiPlan.kt`, `ui/AiPlanScreen.kt`, `report/PlanReminders.kt` | תוכנית מ-AI: קריאת התשובה שהודבקה, בדיקה ואישור, תזכורת בכל יום אימון |
+| `data/MonthlyChallenge.kt` | אתגר חודשי: סוג מתחלף, יעד של כ-10% מעל הממוצע. לא נשמר, מחושב מהאימונים |
 | `data/Perspective.kt` | "בפרספקטיבה": ירח, כדור הארץ, ערים, אייפל, פיצה |
 | `update/AppUpdate.kt` | בדיקה אם יש גרסה חדשה |
 | `auth/GoogleAuth.kt` | כניסה ויציאה עם Google |

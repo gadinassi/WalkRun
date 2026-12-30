@@ -4,6 +4,7 @@ import com.example.walkrun.tracking.HrZones
 import java.time.Instant
 import java.time.LocalDate
 import java.time.Period
+import java.time.YearMonth
 import java.time.ZoneId
 import kotlin.math.exp
 import kotlin.math.roundToInt
@@ -38,6 +39,17 @@ object FitnessAge {
         workouts.mapNotNull { estimate(it, profile, zone) }
             .maxByOrNull { it.first }
             ?.let { (vo2, basis) -> Result(ageOf(vo2, profile.sex), vo2, basis) }
+
+    data class Month(val month: YearMonth, val result: Result)
+
+    /** The fitness age of each of the last [count] months up to [last], from the best workout of the month. Months without one are left out. */
+    fun byMonth(
+        workouts: List<WorkoutEntity>, profile: UserProfile, last: YearMonth, count: Int = 12, zone: ZoneId = ZoneId.systemDefault()
+    ): List<Month> {
+        val byMonth = workouts.groupBy { YearMonth.from(Instant.ofEpochMilli(it.startTime).atZone(zone)) }
+        return (count - 1 downTo 0).map { last.minusMonths(it.toLong()) }
+            .mapNotNull { m -> byMonth[m]?.let { of(it, profile, zone) }?.let { Month(m, it) } }
+    }
 
     private fun estimate(w: WorkoutEntity, p: UserProfile, zone: ZoneId): Pair<Double, Basis>? {
         if (w.distanceM < MIN_DISTANCE_M || w.durationMs <= 0) return null

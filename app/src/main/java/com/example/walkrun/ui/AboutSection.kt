@@ -80,6 +80,7 @@ fun AboutSection() {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(t("מקורות", "Sources"), fontWeight = FontWeight.Bold)
             Text(t("מפות: © תורמי OpenStreetMap", "Maps: © OpenStreetMap contributors"), style = MaterialTheme.typography.bodySmall)
+            Text(t("מסלולים לפי רחובות: שרת OSRM של FOSSGIS, איגוד OpenStreetMap בגרמניה", "Routes along streets: the OSRM server of FOSSGIS, the OpenStreetMap association in Germany"), style = MaterialTheme.typography.bodySmall)
             Text(t("מזג אוויר: MET Norway – המכון המטאורולוגי הנורבגי (CC BY 4.0)", "Weather: MET Norway – Norwegian Meteorological Institute (CC BY 4.0)"), style = MaterialTheme.typography.bodySmall)
             Text(t("נתוני בריאות: Health Connect, באישורך בלבד", "Health data: Health Connect, only with your permission"), style = MaterialTheme.typography.bodySmall)
             Text(t("פרסומות: Google AdMob, פעם אחת בכניסה לאפליקציה, החל מ-${StartAd.FREE_DAYS} יום אחרי ההתקנה", "Ads: Google AdMob, once when the app opens, starting ${StartAd.FREE_DAYS} days after installation"), style = MaterialTheme.typography.bodySmall)

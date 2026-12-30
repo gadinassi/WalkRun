@@ -35,6 +35,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.walkrun.WalkRunApp
 import com.example.walkrun.data.Achievements
 import com.example.walkrun.data.Badge
+import com.example.walkrun.data.MonthlyChallenges
 import com.example.walkrun.data.WorkoutEntity
 import kotlin.math.roundToInt
 
@@ -56,6 +57,11 @@ fun AchievementsScreen(app: WalkRunApp, onBack: () -> Unit) {
                 progress = { earned.size / Achievements.ALL.size.toFloat() },
                 modifier = Modifier.fillMaxWidth().height(8.dp), strokeCap = StrokeCap.Round, drawStopIndicator = {}
             )
+            if (workouts.isNotEmpty()) {
+                val challenge = remember(workouts, java.time.LocalDate.now()) { MonthlyChallenges.current(workouts) }
+                ChallengeCard(challenge)
+                CompletedChallenges(remember(workouts) { MonthlyChallenges.completed(workouts) })
+            }
             // Earned first, then the closest to being earned.
             val order = Achievements.ALL.sortedWith(compareByDescending<Badge> { it.value(totals) >= it.target }.thenByDescending { Achievements.progress(it, totals) })
             order.chunked(2).forEach { row ->
@@ -98,13 +104,15 @@ fun NewBadgesCard(app: WalkRunApp, w: WorkoutEntity) {
     val all by app.workouts.all.collectAsStateWithLifecycle(initialValue = emptyList())
     if (all.none { it.id == w.id }) return
     val fresh = remember(all, w.id, com.example.walkrun.util.Lang.choice) { Achievements.newIn(w, all) }
-    if (fresh.isEmpty()) return
+    val challenge = remember(all, w.id) { MonthlyChallenges.completedBy(w, all) }
+    if (fresh.isEmpty() && challenge == null) return
     Card(
         Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF3C4), contentColor = Color(0xFF3A2E00))
     ) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(t("🏅 הישג חדש!", "🏅 New badge!"), fontWeight = FontWeight.Bold)
+            challenge?.let { Text(t("🎯 השלמת את ${it.name}: ${it.goal}", "🎯 You completed the ${it.name}: ${it.goal}"), fontWeight = FontWeight.Bold) }
+            if (fresh.isNotEmpty()) Text(t("🏅 הישג חדש!", "🏅 New badge!"), fontWeight = FontWeight.Bold)
             fresh.forEach { Text("${it.icon} ${it.title} – ${it.about}") }
         }
     }

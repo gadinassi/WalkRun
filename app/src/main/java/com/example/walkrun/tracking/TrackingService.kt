@@ -200,6 +200,9 @@ class TrackingService : LifecycleService(), SensorEventListener {
     private var planSession: PlanSession? = null
     /** A workout made by the workout wizard. Null = none. */
     private var wizard: com.example.walkrun.data.WizardWorkout? = null
+    /** Today's workout of the plan from an AI app. Null = none. */
+    private var aiDay: com.example.walkrun.data.AiDay? = null
+    private var aiDayDone = false
 
     // Heart rate
     private val hrMonitor by lazy { HeartRateMonitor(this) }
@@ -258,6 +261,8 @@ class TrackingService : LifecycleService(), SensorEventListener {
                 val program = intent.getStringExtra(EXTRA_PLAN)
                 planSession = TrainingPlan.byKey(program)
                 wizard = com.example.walkrun.data.WizardWorkout.decode(program)
+                aiDay = com.example.walkrun.data.AiDay.byKey(program)
+                aiDayDone = false
                 val routeId = program?.removePrefix(ROUTE_PREFIX)?.takeIf { program.startsWith(ROUTE_PREFIX) }?.toLongOrNull()
                 lifecycleScope.launch { begin(g, routeId) }
             } else {
@@ -402,7 +407,8 @@ class TrackingService : LifecycleService(), SensorEventListener {
         app.settings.hrDevice.first()?.let { (address, _) -> hrMonitor.connect(address) }
         training = app.settings.training.first()
         // A plan session has its own intervals, in place of the intervals in the settings.
-        intervals = wizard?.intervals() ?: planSession?.intervals() ?: if (training.intervals && training.intervalsByTime) {
+        // A day of the AI plan without rounds has no intervals at all.
+        intervals = if (aiDay != null) aiDay?.intervals() else wizard?.intervals() ?: planSession?.intervals() ?: if (training.intervals && training.intervalsByTime) {
             IntervalPlanner.plan(training.totalMin * 60, training.workSec, training.warmupSec, training.cooldownSec)?.intervals()
         } else if (training.intervals) {
             Intervals(training.workSec * 1000L, training.restSec * 1000L, training.repeats.coerceAtLeast(1))
@@ -457,7 +463,24 @@ class TrackingService : LifecycleService(), SensorEventListener {
         )
         val plan = planSession
         val wiz = wizard
-        if (wiz != null) {
+        val ai = aiDay
+        if (ai != null) {
+            val rounds = ai.rounds
+            voice.speak(
+                t("התוכנית להיום: ", "Today's plan: ") + when {
+                    rounds != null -> t(
+                        "${rounds.repeats} סבבים של ${Format.durationSpeech(rounds.workSec * 1000L)} ${if (type == WorkoutType.RUN) "ריצה" else "הליכה מהירה"} " +
+                            "ו-${Format.durationSpeech(rounds.restSec * 1000L)} הליכה.",
+                        "${rounds.repeats} rounds of ${Format.durationSpeech(rounds.workSec * 1000L)} ${if (type == WorkoutType.RUN) "running" else "brisk walking"} " +
+                            "and ${Format.durationSpeech(rounds.restSec * 1000L)} walking."
+                    )
+                    else -> listOfNotNull(
+                        type.label,
+                        ai.targetM?.let { Format.distanceSpeech(it) } ?: ai.targetMs?.let { Format.durationSpeech(it) }
+                    ).joinToString(" ") + "."
+                } + (ai.paceSec?.let { t(" בקצב של ${Format.paceSpeech(it.toDouble())} לקילומטר.", " At ${Format.paceSpeech(it.toDouble())} per kilometer.") } ?: "")
+            )
+        } else if (wiz != null) {
             voice.speak(
                 t("אימון מותאם: ${wiz.goal.label}", "Custom workout: ${wiz.goal.label}") +
                     (wiz.programId?.let { id ->
@@ -884,6 +907,7 @@ class TrackingService : LifecycleService(), SensorEventListener {
                     if (SystemClock.elapsedRealtime() - lastAcceptRealtime > 6000) currentSpeed = 0f
                     checkTimeAnnouncement()
                     checkIntervals()
+                    checkAiDay()
                     checkPaceAlert()
                     checkAutoPause()
                 }
@@ -1030,6 +1054,23 @@ class TrackingService : LifecycleService(), SensorEventListener {
             if (!monthReached) parts += GoalReminder.text(t("החודשי", "monthly"), t("החודש", "this month"), month, monthGoalM)
         }
         if (parts.isNotEmpty()) voice.speak(parts.joinToString(" "))
+    }
+
+    /** One announcement when the distance or the time of today's plan is reached. The rounds have their own. */
+    private fun checkAiDay() {
+        val day = aiDay ?: return
+        if (aiDayDone || day.rounds != null) return
+        val targetM = day.targetM
+        val targetMs = day.targetMs
+        val reached = when {
+            targetM != null -> distanceM >= targetM
+            targetMs != null -> elapsedMs() >= targetMs
+            else -> false
+        }
+        if (!reached) return
+        aiDayDone = true
+        voice.speak(t("כל הכבוד! השלמת את התוכנית להיום. אפשר לסיים בכמה דקות של הליכה קלה.",
+            "Well done! You completed today's plan. You can finish with a few minutes of easy walking."))
     }
 
     private fun checkTimeAnnouncement() {

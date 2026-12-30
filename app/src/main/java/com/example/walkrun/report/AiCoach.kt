@@ -1,7 +1,9 @@
 package com.example.walkrun.report
 
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import com.example.walkrun.data.AiPlan
 import com.example.walkrun.data.RecordBook
 import com.example.walkrun.data.RecordKind
 import com.example.walkrun.data.ReportSettings
@@ -38,16 +40,17 @@ object AiCoach {
         training: TrainingSettings,
         options: Options,
         now: Long = System.currentTimeMillis(),
-        zone: ZoneId = ZoneId.systemDefault()
+        zone: ZoneId = ZoneId.systemDefault(),
+        lastPlan: AiPlan? = null
     ): String = buildString {
         val maxHr = HrZones.maxHr(profile.age)
         val sorted = workouts.sortedByDescending { it.startTime }
         appendLine(t("אתה מאמן הליכה וריצה. הנה הנתונים שלי מאפליקציית Walk&Run.",
             "You are a walking and running coach. Here is my data from the Walk&Run app."))
         appendLine(t("תן לי בעברית, בקצרה ובנקודות: 1) הערכה של המצב שלי, 2) מה טוב ומה כדאי לשפר, " +
-            "3) תוכנית לשבוע הבא (ימים, סוג אימון, מרחק או זמן, קצב), 4) דגשים לבריאות ולמניעת פציעות.",
+            "3) תוכנית ל-7 הימים הבאים (ימים, סוג אימון, מרחק או זמן, קצב), 4) דגשים לבריאות ולמניעת פציעות.",
             "Answer in English, briefly and in bullet points: 1) an assessment of where I stand, 2) what is good and what to improve, " +
-            "3) a plan for next week (days, workout type, distance or time, pace), 4) tips for health and injury prevention."))
+            "3) a plan for the next 7 days (days, workout type, distance or time, pace), 4) tips for health and injury prevention."))
         appendLine()
 
         if (options.personal) {
@@ -134,6 +137,16 @@ object AiCoach {
             appendLine(parts.joinToString(" · "))
         }
         if (sorted.isEmpty()) appendLine(t("אין עדיין אימונים.", "No workouts yet."))
+        appendLine()
+
+        val local = Instant.ofEpochMilli(now).atZone(zone).toLocalDateTime()
+        val today = local.toLocalDate()
+        if (lastPlan != null && lastPlan.days.any { !it.rest && it.date <= today }) {
+            appendLine(AiPlan.report(lastPlan, workouts, today, zone))
+            appendLine()
+        }
+        val workoutToday = workouts.any { Instant.ofEpochMilli(it.startTime).atZone(zone).toLocalDate() == today }
+        append(AiPlan.request(AiPlan.firstDay(local, workoutToday)))
     }
 
     /**
@@ -203,6 +216,12 @@ object AiCoach {
             type = "text/plain"
             putExtra(Intent.EXTRA_TEXT, text)
         }
-        context.startActivity(Intent.createChooser(send, t("שליחה ל-AI", "Send to AI")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        context.startActivity(chooser(context, send, t("שליחה ל-AI", "Send to AI")))
+    }
+
+    /** The share sheet for a text, without this app's own "AI plan" target. */
+    fun chooser(context: Context, send: Intent, title: String): Intent =
+        Intent.createChooser(send, title).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            .putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, arrayOf(ComponentName(context.packageName, "com.example.walkrun.AiPlanShare")))
     }
 }

@@ -32,6 +32,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -46,6 +47,7 @@ import com.example.walkrun.data.Analysis
 import com.example.walkrun.data.ReportSettings
 import com.example.walkrun.data.TrainingPlan
 import com.example.walkrun.data.UserProfile
+import com.example.walkrun.data.MonthlyChallenges
 import com.example.walkrun.data.Week
 import com.example.walkrun.data.WorkoutEntity
 import com.example.walkrun.data.WorkoutType
@@ -84,7 +86,8 @@ fun HomeScreen(
     onProgram: () -> Unit = {},
     onBadges: () -> Unit = {},
     onHistory: () -> Unit = {},
-    onYear: (Int) -> Unit = {}
+    onYear: (Int) -> Unit = {},
+    onAiPlan: () -> Unit = {}
 ) {
     val reports by app.settings.reports.collectAsStateWithLifecycle(initialValue = ReportSettings())
     val workouts by app.workouts.all.collectAsStateWithLifecycle(initialValue = emptyList())
@@ -129,7 +132,7 @@ fun HomeScreen(
             onResume = onRecording
         )
 
-        NextWorkoutCard(app, onProgram = onProgram, onPlan = onPlan, onWizard = onWizard, start = start,
+        NextWorkoutCard(app, onProgram = onProgram, onPlan = onPlan, onWizard = onWizard, onAiPlan = onAiPlan, start = start,
             idle = tracking.status == TrackingStatus.IDLE)
 
         Row(Modifier.fillMaxWidth()) {
@@ -140,6 +143,11 @@ fun HomeScreen(
         }
 
         YearReadyCard(workouts, onOpen = onYear)
+
+        if (workouts.isNotEmpty()) {
+            val challenge = remember(workouts, java.time.LocalDate.now()) { MonthlyChallenges.current(workouts) }
+            ChallengeCard(challenge, onClick = onBadges)
+        }
 
         // The last three workouts.
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -220,11 +228,14 @@ private fun Bar(progress: Float, color: Color) {
     )
 }
 
-/** One card: the next workout of the wizard program, else of the 0-to-5 km plan, else an invitation to the wizard. */
+/**
+ * One card: the workout of the AI plan (today's or the next one), else the next workout of the wizard program, else of the
+ * 0-to-5 km plan, else an invitation to the wizard.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun NextWorkoutCard(
-    app: WalkRunApp, onProgram: () -> Unit, onPlan: () -> Unit, onWizard: () -> Unit,
+    app: WalkRunApp, onProgram: () -> Unit, onPlan: () -> Unit, onWizard: () -> Unit, onAiPlan: () -> Unit,
     start: (WorkoutType, Long?, String?) -> Unit, idle: Boolean
 ) {
     val program by app.settings.wizardProgram.collectAsStateWithLifecycle(initialValue = null)
@@ -237,7 +248,17 @@ private fun NextWorkoutCard(
     val p = program
     val programNext = p?.next(wizDone)
     val planNext = if (planActive) TrainingPlan.next(planDone) else null
+    val aiPlan by app.settings.aiPlan.collectAsStateWithLifecycle(initialValue = null)
+    val today = java.time.LocalDate.now()
+    // The first workout from today on that was not done.
+    val aiNext = aiPlan?.let { a -> a.days.firstOrNull { !it.rest && it.date >= today && a.done(it, workouts)?.complete != true } }
     val (title, line, onOpen, onGo) = when {
+        aiNext != null -> Quad(
+            if (aiNext.date == today) t("היום · תוכנית מ-AI", "Today · AI plan")
+            else t("${dayName(aiNext.date)} · תוכנית מ-AI", "${dayName(aiNext.date)} · AI plan"),
+            aiNext.summary, onAiPlan,
+            if (aiNext.date == today) ({ start(aiNext.type ?: WorkoutType.WALK, null, aiNext.key) }) else null
+        )
         p != null && programNext != null -> {
             val w = p.session(programNext, WorkoutWizard.level(workouts, HrZones.maxHr(profile.age)), profile)
             Quad(t("האימון הבא · ${w.sessionTitle}, אימון ${programNext.substringAfter('-')}",
