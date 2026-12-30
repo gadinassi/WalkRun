@@ -158,15 +158,19 @@ data class AiPlan(val days: List<AiDay>) {
         fun request(first: LocalDate): String = buildString {
             appendLine(t("## פורמט התוכנית", "## Plan format"))
             appendLine(t(
-                "בסוף התשובה כתוב את התוכנית שוב, כטקסט פשוט, שורה אחת לכל יום, בדיוק בפורמט הזה (האפליקציה קוראת אותו):",
-                "At the end of the answer, write the plan again as plain text, one line for each day, in exactly this format (the app reads it):"
+                "בסוף התשובה כתוב את התוכנית שוב, לבדה, בתוך בלוק קוד נפרד (```), כדי שאוכל להעתיק רק אותה בלחיצה אחת ולהדביק באפליקציה. " +
+                    "בתוך הבלוק: שורה אחת לכל יום, בדיוק בפורמט הזה, בלי שום טקסט אחר:",
+                "At the end of the answer, write the plan again, on its own, in a separate code block (```), so I can copy only it with one tap and paste it in the app. " +
+                    "Inside the block: one line for each day, in exactly this format, with no other text:"
             ))
+            appendLine("```")
             appendLine(START)
             appendLine(t("YYYY-MM-DD | WALK או RUN או REST | כמות | קצב | הערה קצרה", "YYYY-MM-DD | WALK or RUN or REST | amount | pace | short note"))
             appendLine("END")
+            appendLine("```")
             appendLine(t(
-                "כמות: \"5 km\", או \"40 min\", או סבבים \"6x1:00/2:00\" (6 פעמים דקה מהר ושתי דקות קל, בלי חימום ושחרור, האפליקציה מוסיפה 5 דקות לכל אחד). קצב: דקות לק\"מ כמו 9:30, או -.",
-                "Amount: \"5 km\", or \"40 min\", or rounds \"6x1:00/2:00\" (6 times 1 minute fast and 2 minutes easy, without warm-up and cool-down, the app adds 5 minutes of each). Pace: minutes per km like 9:30, or -."
+                "את ההערכה וההסברים כתוב לפני הבלוק, לא בתוכו. כמות: \"5 km\", או \"40 min\", או סבבים \"6x1:00/2:00\" (6 פעמים דקה מהר ושתי דקות קל, בלי חימום ושחרור, האפליקציה מוסיפה 5 דקות לכל אחד). קצב: דקות לק\"מ כמו 9:30, או -.",
+                "Write the assessment and the explanations before the block, not in it. Amount: \"5 km\", or \"40 min\", or rounds \"6x1:00/2:00\" (6 times 1 minute fast and 2 minutes easy, without warm-up and cool-down, the app adds 5 minutes of each). Pace: minutes per km like 9:30, or -."
             ))
             appendLine(t("התאריכים: ", "The dates: ") + (0L until DAYS).joinToString(", ") {
                 val d = first.plusDays(it)
