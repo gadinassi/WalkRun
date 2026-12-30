@@ -145,6 +145,7 @@ dependencies {
     implementation("com.google.android.play:app-update:2.1.0")
 
     testImplementation("org.robolectric:robolectric:4.14.1")
+    testImplementation("androidx.test:core-ktx:1.6.1")
     testImplementation("io.github.takahirom.roborazzi:roborazzi:1.40.1")
     testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.40.1")
     testImplementation(composeBom)
@@ -160,5 +161,6 @@ tasks.withType<Test>().configureEach {
     systemProperty("user.language", "iw")
     systemProperty("user.country", "IL")
     systemProperty("roborazzi.test.record", "true")
+    testLogging { showStandardStreams = true; exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
     maxHeapSize = "3g"
 }
