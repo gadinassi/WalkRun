@@ -27,7 +27,7 @@ import java.time.ZoneId
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "iw-rIL-w392dp-h1150dp-xhdpi", application = WalkRunApp::class)
+@Config(sdk = [34], qualifiers = "iw-rIL-w392dp-h790dp-xhdpi", application = WalkRunApp::class)
 class WeightFlowTest {
     @get:Rule val rule = createEmptyComposeRule()
     private val app get() = ApplicationProvider.getApplicationContext<WalkRunApp>()
@@ -45,6 +45,8 @@ class WeightFlowTest {
             // A past day does not change the weight of now.
             app.weights.add(today.minusDays(100), 81.0); assertEquals(78.4, app.settings.profile.first().weightKg, 0.0)
         }
+        // As on a phone: a text field does not take the focus by itself.
+        androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().setInTouchMode(true)
         ActivityScenario.launch<MainActivity>(Intent(app, MainActivity::class.java)).use {
             fun wait(s: String) = rule.waitUntil(20_000) { runCatching { rule.onAllNodesWithText(s).fetchSemanticsNodes().isNotEmpty() }.getOrDefault(false) }
             wait(stats); rule.onNodeWithText(stats).performClick()
@@ -71,7 +73,7 @@ class WeightFlowTest {
     }
 
     @Test fun weightHe() = flow(Lang.HE, "weight_he", "סטטיסטיקה", "⚖️ משקל ו-BMI", "+ הוספת שקילה", "שמירה", false)
-    @Test @Config(qualifiers = "en-rUS-w392dp-h1150dp-xhdpi") fun weightEn() = flow(Lang.EN, "weight_en", "Stats", "⚖️ Weight and BMI", "+ Add a weighing", "Save", true)
+    @Test @Config(qualifiers = "en-rUS-w392dp-h790dp-xhdpi") fun weightEn() = flow(Lang.EN, "weight_en", "Stats", "⚖️ Weight and BMI", "+ Add a weighing", "Save", false)
 
     /** A database of version 1.4.1 (9) opens as version 10, with its workouts. */
     @Test fun migration() {
