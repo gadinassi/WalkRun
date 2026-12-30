@@ -10,6 +10,7 @@ import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ActivityScenario
@@ -136,7 +137,12 @@ class FlowShotsTest {
         ActivityScenario.launch<MainActivity>(Intent(app, MainActivity::class.java).putExtra(MainActivity.EXTRA_AI_PLAN, true)).use {
             rule.waitUntil(20_000) { runCatching { rule.onNodeWithText(ask).assertExists() }.isSuccess }
             rule.onNodeWithText(ask).performScrollTo().performClick()
-            rule.waitUntil(20_000) { runCatching { rule.onNodeWithText(goals[0]).assertExists() }.isSuccess }
+            try { rule.waitUntil(8_000) { runCatching { rule.onNodeWithText(goals[0]).assertExists() }.isSuccess } } catch (e: Throwable) {
+                runCatching { com.github.takahirom.roborazzi.captureScreenRoboImage("shots/${name}_debug.png") }
+                println("SHOTLOG-TREE"); val roots = rule.onAllNodes(androidx.compose.ui.test.isRoot())
+                for (i in 0 until roots.fetchSemanticsNodes().size) println(roots[i].printToString(12))
+                println("SHOTLOG-END"); throw e
+            }
             goals.forEach { g -> rule.onNodeWithText(g).performScrollTo().performClick() }
             days.forEach { d -> rule.onNode(androidx.compose.ui.test.hasContentDescription(d)).performScrollTo().performClick() }
             rule.onNodeWithText(goals[0]).performScrollTo()
