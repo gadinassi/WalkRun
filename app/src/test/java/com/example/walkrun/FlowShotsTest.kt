@@ -124,4 +124,34 @@ class FlowShotsTest {
         com.example.walkrun.report.ShareCard.image(app, w, TestData.track(5.0, listOf(480.0))).copyTo(java.io.File("shots/share.png"), overwrite = true)
         Unit
     }
+
+    private fun wishes(lang: String, name: String, ask: String, goals: List<String>, days: List<String>) {
+        Lang.force(lang)
+        val zone = ZoneId.systemDefault()
+        runBlocking {
+            app.settings.saveAccount(Account("Gadi", "local"))
+            for (i in 1L..6L) app.database.workoutDao().insertWorkout(TestData.workout(id = i, distanceM = 5000.0, durationMs = 45 * 60_000L,
+                startTime = LocalDate.now().minusDays(i * 3).atTime(8, 0).atZone(zone).toInstant().toEpochMilli()))
+        }
+        ActivityScenario.launch<MainActivity>(Intent(app, MainActivity::class.java).putExtra(MainActivity.EXTRA_AI_PLAN, true)).use {
+            rule.waitUntil(20_000) { runCatching { rule.onNodeWithText(ask).assertExists() }.isSuccess }
+            rule.onNodeWithText(ask).performScrollTo().performClick()
+            rule.waitUntil(20_000) { runCatching { rule.onNodeWithText(goals[0]).assertExists() }.isSuccess }
+            goals.forEach { g -> rule.onNodeWithText(g).performScrollTo().performClick() }
+            days.forEach { d -> rule.onNode(androidx.compose.ui.test.hasContentDescription(d)).performScrollTo().performClick() }
+            rule.onNodeWithText(goals[0]).performScrollTo()
+            rule.waitForIdle()
+            com.github.takahirom.roborazzi.captureScreenRoboImage("shots/${name}1.png")
+            rule.onNode(androidx.compose.ui.test.hasText("WALKING-PLAN", substring = true)).performScrollTo()
+            rule.waitForIdle()
+            com.github.takahirom.roborazzi.captureScreenRoboImage("shots/${name}2.png")
+            rule.waitUntil(20_000) { runBlocking { app.settings.aiWishes.first() }.let { it.goals.size == goals.size && it.days.size == days.size } }
+            val text = rule.onNode(androidx.compose.ui.test.hasText("WALKING-PLAN", substring = true)).fetchSemanticsNode()
+                .config[androidx.compose.ui.semantics.SemanticsProperties.Text].joinToString("")
+            println("SHOTLOG-PROMPT"); println(text.lines().filter { "##" in it || "מטרות" in it || "ימים" in it || "goals" in it || "days" in it || "תאריכים" in it }.joinToString("\n")); println("SHOTLOG-END")
+        }
+    }
+
+    @Test @Config(qualifiers = "iw-rIL-w392dp-h790dp-xhdpi") fun wishesHe() = wishes(Lang.HE, "wishes_he", "הכנת הנתונים ל-AI", listOf("שיפור הכושר", "ריצת 5 ק\"מ"), listOf("ראשון", "שלישי", "חמישי"))
+    @Test @Config(qualifiers = "en-rUS-w392dp-h790dp-xhdpi") fun wishesEn() = wishes(Lang.EN, "wishes_en", "Prepare data for AI", listOf("Better fitness", "Run a 5K"), listOf("Sunday", "Tuesday", "Thursday"))
 }

@@ -77,7 +77,7 @@ class ShotsTest {
     @Test fun trendDark() = shot("trend_dark", ThemeMode.DARK) { Trends() }
     @Test fun challenge() = shot("challenge") { Challenges() }
     @Test fun challengeEn() = shot("challenge_en_dark", ThemeMode.DARK, Lang.EN) { Challenges() }
-    @Test fun planDraft() = shot("plan_draft") { PlanDraft(plan, history, PlanReminder(), {}, {}, {}, {}) }
+    @Test fun planDraft() = shot("plan_draft") { PlanDraft(plan, history, PlanReminder(), AiWishes(days = setOf(java.time.DayOfWeek.SUNDAY, java.time.DayOfWeek.WEDNESDAY)), {}, {}, {}, {}) }
     @Test fun planActive() = shot("plan_active") {
         PlanToday(plan, history, today, true) {}
         PlanToday(plan, history, today.plusDays(1), true) {}
