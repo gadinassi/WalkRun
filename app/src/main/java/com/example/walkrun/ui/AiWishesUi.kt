@@ -1,6 +1,7 @@
 package com.example.walkrun.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,7 +16,12 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -43,9 +49,12 @@ internal fun AiWishesEditor(w: AiWishes, onChange: (AiWishes) -> Unit) {
                 FilterChip(on, { onChange(w.copy(goals = if (on) w.goals - g else w.goals + g)) }, { Text(g.label) })
             }
         }
-        OutlinedTextField(
+        // Closed until it is needed, so the dialog stays short and the keyboard does not open by itself.
+        var noteOpen by rememberSaveable { mutableStateOf(w.note.isNotEmpty()) }
+        if (!noteOpen) TextButton(onClick = { noteOpen = true }) { Text(t("+ מטרה אחרת או הערה", "+ Another goal or a note")) }
+        else OutlinedTextField(
             w.note, { onChange(w.copy(note = it.take(AiWishes.MAX_NOTE))) }, modifier = Modifier.fillMaxWidth(), maxLines = 3,
-            label = { Text(t("מטרה אחרת או הערה (רשות)", "Another goal or a note (optional)")) },
+            label = { Text(t("מטרה אחרת או הערה", "Another goal or a note")) },
             placeholder = { Text(t("למשל: מרוץ 5 ק\"מ ב-20 במרץ", "For example: a 5K race on 20 March")) }
         )
         Text(t("📅 באילו ימים נוח לך להתאמן?", "📅 Which days suit you?"), fontWeight = FontWeight.Bold)
@@ -55,7 +64,10 @@ internal fun AiWishesEditor(w: AiWishes, onChange: (AiWishes) -> Unit) {
                 val name = YearReview.DAYS.getValue(d)
                 Box(
                     Modifier.weight(1f).aspectRatio(1f).clip(CircleShape)
-                        .background(if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
+                        .then(
+                            if (on) Modifier.background(MaterialTheme.colorScheme.primary)
+                            else Modifier.border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
+                        )
                         .toggleable(on, role = Role.Checkbox) { onChange(w.copy(days = if (on) w.days - d else w.days + d)) }
                         .semantics { contentDescription = name },
                     contentAlignment = Alignment.Center
