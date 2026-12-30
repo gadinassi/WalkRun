@@ -223,5 +223,4 @@ object AiCoach {
     fun chooser(context: Context, send: Intent, title: String): Intent =
         Intent.createChooser(send, title).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             .putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, arrayOf(ComponentName(context.packageName, "com.example.walkrun.AiPlanShare")))
-    }
 }
