@@ -96,8 +96,8 @@ fun AiPlanScreen(app: WalkRunApp, sharedText: String?, onSharedTextUsed: () -> U
             is AiPlan.Companion.Parsed.Found -> { draftText = r.plan.encode(); problem = null }
             AiPlan.Companion.Parsed.Past -> problem = t("התאריכים בתוכנית הזו כבר עברו. בקש מה-AI תוכנית חדשה.", "The dates of this plan have passed. Ask the AI for a new plan.")
             AiPlan.Companion.Parsed.Nothing -> problem = t(
-                "לא נמצאה תוכנית בטקסט. העתק את כל התשובה של ה-AI, כולל השורות עם התאריכים בסוף, ונסה שוב.",
-                "No plan was found in the text. Copy the whole answer of the AI, with the lines with the dates at the end, and try again."
+                "לא נמצאה תוכנית בטקסט. העתק את הבלוק הנפרד בסוף התשובה של ה-AI, עם השורות שמתחילות בתאריך, ונסה שוב.",
+                "No plan was found in the text. Copy the separate block at the end of the AI's answer, with the lines that start with a date, and try again."
             )
         }
     }
@@ -155,7 +155,7 @@ fun AiPlanScreen(app: WalkRunApp, sharedText: String?, onSharedTextUsed: () -> U
             }
             HowTo(hasPlan = saved != null, onAsk = { asking = true }, onPaste = {
                 val text = clipboardText(context)
-                if (text.isNullOrBlank()) problem = t("אין טקסט מועתק. העתק קודם את התשובה של ה-AI.", "Nothing was copied. Copy the answer of the AI first.")
+                if (text.isNullOrBlank()) problem = t("אין טקסט מועתק. העתק קודם את התוכנית מהתשובה של ה-AI.", "Nothing was copied. Copy the plan from the AI's answer first.")
                 else read(text)
             })
             if (saved != null) TextButton(onClick = { confirmDelete = true }, modifier = Modifier.fillMaxWidth()) { Text(t("מחיקת התוכנית", "Delete the plan")) }
@@ -202,7 +202,7 @@ internal fun HowTo(hasPlan: Boolean, onAsk: () -> Unit, onPaste: () -> Unit) {
             Text(if (hasPlan) t("תוכנית חדשה", "A new plan") else t("איך מקבלים תוכנית", "How to get a plan"), fontWeight = FontWeight.Bold)
             Text(t("1. שולחים את הנתונים לאפליקציית AI, כמו ChatGPT, Gemini או Claude.", "1. Send your data to an AI app, like ChatGPT, Gemini or Claude."))
             Button(onClick = onAsk, modifier = Modifier.fillMaxWidth()) { Text(t("הכנת הנתונים ל-AI", "Prepare data for AI")) }
-            Text(t("2. מעתיקים את כל התשובה וחוזרים לכאן. אפשר גם לשתף אותה אל Walk&Run.", "2. Copy the whole answer and come back here. You can also share it to Walk&Run."))
+            Text(t("2. התוכנית מופיעה בסוף התשובה בבלוק נפרד. לוחצים שם על \"העתקה\" וחוזרים לכאן. אפשר גם לשתף את כל התשובה אל Walk&Run.", "2. The plan is in a separate block at the end of the answer. Tap \"Copy\" there and come back here. You can also share the whole answer to Walk&Run."))
             Button(onClick = onPaste, modifier = Modifier.fillMaxWidth()) { Text(t("הדבקת התוכנית", "Paste the plan")) }
             Text(t("3. בודקים את הימים ומאשרים. בכל יום אימון תגיע תזכורת.", "3. Check the days and approve. A reminder comes on each workout day."))
         }

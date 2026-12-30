@@ -146,14 +146,14 @@ Encrypted in transit: **Yes** (all network calls are HTTPS). Users can request d
 | Data type | Collected | Shared | Optional | Purpose | Notes |
 |---|---|---|---|---|---|
 | Location → Approximate | Yes | Yes (MET Norway weather, AdMob by IP) | No | App functionality; Advertising | Weather request is processed ephemerally |
-| Location → Precise | Yes | No | Yes (only during a workout) | App functionality | Only to the user's own Drive backup |
+| Location → Precise | Yes | Yes (FOSSGIS routing server, when a route follows streets; the phone's address service) | Yes (a route that follows streets, address search, a workout) | App functionality | Routing: the points of a planned route, and the current location when the user leaves such a route during a workout. Sent over HTTPS with no name or id; the routing server keeps request logs, so not "ephemeral". Also in the user's own Drive backup |
 | Personal info → Name, Email | Yes | No | Yes | Account management; App functionality | Only when signing in / backup |
 | Health and fitness → Health info (weight), Fitness info (heart rate, steps, workouts) | Yes | No | Yes | App functionality | Only to the user's own Drive backup |
 | App activity → App interactions | Yes | Yes (AdMob) | No | Advertising; Analytics | Collected by the ads SDK |
 | App info and performance → Diagnostics | Yes | Yes (AdMob) | No | Advertising; Fraud prevention | Collected by the ads SDK |
 | Device or other IDs | Yes | Yes (AdMob) | No | Advertising; Fraud prevention | Advertising ID |
 
-(Data that never leaves the phone does not need to be declared. Precise location and health data are declared only because of the optional Drive backup – the conservative answer.)
+(Data that never leaves the phone does not need to be declared. Health data is declared only because of the optional Drive backup – the conservative answer. Precise location is declared because it is sent to the routing server.)
 
 **Advertising ID declaration:** Yes, the app uses the advertising ID – Advertising.
 

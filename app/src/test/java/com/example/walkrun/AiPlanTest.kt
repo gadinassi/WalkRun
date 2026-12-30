@@ -81,6 +81,11 @@ class AiPlanTest {
         val request = AiPlan.request(LocalDate.parse("2026-12-31"))
         assertEquals(Parsed.Nothing, AiPlan.parse(request, today))
         assertTrue(request, request.contains("2026-12-31 (חמישי)") && request.contains("2027-01-06"))
+        // The plan is asked for in a block of its own, to copy it alone.
+        assertTrue(request, request.contains("בלוק קוד נפרד") && request.contains("```\nWALKRUN-PLAN\n"))
+        val block = "```\nWALKRUN-PLAN\n" + answer.substringAfter("WALKRUN-PLAN\n").substringBefore("END") + "END\n```"
+        assertEquals(found(answer), found(block))
+        assertEquals(found(answer), found(block.replace("```text", "").replace("```", "").replace("WALKRUN-PLAN\n", "")))
         // The whole chat was copied, the request and the answer.
         assertEquals(found(answer), found(request + "\n" + answer))
         assertEquals(Parsed.Nothing, AiPlan.parse("שלום, מה שלומך?", today))
