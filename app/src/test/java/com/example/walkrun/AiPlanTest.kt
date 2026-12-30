@@ -4,12 +4,15 @@ import com.example.walkrun.data.AiDay
 import com.example.walkrun.data.AiPlan
 import com.example.walkrun.data.AiPlan.Companion.Parsed
 import com.example.walkrun.data.AiPlan.Reminder
+import com.example.walkrun.data.AiGoal
+import com.example.walkrun.data.AiWishes
 import com.example.walkrun.data.WorkoutType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneOffset
@@ -155,5 +158,30 @@ class AiPlanTest {
         assertEquals("2026-12-30", AiPlan.firstDay(LocalDateTime.parse("2026-12-30T07:00"), false).toString())
         assertEquals("2026-12-31", AiPlan.firstDay(LocalDateTime.parse("2026-12-30T07:00"), true).toString())
         assertEquals("2026-12-31", AiPlan.firstDay(LocalDateTime.parse("2026-12-30T21:57"), false).toString())
+    }
+
+    @Test
+    fun theRequestHasTheGoalsAndThePreferredDays() {
+        val w = AiWishes(setOf(AiGoal.K5, AiGoal.HEALTH), setOf(DayOfWeek.THURSDAY, DayOfWeek.SUNDAY), "  מרוץ ב-20 במרץ\n\nבבוקר ")
+        assertEquals(
+            listOf("המטרות שלי: בריאות והרגשה טובה, ריצת 5 ק\"מ.", "חשוב לי: מרוץ ב-20 במרץ בבוקר", "ימים מועדפים לאימון: ראשון, חמישי."),
+            w.lines(true)
+        )
+        assertEquals(2, w.lines(false).size)
+        assertTrue(AiWishes().lines(true).isEmpty())
+        val request = AiPlan.request(LocalDate.parse("2026-12-31"), w.days)
+        assertTrue(request, request.contains("2026-12-31 (חמישי, יום אימון), 2027-01-01 (שישי), 2027-01-02 (שבת), 2027-01-03 (ראשון, יום אימון)"))
+        assertTrue(request.contains("רק בימים שמסומנים"))
+        assertEquals(Parsed.Nothing, AiPlan.parse(request, today))
+        // Without preferred days, the request is as it was.
+        assertFalse(AiPlan.request(LocalDate.parse("2026-12-31")).contains("יום אימון"))
+    }
+
+    @Test
+    fun aWorkoutOnAnotherDayIsNoticed() {
+        val p = found(answer) // Workouts on Thursday, Saturday and Sunday.
+        assertEquals(setOf(DayOfWeek.SATURDAY), AiWishes(days = setOf(DayOfWeek.THURSDAY, DayOfWeek.SUNDAY)).otherDays(p))
+        assertTrue(AiWishes(days = DayOfWeek.entries.toSet()).otherDays(p).isEmpty())
+        assertTrue(AiWishes().otherDays(p).isEmpty())
     }
 }

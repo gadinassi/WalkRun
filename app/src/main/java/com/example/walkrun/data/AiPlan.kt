@@ -4,6 +4,7 @@ import com.example.walkrun.tracking.Intervals
 import com.example.walkrun.util.Format
 import com.example.walkrun.util.TimeText
 import com.example.walkrun.util.t
+import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -154,8 +155,8 @@ data class AiPlan(val days: List<AiDay>) {
         fun firstDay(now: LocalDateTime, workoutToday: Boolean): LocalDate =
             if (workoutToday || now.hour >= 17) now.toLocalDate().plusDays(1) else now.toLocalDate()
 
-        /** The part of the request that asks for the plan in a format the app can read. */
-        fun request(first: LocalDate): String = buildString {
+        /** The part of the request that asks for the plan in a format the app can read. [preferred]: train only on these days; empty = any day. */
+        fun request(first: LocalDate, preferred: Set<DayOfWeek> = emptySet()): String = buildString {
             appendLine(t("## פורמט התוכנית", "## Plan format"))
             appendLine(t(
                 "בסוף התשובה כתוב את התוכנית שוב, לבדה, בתוך בלוק קוד נפרד (```), כדי שאוכל להעתיק רק אותה בלחיצה אחת ולהדביק באפליקציה. " +
@@ -174,8 +175,10 @@ data class AiPlan(val days: List<AiDay>) {
             ))
             appendLine(t("התאריכים: ", "The dates: ") + (0L until DAYS).joinToString(", ") {
                 val d = first.plusDays(it)
-                "$d (${YearReview.DAYS[d.dayOfWeek]})"
+                "$d (${YearReview.DAYS[d.dayOfWeek]}${if (d.dayOfWeek in preferred) t(", יום אימון", ", training day") else ""})"
             } + ".")
+            if (preferred.isNotEmpty()) appendLine(t("תכנן אימונים רק בימים שמסומנים \"יום אימון\". בשאר הימים כתוב REST.",
+                "Plan workouts only on the dates marked \"training day\". Write REST for the other dates."))
             append(t("השאר לפחות יום מנוחה אחד, ואל תוסיף יותר מכ-10% לעומת השבוע הרגיל שלי.",
                 "Keep at least one rest day, and do not add more than about 10% to my usual week."))
         }

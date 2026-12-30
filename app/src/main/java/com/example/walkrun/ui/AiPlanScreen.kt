@@ -57,6 +57,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.example.walkrun.WalkRunApp
 import com.example.walkrun.data.AiDay
 import com.example.walkrun.data.AiPlan
+import com.example.walkrun.data.AiWishes
 import com.example.walkrun.data.PlanReminder
 import com.example.walkrun.data.WorkoutEntity
 import com.example.walkrun.data.WorkoutType
@@ -81,6 +82,7 @@ fun AiPlanScreen(app: WalkRunApp, sharedText: String?, onSharedTextUsed: () -> U
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val plan by app.settings.aiPlan.collectAsStateWithLifecycle(initialValue = null)
+    val wishes by app.settings.aiWishes.collectAsStateWithLifecycle(initialValue = AiWishes())
     val reminder by app.settings.aiPlanReminder.collectAsStateWithLifecycle(initialValue = PlanReminder())
     val workouts by app.workouts.all.collectAsStateWithLifecycle(initialValue = emptyList())
     val tracking by TrackingStore.state.collectAsStateWithLifecycle()
@@ -130,7 +132,7 @@ fun AiPlanScreen(app: WalkRunApp, sharedText: String?, onSharedTextUsed: () -> U
             val saved = plan
             if (draft != null) {
                 PlanDraft(
-                    draft, workouts, reminder, onChange = { draftText = it.encode() }, onReminder = ::setReminder,
+                    draft, workouts, reminder, wishes, onChange = { draftText = it.encode() }, onReminder = ::setReminder,
                     onApprove = {
                         scope.launch { app.settings.setAiPlan(draft); PlanReminders.schedule(app) }
                         if (reminder.on && !allowed && Build.VERSION.SDK_INT >= 33) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -203,7 +205,7 @@ internal fun HowTo(hasPlan: Boolean, onAsk: () -> Unit, onPaste: () -> Unit) {
     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color(0xFFEDE7F6), contentColor = Color(0xFF2A1B4D))) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(if (hasPlan) t("תוכנית חדשה", "A new plan") else t("איך מקבלים תוכנית", "How to get a plan"), fontWeight = FontWeight.Bold)
-            Text(t("1. שולחים את הנתונים לאפליקציית AI, כמו ChatGPT, Gemini או Claude.", "1. Send your data to an AI app, like ChatGPT, Gemini or Claude."))
+            Text(t("1. בוחרים מטרות וימים מועדפים, ושולחים את הנתונים לאפליקציית AI, כמו ChatGPT, Gemini או Claude.", "1. Choose your goals and preferred days, and send your data to an AI app, like ChatGPT, Gemini or Claude."))
             Button(onClick = onAsk, modifier = Modifier.fillMaxWidth(), colors = onLavender) { Text(t("הכנת הנתונים ל-AI", "Prepare data for AI")) }
             Text(t("2. התוכנית מופיעה בסוף התשובה בבלוק נפרד. לוחצים שם על \"העתקה\" וחוזרים לכאן. אפשר גם לשתף את כל התשובה אל AI Walking.", "2. The plan is in a separate block at the end of the answer. Tap \"Copy\" there and come back here. You can also share the whole answer to AI Walking."))
             Button(onClick = onPaste, modifier = Modifier.fillMaxWidth(), colors = onLavender) { Text(t("הדבקת התוכנית", "Paste the plan")) }
@@ -215,7 +217,7 @@ internal fun HowTo(hasPlan: Boolean, onAsk: () -> Unit, onPaste: () -> Unit) {
 /** What was read from the answer. A tap on a day opens it for a change. */
 @Composable
 internal fun PlanDraft(
-    plan: AiPlan, workouts: List<WorkoutEntity>, reminder: PlanReminder, onChange: (AiPlan) -> Unit,
+    plan: AiPlan, workouts: List<WorkoutEntity>, reminder: PlanReminder, wishes: AiWishes, onChange: (AiPlan) -> Unit,
     onReminder: (PlanReminder) -> Unit, onApprove: () -> Unit, onCancel: () -> Unit
 ) {
     var editing by remember { mutableStateOf<AiDay?>(null) }
@@ -229,6 +231,10 @@ internal fun PlanDraft(
                 Modifier.padding(12.dp)
             )
         }
+    }
+    wishes.otherDays(plan).takeIf { it.isNotEmpty() }?.let {
+        Text(t("📅 יש אימון בימים שלא בחרת: ${AiWishes.names(it)}. אפשר לשנות אותם למנוחה.",
+            "📅 There are workouts on days you did not choose: ${AiWishes.names(it)}. You can change them to rest."))
     }
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) {

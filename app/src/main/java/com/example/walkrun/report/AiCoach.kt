@@ -4,6 +4,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import com.example.walkrun.data.AiPlan
+import com.example.walkrun.data.AiWishes
 import com.example.walkrun.data.RecordBook
 import com.example.walkrun.data.RecordKind
 import com.example.walkrun.data.ReportSettings
@@ -41,7 +42,8 @@ object AiCoach {
         options: Options,
         now: Long = System.currentTimeMillis(),
         zone: ZoneId = ZoneId.systemDefault(),
-        lastPlan: AiPlan? = null
+        lastPlan: AiPlan? = null,
+        wishes: AiWishes = AiWishes()
     ): String = buildString {
         val maxHr = HrZones.maxHr(profile.age)
         val sorted = workouts.sortedByDescending { it.startTime }
@@ -51,6 +53,7 @@ object AiCoach {
             "3) תוכנית ל-7 הימים הבאים (ימים, סוג אימון, מרחק או זמן, קצב), 4) דגשים לבריאות ולמניעת פציעות.",
             "Answer in English, briefly and in bullet points: 1) an assessment of where I stand, 2) what is good and what to improve, " +
             "3) a plan for the next 7 days (days, workout type, distance or time, pace), 4) tips for health and injury prevention."))
+        appendWishes(wishes, withDays = true)
         appendLine()
 
         if (options.personal) {
@@ -146,7 +149,18 @@ object AiCoach {
             appendLine()
         }
         val workoutToday = workouts.any { Instant.ofEpochMilli(it.startTime).atZone(zone).toLocalDate() == today }
-        append(AiPlan.request(AiPlan.firstDay(local, workoutToday)))
+        append(AiPlan.request(AiPlan.firstDay(local, workoutToday), wishes.days))
+    }
+
+    /** The goals come right after the request, because everything else is read in their light. Nothing when none were chosen. */
+    private fun StringBuilder.appendWishes(w: AiWishes, withDays: Boolean) {
+        val lines = w.lines(withDays)
+        if (lines.isEmpty()) return
+        appendLine()
+        appendLine(t("## מה חשוב לי", "## What matters to me"))
+        lines.forEach { appendLine(it) }
+        appendLine(if (withDays) t("התאם את ההערכה ואת התוכנית לכך.", "Fit the assessment and the plan to this.")
+            else t("התאם את הפידבק לכך.", "Fit the feedback to this."))
     }
 
     /**
@@ -158,7 +172,8 @@ object AiCoach {
         all: List<WorkoutEntity>,
         profile: UserProfile,
         options: Options,
-        zone: ZoneId = ZoneId.systemDefault()
+        zone: ZoneId = ZoneId.systemDefault(),
+        wishes: AiWishes = AiWishes()
     ): String = buildString {
         val maxHr = HrZones.maxHr(profile.age)
         fun line(x: WorkoutEntity): String {
@@ -180,6 +195,7 @@ object AiCoach {
             "3) השוואה לאימונים הקודמים, 4) המלצה לאימון הבא (סוג, מרחק או זמן, קצב).",
             "Answer in English, briefly and in bullet points: 1) feedback on the workout, 2) what was good and what to improve, " +
             "3) a comparison with my earlier workouts, 4) a tip for the next workout (type, distance or time, pace)."))
+        appendWishes(wishes, withDays = false)
         appendLine()
         appendLine(t("## האימון", "## The workout"))
         appendLine("${WorkoutType.from(w.type).label} · ${line(w)}")
