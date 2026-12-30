@@ -166,7 +166,11 @@ private fun Screen(s: WatchActivity.State, send: (String) -> Unit) {
         verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)
     ) {
         if (s.status == "IDLE" || s.status == "SAVING") {
-            Text("Walk&Run", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+            // The name of the app, with "AI" in the orange of the logo.
+            Text(androidx.compose.ui.text.buildAnnotatedString {
+                pushStyle(androidx.compose.ui.text.SpanStyle(color = Color(0xFFFFB74D))); append("AI"); pop()
+                append(" Walking")
+            }, fontWeight = FontWeight.Bold, fontSize = 18.sp)
             Text(
                 if (s.status == "SAVING") t("שומר את האימון...", "Saving the workout...") else t("התחל אימון באפליקציה בטלפון. הנתונים יופיעו כאן.", "Start a workout in the phone app. The data will appear here."),
                 textAlign = TextAlign.Center,

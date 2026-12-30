@@ -554,7 +554,7 @@ fun SettingsScreen(app: WalkRunApp, onBack: () -> Unit, onSignedOut: () -> Unit,
             }
             driveBusy?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
             Text(
-                t("הגיבוי נשמר בתיקייה מוסתרת של האפליקציה ב-Drive. Walk&Run לא רואה קבצים אחרים שלך.", "The backup is kept in a hidden app folder in Drive. Walk&Run cannot see your other files."),
+                t("הגיבוי נשמר בתיקייה מוסתרת של האפליקציה ב-Drive. AI Walking לא רואה קבצים אחרים שלך.", "The backup is kept in a hidden app folder in Drive. AI Walking cannot see your other files."),
                 style = MaterialTheme.typography.bodySmall
             )
             }

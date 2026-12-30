@@ -108,7 +108,7 @@ jobs:
           if gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
             echo "::notice::Version $VERSION is already published. Raise versionCode and versionName to publish a new one."
           else
-            mv app-debug.apk "WalkRun-$VERSION.apk"
-            gh release create "v$VERSION" "WalkRun-$VERSION.apk" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-              --title "WalkRun $VERSION" --generate-notes
+            mv app-debug.apk "AI-Walking-$VERSION.apk"
+            gh release create "v$VERSION" "AI-Walking-$VERSION.apk" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+              --title "AI Walking $VERSION" --generate-notes
           fi

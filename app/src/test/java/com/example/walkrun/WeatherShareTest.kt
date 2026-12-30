@@ -32,7 +32,7 @@ class WeatherShareTest {
         assertTrue(t, t.contains("5.00 ק\"מ"))
         assertTrue(t, t.contains("30:00"))
         assertTrue(t, t.contains("☁️ 20°"))
-        assertTrue(t, t.endsWith("Walk&Run"))
+        assertTrue(t, t.endsWith("AI Walking"))
     }
 }
 
@@ -41,7 +41,7 @@ class FeedbackTest {
     fun bodyAddsDeviceInfoOnlyWhenAsked() {
         assertEquals("רעיון", com.example.walkrun.ui.Feedback.body("  רעיון \n", false))
         val b = com.example.walkrun.ui.Feedback.body("רעיון", true)
-        assertTrue(b, b.startsWith("רעיון\n\n—\nWalk&Run "))
+        assertTrue(b, b.startsWith("רעיון\n\n—\nAI Walking "))
     }
 }
 

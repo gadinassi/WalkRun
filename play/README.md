@@ -1,4 +1,4 @@
-# WalkRun – Google Play upload kit
+# AI Walking – Google Play upload kit
 
 Everything to type into Play Console, in the order Play asks for it.
 Files: `graphics/` (icon, feature graphic, screenshots), `../docs/privacy.html` (privacy policy page),
@@ -15,13 +15,13 @@ the bundle is built to `app/build/outputs/bundle/release/app-release.aab`.
 | Google Cloud OAuth: remove `gmail.send` | you | APIs & Services → OAuth consent screen → Data access: remove the Gmail scope. The app no longer uses it. Keep `drive.appdata`. |
 | Google Cloud OAuth: Play signing key | you, after the first upload | Play Console → Test and release → App integrity → App signing: copy the **App signing key SHA-1**. In Google Cloud → Credentials → Create OAuth client ID → Android, package `com.gadinassi.walkrun`, that SHA-1. Also add one for the **upload key** SHA-1 `FE:92:94:D3:BA:0E:AA:56:90:12:CA:D6:DF:B3:78:B2:14:EE:83:03` (for testing a locally built release). Without this, sign-in and Drive backup fail for Play installs. |
 | OAuth consent screen → Publish app | you | Status "In production". `drive.appdata` is not a sensitive scope, so no review. |
-| AdMob | you, after publishing | AdMob → Apps → WalkRun → link to the Play listing. |
+| AdMob | you, after publishing | AdMob → Apps → AI Walking → link to the Play listing. |
 
 ---
 
 ## 1. Create app
 
-- App name: **WalkRun – הליכה וריצה**
+- App name: **AI Walking – הליכה וריצה**
 - Default language: **Hebrew (iw-IL)**
 - App or game: App · Free · Contains ads: **Yes**
 
@@ -34,13 +34,13 @@ The app itself shows English on any phone that is not set to Hebrew (and can be 
 
 ### Hebrew (default, iw-IL)
 
-**App name (≤30):** WalkRun – הליכה וריצה
+**App name (≤30):** AI Walking – הליכה וריצה
 
 **Short description (≤80):**
 מעקב הליכה וריצה: מסלולים, אינטרוולים, תוכניות אימון, דופק, יעדים ושיאים.
 
 **Full description:**
-WalkRun מקליטה את ההליכה או הריצה שלך, בונה לך אימונים ומראה איך אתה משתפר.
+AI Walking מקליטה את ההליכה או הריצה שלך, בונה לך אימונים ומראה איך אתה משתפר.
 
 אימון
 • מסלול על המפה, מרחק, קצב, צעדים, קצב צעדים, קלוריות וטיפוס
@@ -76,13 +76,13 @@ WalkRun מקליטה את ההליכה או הריצה שלך, בונה לך א�
 
 ### English (en-US)
 
-**App name (≤30):** WalkRun: Walk & Run Tracker
+**App name (≤30):** AI Walking: Walk & Run Tracker
 
 **Short description (≤80):**
 Walk & run tracker: routes, intervals, training plans, heart rate and goals.
 
 **Full description:**
-WalkRun records your walks and runs, builds workouts for you and shows how you improve.
+AI Walking records your walks and runs, builds workouts for you and shows how you improve.
 
 WORKOUTS
 • Route map, distance, pace, steps, cadence, calories and climb
@@ -161,10 +161,10 @@ Encrypted in transit: **Yes** (all network calls are HTTPS). Users can request d
 
 | Permission | Justification |
 |---|---|
-| WRITE_EXERCISE, WRITE_DISTANCE, WRITE_STEPS, WRITE_TOTAL_CALORIES_BURNED | Saves each workout the user records in WalkRun (walk or run session, distance, steps, calories) so it appears in their other health apps. |
-| READ_HEART_RATE | Shows heart rate measured by the user's watch (for example Garmin) during a WalkRun workout, with heart rate zones and averages in the workout summary. |
+| WRITE_EXERCISE, WRITE_DISTANCE, WRITE_STEPS, WRITE_TOTAL_CALORIES_BURNED | Saves each workout the user records in AI Walking (walk or run session, distance, steps, calories) so it appears in their other health apps. |
+| READ_HEART_RATE | Shows heart rate measured by the user's watch (for example Garmin) during an AI Walking workout, with heart rate zones and averages in the workout summary. |
 | READ_WEIGHT | Uses the user's latest weight from a smart scale or health app to calculate workout calories. |
-| READ_STEPS | Shows the user's steps for the whole day against their daily step goal on the home screen (the phone or watch counts them all day, not only during WalkRun workouts). |
+| READ_STEPS | Shows the user's steps for the whole day against their daily step goal on the home screen (the phone or watch counts them all day, not only during AI Walking workouts). |
 
 Data from Health Connect is not shared and not used for ads (Limited Use).
 
@@ -172,7 +172,7 @@ Data from Health Connect is not shared and not used for ads (Limited Use).
 
 - Type: **location**. Task: recording a walk or run the user started, with the screen off. The user sees an ongoing notification with pause/stop, and the service stops when the workout ends.
 - No background location permission is requested.
-- **Video:** you record it (≤ 30 s): open WalkRun → ▶ → lock the screen → show the notification → unlock → ■ stop → summary. Upload to YouTube as unlisted and paste the link.
+- **Video:** you record it (≤ 30 s): open AI Walking → ▶ → lock the screen → show the notification → unlock → ■ stop → summary. Upload to YouTube as unlisted and paste the link.
 
 ### Activity recognition
 

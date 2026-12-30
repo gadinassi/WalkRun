@@ -1,6 +1,6 @@
 <resources>
-    <string name="app_name">Walk&amp;Run</string>
+    <string name="app_name">AI Walking</string>
     <string name="widget_description">התחלת אימון והתקדמות ביעד השבועי</string>
     <string name="start_workout">התחלת אימון</string>
-    <string name="ai_plan_share">Walk&amp;Run – תוכנית מ-AI</string>
+    <string name="ai_plan_share">AI Walking – תוכנית מ-AI</string>
 </resources>

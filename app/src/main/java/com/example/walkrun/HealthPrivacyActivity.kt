@@ -40,10 +40,10 @@ class HealthPrivacyActivity : ComponentActivity() {
                             Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp),
                             verticalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
-                            Text(t("Walk&Run ו-Health Connect", "Walk&Run and Health Connect"), style = MaterialTheme.typography.headlineSmall)
+                            Text(t("AI Walking ו-Health Connect", "AI Walking and Health Connect"), style = MaterialTheme.typography.headlineSmall)
                             Text(
                                 t(
-                                "Walk&Run כותבת ל-Health Connect רק את האימונים שהיא מקליטה: " +
+                                "AI Walking כותבת ל-Health Connect רק את האימונים שהיא מקליטה: " +
                                     "סוג האימון (הליכה או ריצה), זמן, מרחק, צעדים וקלוריות. " +
                                     "אם תאשר, היא גם קוראת את הדופק שנמדד בשעון (למשל Garmin) בזמן האימון, " +
                                     "ומציגה אותו בסיכום האימון, את המשקל האחרון ממשקל חכם או מאפליקציית בריאות, לחישוב הקלוריות וגיל הכושר, " +
@@ -54,7 +54,7 @@ class HealthPrivacyActivity : ComponentActivity() {
                                     "בתכנון מסלול לפי רחובות, וכשסוטים ממסלול כזה בזמן אימון, המיקום המדויק והיעד נשלחים לשרת המסלולים " +
                                     "של OpenStreetMap בגרמניה (FOSSGIS), בלי שם ובלי נתוני בריאות.\n\n" +
                                     "בכניסה לאפליקציה מוצגת פרסומת של Google AdMob. מערכת הפרסום לא מקבלת מהאפליקציה שום נתון בריאות או אימון.",
-                                "Walk&Run writes to Health Connect only the workouts it records: " +
+                                "AI Walking writes to Health Connect only the workouts it records: " +
                                     "workout type (walk or run), time, distance, steps and calories. " +
                                     "If you allow it, it also reads the heart rate measured by your watch (for example Garmin) during the workout " +
                                     "and shows it in the workout summary, your latest weight from a smart scale or health app, to calculate calories and the fitness age, " +

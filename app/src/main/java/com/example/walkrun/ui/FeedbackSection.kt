@@ -49,7 +49,7 @@ enum class FeedbackKind {
 object Feedback {
     /** Version, Android and phone model: helps to understand a bug. No personal or health data. */
     fun deviceInfo(): String =
-        "Walk&Run ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) · Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}) · ${Build.MANUFACTURER} ${Build.MODEL}"
+        "AI Walking ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) · Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}) · ${Build.MANUFACTURER} ${Build.MODEL}"
 
     fun body(text: String, withInfo: Boolean): String =
         text.trim() + if (withInfo) "\n\n—\n${deviceInfo()}" else ""
@@ -58,7 +58,7 @@ object Feedback {
     fun send(context: Context, kind: FeedbackKind, text: String, withInfo: Boolean): Boolean {
         val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:")).apply {
             putExtra(Intent.EXTRA_EMAIL, arrayOf(BuildConfig.FEEDBACK_EMAIL))
-            putExtra(Intent.EXTRA_SUBJECT, "Walk&Run – ${kind.subject}")
+            putExtra(Intent.EXTRA_SUBJECT, "AI Walking – ${kind.subject}")
             putExtra(Intent.EXTRA_TEXT, body(text, withInfo))
         }
         return try {

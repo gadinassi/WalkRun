@@ -159,7 +159,7 @@ object HealthSync {
                     startTime = start, startZoneOffset = zone, endTime = end, endZoneOffset = zone,
                     exerciseType = if (type == WorkoutType.RUN) ExerciseSessionRecord.EXERCISE_TYPE_RUNNING
                     else ExerciseSessionRecord.EXERCISE_TYPE_WALKING,
-                    title = w.title ?: "Walk&Run – ${type.label}",
+                    title = w.title ?: "AI Walking – ${type.label}",
                     metadata = meta("session")
                 )
             )

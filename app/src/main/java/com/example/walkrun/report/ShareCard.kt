@@ -15,6 +15,7 @@ import androidx.core.content.FileProvider
 import com.example.walkrun.data.TrackPointEntity
 import com.example.walkrun.data.WorkoutEntity
 import com.example.walkrun.data.WorkoutType
+import com.example.walkrun.ui.drawAppName
 import com.example.walkrun.util.Format
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -46,7 +47,7 @@ object ShareCard {
         add(extra.joinToString(" · "))
         Weather.line(w)?.let { add(it) }
         if (w.records.isNotEmpty()) add(t("🏆 שיא אישי: ", "🏆 Personal record: ") + w.records.joinToString(", ") { it.label })
-        add("— Walk&Run")
+        add("— AI Walking")
     }.joinToString("\n")
 
     suspend fun image(context: Context, w: WorkoutEntity, points: List<TrackPointEntity>): File = withContext(Dispatchers.Default) {
@@ -80,7 +81,7 @@ object ShareCard {
             w.elevationGainM.roundToInt().takeIf { it > 0 }?.let { t("טיפוס $it מ'", "climb $it m") }
         ).joinToString("   ·   ")
         c.drawText(bottom, S / 2f, 1010f, p(36f, SOFT, align = Paint.Align.CENTER))
-        c.drawText("Walk&Run", 60f, 1050f, p(30f, SOFT, align = Paint.Align.LEFT))
+        c.drawAppName(60f, 1050f, p(30f, SOFT, align = Paint.Align.LEFT))
 
         val file = File(context.cacheDir, "reports/share_${w.id}.png")
         file.parentFile?.mkdirs()

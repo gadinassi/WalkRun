@@ -45,8 +45,8 @@ object AiCoach {
     ): String = buildString {
         val maxHr = HrZones.maxHr(profile.age)
         val sorted = workouts.sortedByDescending { it.startTime }
-        appendLine(t("אתה מאמן הליכה וריצה. הנה הנתונים שלי מאפליקציית Walk&Run.",
-            "You are a walking and running coach. Here is my data from the Walk&Run app."))
+        appendLine(t("אתה מאמן הליכה וריצה. הנה הנתונים שלי מאפליקציית AI Walking.",
+            "You are a walking and running coach. Here is my data from the AI Walking app."))
         appendLine(t("תן לי בעברית, בקצרה ובנקודות: 1) הערכה של המצב שלי, 2) מה טוב ומה כדאי לשפר, " +
             "3) תוכנית ל-7 הימים הבאים (ימים, סוג אימון, מרחק או זמן, קצב), 4) דגשים לבריאות ולמניעת פציעות.",
             "Answer in English, briefly and in bullet points: 1) an assessment of where I stand, 2) what is good and what to improve, " +
@@ -174,8 +174,8 @@ object AiCoach {
             if (x.elevationGainM >= 5) parts += t("טיפוס ${x.elevationGainM.roundToInt()} מ'", "climb ${x.elevationGainM.roundToInt()} m")
             return parts.joinToString(" · ")
         }
-        appendLine(t("אתה מאמן הליכה וריצה. הנה אימון שעשיתי, מאפליקציית Walk&Run.",
-            "You are a walking and running coach. Here is a workout I did, from the Walk&Run app."))
+        appendLine(t("אתה מאמן הליכה וריצה. הנה אימון שעשיתי, מאפליקציית AI Walking.",
+            "You are a walking and running coach. Here is a workout I did, from the AI Walking app."))
         appendLine(t("תן לי בעברית, בקצרה ובנקודות: 1) פידבק על האימון, 2) מה היה טוב ומה כדאי לשפר, " +
             "3) השוואה לאימונים הקודמים, 4) המלצה לאימון הבא (סוג, מרחק או זמן, קצב).",
             "Answer in English, briefly and in bullet points: 1) feedback on the workout, 2) what was good and what to improve, " +
