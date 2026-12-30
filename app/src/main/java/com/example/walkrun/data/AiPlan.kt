@@ -183,19 +183,17 @@ data class AiPlan(val days: List<AiDay>) {
                 "Keep at least one rest day, and do not add more than about 10% to my usual week."))
         }
 
-        /** How the last plan went, for the next request. */
-        fun report(plan: AiPlan, workouts: List<WorkoutEntity>, today: LocalDate, zone: ZoneId = ZoneId.systemDefault()): String = buildString {
-            append(t("## התוכנית הקודמת, ומה ביצעתי", "## The last plan, and what I did"))
-            for (d in plan.days) {
-                if (d.date > today || d.rest) continue
+        /** How the last plan went, for the next request. Empty when none of its workout days has passed yet. */
+        fun report(plan: AiPlan, workouts: List<WorkoutEntity>, today: LocalDate, zone: ZoneId = ZoneId.systemDefault()): String {
+            val lines = plan.days.filter { !it.rest && it.date <= today }.mapNotNull { d ->
                 val done = plan.done(d, workouts, zone)
-                if (d.date == today && done == null) continue // There is still time today.
-                append("\n${d.date}: ${d.summary} ← ")
-                append(
-                    if (done == null) t("לא בוצע", "not done")
-                    else "${Format.km(done.meters)} ${t("ק\"מ", "km")}, ${Format.duration(done.ms)}"
-                )
+                when {
+                    done != null -> "${d.date}: ${d.summary} ← ${Format.km(done.meters)} ${t("ק\"מ", "km")}, ${Format.duration(done.ms)}"
+                    d.date == today -> null // There is still time today.
+                    else -> "${d.date}: ${d.summary} ← ${t("לא בוצע", "not done")}"
+                }
             }
+            return if (lines.isEmpty()) "" else (listOf(t("## התוכנית הקודמת, ומה ביצעתי", "## The last plan, and what I did")) + lines).joinToString("\n")
         }
 
         /**
