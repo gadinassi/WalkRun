@@ -53,9 +53,14 @@ class WeightFlowTest {
             wait(card); rule.onNodeWithText(card).performScrollTo(); rule.waitForIdle(); captureScreenRoboImage("shots/${name}_stats.png")
             rule.onNodeWithText(card).performClick()
             wait(add); rule.waitForIdle(); captureScreenRoboImage("shots/${name}_screen.png")
+            // The blinking cursor of the text field never lets the screen rest, so the time is moved by hand here.
+            rule.mainClock.autoAdvance = false
             rule.onNodeWithText(add).performClick()
-            wait(save); captureScreenRoboImage("shots/${name}_dialog.png")
+            repeat(20) { rule.mainClock.advanceTimeBy(100) }
+            captureScreenRoboImage("shots/${name}_dialog.png")
             rule.onNodeWithText(save).performClick()
+            repeat(20) { rule.mainClock.advanceTimeBy(100) }
+            rule.mainClock.autoAdvance = true
             rule.waitUntil(20_000) { runBlocking { app.weights.all.first() }.last().date == today }
         }
         runBlocking {
