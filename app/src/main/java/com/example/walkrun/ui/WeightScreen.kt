@@ -253,7 +253,7 @@ internal fun WeightChartCard(log: List<WeightEntity>) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(t("📉 המשקל לאורך זמן (ק\"ג)", "📉 Weight over time (kg)"), fontWeight = FontWeight.Bold)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Range.entries.forEach { r -> FilterChip(r == range, { chosen = r }, { Text(r.label) }) }
+                Range.entries.forEach { r -> FilterChip(r == range, { chosen = r }, { Text(r.label) }, colors = strongChips()) }
             }
             if (shown.size < 2) Text(t("בטווח הזה יש רק שקילה אחת.", "There is only one weighing in this range."), style = MaterialTheme.typography.bodySmall)
             else WeightLine(shown)
@@ -280,8 +280,11 @@ private fun WeightLine(log: List<WeightEntity>) {
     val max = log.maxOf { it.kg }
     val pad = ((3.0 - (max - min)) / 2).coerceAtLeast(0.3)
     val tick = step(max - min + 2 * pad)
-    val low = floor((min - pad) / tick) * tick
-    val high = ceil((max + pad) / tick) * tick
+    var low = floor((min - pad) / tick) * tick
+    var high = ceil((max + pad) / tick) * tick
+    // Room for the numbers above and below the line.
+    while (high - max < 0.15 * (high - low)) high += tick
+    while (min - low < 0.22 * (high - low)) low -= tick
 
     Canvas(Modifier.fillMaxWidth().height(190.dp).semantics { contentDescription = spoken }) {
         val left = 34.dp.toPx()
