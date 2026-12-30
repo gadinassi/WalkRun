@@ -46,7 +46,7 @@ object ShareCard {
         add(extra.joinToString(" · "))
         Weather.line(w)?.let { add(it) }
         if (w.records.isNotEmpty()) add(t("🏆 שיא אישי: ", "🏆 Personal record: ") + w.records.joinToString(", ") { it.label })
-        add("— WalkRun")
+        add("— Walk&Run")
     }.joinToString("\n")
 
     suspend fun image(context: Context, w: WorkoutEntity, points: List<TrackPointEntity>): File = withContext(Dispatchers.Default) {
@@ -80,7 +80,7 @@ object ShareCard {
             w.elevationGainM.roundToInt().takeIf { it > 0 }?.let { t("טיפוס $it מ'", "climb $it m") }
         ).joinToString("   ·   ")
         c.drawText(bottom, S / 2f, 1010f, p(36f, SOFT, align = Paint.Align.CENTER))
-        c.drawText("WalkRun", 60f, 1050f, p(30f, SOFT, align = Paint.Align.LEFT))
+        c.drawText("Walk&Run", 60f, 1050f, p(30f, SOFT, align = Paint.Align.LEFT))
 
         val file = File(context.cacheDir, "reports/share_${w.id}.png")
         file.parentFile?.mkdirs()

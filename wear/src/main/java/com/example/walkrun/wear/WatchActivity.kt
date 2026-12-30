@@ -166,7 +166,7 @@ private fun Screen(s: WatchActivity.State, send: (String) -> Unit) {
         verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)
     ) {
         if (s.status == "IDLE" || s.status == "SAVING") {
-            Text("WalkRun", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+            Text("Walk&Run", fontWeight = FontWeight.Bold, fontSize = 18.sp)
             Text(
                 if (s.status == "SAVING") t("שומר את האימון...", "Saving the workout...") else t("התחל אימון באפליקציה בטלפון. הנתונים יופיעו כאן.", "Start a workout in the phone app. The data will appear here."),
                 textAlign = TextAlign.Center,

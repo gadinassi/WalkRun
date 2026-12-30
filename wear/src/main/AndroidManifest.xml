@@ -9,7 +9,7 @@
 
     <application
         android:icon="@mipmap/ic_launcher"
-        android:label="WalkRun"
+        android:label="Walk&amp;Run"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.DeviceDefault">
 

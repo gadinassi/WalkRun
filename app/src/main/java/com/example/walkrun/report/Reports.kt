@@ -172,10 +172,10 @@ object Reports {
                 }
             }
             appendLine()
-            appendLine(t("נשלח מ-WalkRun.", "Sent from WalkRun."))
+            appendLine(t("נשלח מ-Walk&Run.", "Sent from Walk&Run."))
         }
-        Email(t("WalkRun – סטטיסטיקה שבועית ${start.format(DAY_FMT)}–${today.format(DAY_FMT)}",
-            "WalkRun – Weekly stats ${start.format(DAY_FMT)}–${today.format(DAY_FMT)}"), body, images)
+        Email(t("Walk&Run – סטטיסטיקה שבועית ${start.format(DAY_FMT)}–${today.format(DAY_FMT)}",
+            "Walk&Run – Weekly stats ${start.format(DAY_FMT)}–${today.format(DAY_FMT)}"), body, images)
     }
 
     // ---------------- Improvement ----------------
@@ -221,11 +221,11 @@ object Reports {
                 }
             }
             appendLine()
-            appendLine(t("נשלח מ-WalkRun.", "Sent from WalkRun."))
+            appendLine(t("נשלח מ-Walk&Run.", "Sent from Walk&Run."))
         }
         val what = if (w.records.isNotEmpty()) t("שיא אישי", "Personal best") else t("שיפור", "Improvement")
-        Email(t("WalkRun – $what ב${WorkoutType.from(w.type).label} ${Format.date(w.startTime).take(10)}",
-            "WalkRun – $what, ${WorkoutType.from(w.type).label} ${Format.date(w.startTime).take(10)}"), body, images)
+        Email(t("Walk&Run – $what ב${WorkoutType.from(w.type).label} ${Format.date(w.startTime).take(10)}",
+            "Walk&Run – $what, ${WorkoutType.from(w.type).label} ${Format.date(w.startTime).take(10)}"), body, images)
     }
 
     // ---------------- Delivery ----------------

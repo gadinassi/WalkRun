@@ -121,7 +121,7 @@ fun HeartRateSettings(app: WalkRunApp) {
     Text(t("חיישן דופק", "Heart rate sensor"), style = MaterialTheme.typography.titleMedium)
     Text(
         device?.let { t("מחובר: ${it.second}. הדופק נמדד בכל אימון.", "Connected: ${it.second}. Heart rate is measured in every workout.") }
-            ?: t("רצועת חזה Bluetooth (Polar, Garmin, Wahoo ועוד). אפליקציית השעון של WalkRun שולחת דופק גם בלי חיישן.", "Bluetooth chest strap (Polar, Garmin, Wahoo and more). The WalkRun watch app sends heart rate even without a sensor."),
+            ?: t("רצועת חזה Bluetooth (Polar, Garmin, Wahoo ועוד). אפליקציית השעון של Walk&Run שולחת דופק גם בלי חיישן.", "Bluetooth chest strap (Polar, Garmin, Wahoo and more). The Walk&Run watch app sends heart rate even without a sensor."),
         style = MaterialTheme.typography.bodySmall
     )
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

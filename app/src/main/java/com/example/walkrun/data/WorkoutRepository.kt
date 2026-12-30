@@ -1,5 +1,6 @@
 package com.example.walkrun.data
 
+import com.example.walkrun.tracking.LatLon
 import com.example.walkrun.util.t
 import androidx.room.withTransaction
 import kotlinx.coroutines.Dispatchers
@@ -17,6 +18,8 @@ class WorkoutRepository(private val db: AppDatabase) {
 
     suspend fun getWorkout(id: Long): WorkoutEntity? = dao.getWorkout(id)
     suspend fun getPoints(id: Long): List<TrackPointEntity> = dao.getPoints(id)
+    /** Where the last workouts started, to guess the home point. */
+    suspend fun lastStarts(limit: Int = 30): List<LatLon> = dao.lastStarts(limit).map { LatLon(it.lat, it.lon) }
 
     suspend fun delete(id: Long) {
         dao.delete(id)

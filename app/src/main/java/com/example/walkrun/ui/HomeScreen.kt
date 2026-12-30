@@ -83,7 +83,8 @@ fun HomeScreen(
     onWizard: () -> Unit = {},
     onProgram: () -> Unit = {},
     onBadges: () -> Unit = {},
-    onHistory: () -> Unit = {}
+    onHistory: () -> Unit = {},
+    onYear: (Int) -> Unit = {}
 ) {
     val reports by app.settings.reports.collectAsStateWithLifecycle(initialValue = ReportSettings())
     val workouts by app.workouts.all.collectAsStateWithLifecycle(initialValue = emptyList())
@@ -102,7 +103,7 @@ fun HomeScreen(
             Column(Modifier.weight(1f)) {
                 Text(greeting(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.outline)
                 Text(
-                    account?.name?.substringBefore(' ')?.takeIf { it.isNotBlank() } ?: "WalkRun",
+                    account?.name?.substringBefore(' ')?.takeIf { it.isNotBlank() } ?: "Walk&Run",
                     style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold
                 )
             }
@@ -137,6 +138,8 @@ fun HomeScreen(
             Shortcut("📊", t("סטטיסטיקה", "Stats"), Modifier.weight(1f), onStats)
             Shortcut("🏅", t("הישגים", "Badges"), Modifier.weight(1f), onBadges)
         }
+
+        YearReadyCard(workouts, onOpen = onYear)
 
         // The last three workouts.
         Row(verticalAlignment = Alignment.CenterVertically) {

@@ -124,7 +124,8 @@ fun AppNav(app: WalkRunApp) {
                 onWizard = { nav.navigate("wizard") },
                 onProgram = { nav.navigate("program") },
                 onBadges = { nav.navigate("badges") },
-                onHistory = { nav.navigate("history") }
+                onHistory = { nav.navigate("history") },
+                onYear = { nav.navigate("year?y=$it") }
             )
         }
         composable("stats") {
@@ -191,8 +192,8 @@ fun AppNav(app: WalkRunApp) {
         composable("badges") {
             AchievementsScreen(app, onBack = { nav.popBackStack() })
         }
-        composable("year") {
-            YearScreen(app, onBack = { nav.popBackStack() })
+        composable("year?y={y}", arguments = listOf(navArgument("y") { type = NavType.IntType; defaultValue = 0 })) { entry ->
+            YearScreen(app, startYear = entry.arguments?.getInt("y")?.takeIf { it > 0 }, onBack = { nav.popBackStack() })
         }
         composable("plan") {
             PlanScreen(app, onBack = { nav.popBackStack() }, onRecording = { nav.navigate("record") { launchSingleTop = true } })

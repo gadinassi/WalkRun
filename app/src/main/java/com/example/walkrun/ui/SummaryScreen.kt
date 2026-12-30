@@ -239,6 +239,8 @@ fun SummaryScreen(app: WalkRunApp, id: Long, onBack: () -> Unit, onRecording: ()
                 modifier = Modifier.fillMaxWidth()
             ) { Text(t("שיתוף ב-WhatsApp", "Share on WhatsApp")) }
 
+            AiWorkoutButton(app, w)
+
             if (points.size > 1) {
                 OutlinedButton(
                     onClick = { GpxExport.share(context, w, points) },

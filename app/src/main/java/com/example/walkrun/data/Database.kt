@@ -36,6 +36,10 @@ interface WorkoutDao {
     @Query("SELECT * FROM track_points WHERE workoutId = :id ORDER BY id")
     suspend fun getPoints(id: Long): List<TrackPointEntity>
 
+    /** Where the last [limit] workouts started. */
+    @Query("SELECT * FROM track_points WHERE id IN (SELECT MIN(id) FROM track_points GROUP BY workoutId ORDER BY workoutId DESC LIMIT :limit)")
+    suspend fun lastStarts(limit: Int): List<TrackPointEntity>
+
     @Query(
         "SELECT * FROM workouts WHERE type = :type AND id != :excludeId AND startTime < :before " +
             "AND distanceM >= :minM ORDER BY startTime DESC LIMIT 1"

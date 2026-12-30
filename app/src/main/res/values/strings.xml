@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">WalkRun</string>
+    <string name="app_name">Walk&amp;Run</string>
     <string name="widget_description">Start a workout and see your weekly goal</string>
     <string name="start_workout">Start workout</string>
 </resources>

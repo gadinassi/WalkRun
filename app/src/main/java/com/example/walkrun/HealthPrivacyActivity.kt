@@ -35,17 +35,17 @@ class HealthPrivacyActivity : ComponentActivity() {
                             Modifier.safeDrawingPadding().padding(24.dp),
                             verticalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
-                            Text(t("WalkRun ו-Health Connect", "WalkRun and Health Connect"), style = MaterialTheme.typography.headlineSmall)
+                            Text(t("Walk&Run ו-Health Connect", "Walk&Run and Health Connect"), style = MaterialTheme.typography.headlineSmall)
                             Text(
                                 t(
-                                "WalkRun כותבת ל-Health Connect רק את האימונים שהיא מקליטה: " +
+                                "Walk&Run כותבת ל-Health Connect רק את האימונים שהיא מקליטה: " +
                                     "סוג האימון (הליכה או ריצה), זמן, מרחק, צעדים וקלוריות. " +
                                     "אם תאשר, היא גם קוראת את הדופק שנמדד בשעון (למשל Garmin) בזמן האימון, " +
                                     "ומציגה אותו בסיכום האימון, ואת המשקל האחרון ממשקל חכם או מאפליקציית בריאות, לחישוב הקלוריות. " +
                                     "האפליקציה לא קוראת נתוני בריאות אחרים ולא שולחת אותם לשום מקום. " +
                                     "למזג האוויר נשלח לשירות MET Norway רק מיקום מעוגל (כקילומטר), בלי נתוני בריאות. " +
                                     "בכניסה לאפליקציה מוצגת פרסומת של Google AdMob. Google לא מקבלת שום נתון בריאות או אימון.",
-                                "WalkRun writes to Health Connect only the workouts it records: " +
+                                "Walk&Run writes to Health Connect only the workouts it records: " +
                                     "workout type (walk or run), time, distance, steps and calories. " +
                                     "If you allow it, it also reads the heart rate measured by your watch (for example Garmin) during the workout " +
                                     "and shows it in the workout summary, and your latest weight from a smart scale or health app, to calculate calories. " +

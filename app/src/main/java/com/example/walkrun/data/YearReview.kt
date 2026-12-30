@@ -5,9 +5,10 @@ import java.time.DayOfWeek
 import java.time.Instant
 import java.time.ZoneId
 
-/** "Your year in WalkRun": totals and highlights of one calendar year. */
+/** "Your year": totals and highlights of one calendar year, or of everything since the first workout. */
 data class YearReview(
-    val year: Int,
+    /** Null = everything since the first workout. */
+    val year: Int?,
     val count: Int,
     val km: Double,
     val hours: Double,
@@ -25,8 +26,10 @@ data class YearReview(
     /** "בוקר" / "צהריים" / "ערב" / "לילה" (a key; shown through [favoriteTimeText]). */
     val favoriteTime: String?,
     val badges: Int,
-    /** Times around the earth (40,075 km) and how many Tel Aviv–Jerusalem trips (60 km). */
-    val jerusalemTrips: Double
+    /** How many Tel Aviv–Jerusalem trips (60 km). */
+    val jerusalemTrips: Double,
+    /** Start time of the first workout. Null = none. */
+    val firstStart: Long?
 ) {
     companion object {
         /** Month names in the app language (a getter, so a language switch takes effect). */
@@ -54,10 +57,15 @@ data class YearReview(
             else -> t(", בעיקר ב$key", ", mostly $key")
         }
 
-        fun of(all: List<WorkoutEntity>, year: Int, zone: ZoneId = ZoneId.systemDefault()): YearReview {
+        /** The workouts of [year]; null = all of them. */
+        fun select(all: List<WorkoutEntity>, year: Int?, zone: ZoneId = ZoneId.systemDefault()): List<WorkoutEntity> =
+            if (year == null) all else all.filter { Instant.ofEpochMilli(it.startTime).atZone(zone).year == year }
+
+        fun of(all: List<WorkoutEntity>, year: Int?, zone: ZoneId = ZoneId.systemDefault()): YearReview {
             fun at(w: WorkoutEntity) = Instant.ofEpochMilli(w.startTime).atZone(zone)
-            val l = all.filter { at(it).year == year }
-            val byMonth = l.groupBy { at(it).monthValue }.mapValues { (_, v) -> v.sumOf { it.distanceM } / 1000 }
+            val l = select(all, year, zone)
+            // Over several years, the same months are not joined: November 2026 and November 2027 are two months.
+            val byMonth = l.groupBy { at(it).year to at(it).monthValue }.mapValues { (_, v) -> v.sumOf { it.distanceM } / 1000 }
             val best = byMonth.maxByOrNull { it.value }
             val fast = l.filter { it.distanceM >= 3000 }.minOfOrNull { it.durationMs / 1000.0 / (it.distanceM / 1000) }
             val day = l.groupingBy { at(it).dayOfWeek }.eachCount().maxByOrNull { it.value }?.key
@@ -67,14 +75,14 @@ data class YearReview(
                 when (at(it).hour) { in 5..11 -> "בוקר"; in 12..16 -> "צהריים"; in 17..21 -> "ערב"; else -> "לילה" }
             }.eachCount().maxByOrNull { it.value }?.key
             // Badges earned this year: earned by the end of the year, not by its start.
-            val before = Achievements.earned(Achievements.totals(all.filter { at(it).year < year })).size
-            val after = Achievements.earned(Achievements.totals(all.filter { at(it).year <= year })).size
+            val before = Achievements.earned(Achievements.totals(if (year == null) emptyList() else all.filter { at(it).year < year })).size
+            val after = Achievements.earned(Achievements.totals(if (year == null) all else all.filter { at(it).year <= year })).size
             val km = l.sumOf { it.distanceM } / 1000
             return YearReview(
                 year, l.size, km, l.sumOf { it.durationMs } / 3_600_000.0, l.sumOf { it.calories },
-                l.sumOf { it.elevationGainM }, l.sumOf { it.steps.toLong() }, best?.key, best?.value ?: 0.0,
+                l.sumOf { it.elevationGainM }, l.sumOf { it.steps.toLong() }, best?.key?.second, best?.value ?: 0.0,
                 l.maxByOrNull { it.distanceM }, fast, Analysis.streaks(l, 0.0).longestDays, day, time,
-                after - before, km / 60.0
+                after - before, km / 60.0, l.minOfOrNull { it.startTime }
             )
         }
     }

@@ -50,7 +50,7 @@ fun AboutSection() {
 
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         icon?.let { Image(it, contentDescription = null, modifier = Modifier.size(88.dp).clip(RoundedCornerShape(20.dp))) }
-        Text("WalkRun", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+        Text("Walk&Run", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         Text(
             t("גרסה ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", "Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})") +
                 if (BuildConfig.DEBUG) t(" · גרסת פיתוח", " · Debug build") else "",
@@ -70,6 +70,11 @@ fun AboutSection() {
     }
 
     UpdateCheckButton(context.applicationContext as WalkRunApp)
+
+    Text(
+        t("© 2026 גדי נשיא (Gadi Nassi). כל הזכויות שמורות.", "© 2026 Gadi Nassi. All rights reserved."),
+        style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()
+    )
 
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {

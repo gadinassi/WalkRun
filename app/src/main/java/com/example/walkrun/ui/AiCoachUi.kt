@@ -19,12 +19,14 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -36,6 +38,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.walkrun.WalkRunApp
 import com.example.walkrun.data.ReportSettings
+import com.example.walkrun.data.Split
+import com.example.walkrun.data.SplitUnit
 import com.example.walkrun.data.TrainingSettings
 import com.example.walkrun.data.UserProfile
 import com.example.walkrun.data.WorkoutEntity
@@ -63,18 +67,35 @@ fun AiCoachCard(app: WalkRunApp, workouts: List<WorkoutEntity>) {
             Button(onClick = { open = true }, modifier = Modifier.fillMaxWidth()) { Text(t("הכנת הנתונים ל-AI", "Prepare data for AI")) }
         }
     }
-    if (open) AiCoachDialog(app, workouts) { open = false }
+    if (open) {
+        val goals by app.settings.reports.collectAsStateWithLifecycle(initialValue = ReportSettings())
+        val training by app.settings.training.collectAsStateWithLifecycle(initialValue = TrainingSettings())
+        AiCoachDialog(app, text = { profile, options -> AiCoach.prompt(workouts, profile, goals, training, options) }) { open = false }
+    }
 }
 
+/** Workout summary → feedback on this workout from an AI app. */
 @Composable
-private fun AiCoachDialog(app: WalkRunApp, workouts: List<WorkoutEntity>, onClose: () -> Unit) {
+fun AiWorkoutButton(app: WalkRunApp, w: WorkoutEntity) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    OutlinedButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth()) {
+        Text(t("🤖 פידבק על האימון מ-AI", "🤖 AI feedback on this workout"))
+    }
+    if (open) {
+        val all by app.workouts.all.collectAsStateWithLifecycle(initialValue = emptyList())
+        val splits by produceState(emptyList<Split>(), w.id) { value = app.workouts.splits(w.id, SplitUnit.KM) }
+        AiCoachDialog(app, text = { profile, options -> AiCoach.workoutPrompt(w, splits, all, profile, options) }) { open = false }
+    }
+}
+
+/** What will be sent, with a choice of what to leave out, and then the share sheet. */
+@Composable
+private fun AiCoachDialog(app: WalkRunApp, text: (UserProfile, AiCoach.Options) -> String, onClose: () -> Unit) {
     val context = LocalContext.current
     val profile by app.settings.profile.collectAsStateWithLifecycle(initialValue = UserProfile())
-    val goals by app.settings.reports.collectAsStateWithLifecycle(initialValue = ReportSettings())
-    val training by app.settings.training.collectAsStateWithLifecycle(initialValue = TrainingSettings())
     var personal by rememberSaveable { mutableStateOf(true) }
     var heart by rememberSaveable { mutableStateOf(true) }
-    val text = AiCoach.prompt(workouts, profile, goals, training, AiCoach.Options(personal, heart))
+    val message = text(profile, AiCoach.Options(personal, heart))
 
     AlertDialog(
         onDismissRequest = onClose,
@@ -100,7 +121,7 @@ private fun AiCoachDialog(app: WalkRunApp, workouts: List<WorkoutEntity>, onClos
                     modifier = Modifier.fillMaxWidth().heightIn(max = 260.dp)
                 ) {
                     Text(
-                        text,
+                        message,
                         style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier.verticalScroll(rememberScrollState()).padding(8.dp)
                     )
@@ -108,11 +129,11 @@ private fun AiCoachDialog(app: WalkRunApp, workouts: List<WorkoutEntity>, onClos
             }
         },
         confirmButton = {
-            TextButton(onClick = { AiCoach.share(context, text); onClose() }) { Text(t("שליחה לאפליקציית AI", "Send to an AI app")) }
+            TextButton(onClick = { AiCoach.share(context, message); onClose() }) { Text(t("שליחה לאפליקציית AI", "Send to an AI app")) }
         },
         dismissButton = {
             Row {
-                TextButton(onClick = { copy(context, text) }) { Text(t("העתקה", "Copy")) }
+                TextButton(onClick = { copy(context, message) }) { Text(t("העתקה", "Copy")) }
                 TextButton(onClick = onClose) { Text(t("ביטול", "Cancel")) }
             }
         }

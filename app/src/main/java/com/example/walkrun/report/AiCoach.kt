@@ -6,6 +6,7 @@ import com.example.walkrun.data.RecordBook
 import com.example.walkrun.data.RecordKind
 import com.example.walkrun.data.ReportSettings
 import com.example.walkrun.data.Sex
+import com.example.walkrun.data.Split
 import com.example.walkrun.data.Training
 import com.example.walkrun.data.TrainingSettings
 import com.example.walkrun.data.UserProfile
@@ -41,8 +42,8 @@ object AiCoach {
     ): String = buildString {
         val maxHr = HrZones.maxHr(profile.age)
         val sorted = workouts.sortedByDescending { it.startTime }
-        appendLine(t("אתה מאמן הליכה וריצה. הנה הנתונים שלי מאפליקציית WalkRun.",
-            "You are a walking and running coach. Here is my data from the WalkRun app."))
+        appendLine(t("אתה מאמן הליכה וריצה. הנה הנתונים שלי מאפליקציית Walk&Run.",
+            "You are a walking and running coach. Here is my data from the Walk&Run app."))
         appendLine(t("תן לי בעברית, בקצרה ובנקודות: 1) הערכה של המצב שלי, 2) מה טוב ומה כדאי לשפר, " +
             "3) תוכנית לשבוע הבא (ימים, סוג אימון, מרחק או זמן, קצב), 4) דגשים לבריאות ולמניעת פציעות.",
             "Answer in English, briefly and in bullet points: 1) an assessment of where I stand, 2) what is good and what to improve, " +
@@ -133,6 +134,65 @@ object AiCoach {
             appendLine(parts.joinToString(" · "))
         }
         if (sorted.isEmpty()) appendLine(t("אין עדיין אימונים.", "No workouts yet."))
+    }
+
+    /**
+     * Feedback on one workout: its details, the pace of each km ([splits]), and the workouts of the same type before it.
+     */
+    fun workoutPrompt(
+        w: WorkoutEntity,
+        splits: List<Split>,
+        all: List<WorkoutEntity>,
+        profile: UserProfile,
+        options: Options,
+        zone: ZoneId = ZoneId.systemDefault()
+    ): String = buildString {
+        val maxHr = HrZones.maxHr(profile.age)
+        fun line(x: WorkoutEntity): String {
+            val pace = Format.pace(Format.avgPace(x.durationMs, x.distanceM))
+            val parts = mutableListOf(
+                Instant.ofEpochMilli(x.startTime).atZone(zone).toLocalDate().format(day),
+                "${Format.km(x.distanceM)} ${t("ק\"מ", "km")}",
+                Format.duration(x.durationMs),
+                t("קצב $pace", "pace $pace")
+            )
+            if (options.heartRate) x.avgHr?.let { parts += t("דופק ממוצע $it", "avg HR $it bpm") + (x.maxHr?.let { m -> t(" (מרבי $m)", " (max $m)") } ?: "") }
+            Training.cadence(x)?.let { parts += t("$it צעדים לדקה", "$it steps/min") }
+            if (x.elevationGainM >= 5) parts += t("טיפוס ${x.elevationGainM.roundToInt()} מ'", "climb ${x.elevationGainM.roundToInt()} m")
+            return parts.joinToString(" · ")
+        }
+        appendLine(t("אתה מאמן הליכה וריצה. הנה אימון שעשיתי, מאפליקציית Walk&Run.",
+            "You are a walking and running coach. Here is a workout I did, from the Walk&Run app."))
+        appendLine(t("תן לי בעברית, בקצרה ובנקודות: 1) פידבק על האימון, 2) מה היה טוב ומה כדאי לשפר, " +
+            "3) השוואה לאימונים הקודמים, 4) המלצה לאימון הבא (סוג, מרחק או זמן, קצב).",
+            "Answer in English, briefly and in bullet points: 1) feedback on the workout, 2) what was good and what to improve, " +
+            "3) a comparison with my earlier workouts, 4) a tip for the next workout (type, distance or time, pace)."))
+        appendLine()
+        appendLine(t("## האימון", "## The workout"))
+        appendLine("${WorkoutType.from(w.type).label} · ${line(w)}")
+        w.feelsC?.let { appendLine(t("מזג אוויר: מורגש ${it.roundToInt()}°", "Weather: feels like ${it.roundToInt()}°") + (w.humidity?.let { h -> t(", לחות $h%", ", humidity $h%") } ?: "") + ".") }
+        appendLine(t("עומס האימון: ${Training.load(w, maxHr).value.roundToInt()} (דקות × עוצמה 1–5).",
+            "Workout load: ${Training.load(w, maxHr).value.roundToInt()} (minutes × intensity 1–5)."))
+        if (splits.isNotEmpty()) {
+            appendLine()
+            appendLine(t("## קצב לכל ק\"מ", "## Pace per km"))
+            splits.forEach {
+                val partial = if (it.fraction < 0.995) t(" (חלקי, ${fmt1(it.fraction)} ק\"מ)", " (partial, ${fmt1(it.fraction)} km)") else ""
+                appendLine("${it.index}: ${Format.pace(it.pace)}$partial")
+            }
+        }
+        val before = all.filter { it.id != w.id && it.type == w.type && it.startTime < w.startTime }.sortedByDescending { it.startTime }.take(5)
+        appendLine()
+        appendLine(t("## האימונים הקודמים מאותו סוג", "## Earlier workouts of the same type"))
+        if (before.isEmpty()) appendLine(t("אין. זה הראשון.", "None. This is the first.")) else before.forEach { appendLine(line(it)) }
+        if (options.personal) {
+            appendLine()
+            appendLine(t("## פרטים אישיים", "## Personal details"))
+            appendLine(t("גיל ${profile.age}, ${if (profile.sex == Sex.FEMALE) "אישה" else "גבר"}, " +
+                "גובה ${profile.heightCm} ס\"מ, משקל ${fmt1(profile.weightKg)} ק\"ג.",
+                "Age ${profile.age}, ${if (profile.sex == Sex.FEMALE) "female" else "male"}, " +
+                "height ${profile.heightCm} cm, weight ${fmt1(profile.weightKg)} kg."))
+        }
     }
 
     private fun fmt1(v: Double) = String.format(java.util.Locale.US, "%.1f", v)
