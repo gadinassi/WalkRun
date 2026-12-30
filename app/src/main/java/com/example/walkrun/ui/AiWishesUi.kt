@@ -44,14 +44,10 @@ import java.time.DayOfWeek
 internal fun AiWishesEditor(w: AiWishes, offered: Set<AiGoal>, onChange: (AiWishes) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(t("🎯 מה המטרות שלך?", "🎯 What are your goals?"), fontWeight = FontWeight.Bold)
-        // The same blue as the chosen days.
-        val chosen = FilterChipDefaults.filterChipColors(
-            selectedContainerColor = MaterialTheme.colorScheme.primary, selectedLabelColor = MaterialTheme.colorScheme.onPrimary
-        )
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             AiGoal.entries.filter { it in offered }.forEach { g ->
                 val on = g in w.goals
-                FilterChip(on, { onChange(w.copy(goals = if (on) w.goals - g else w.goals + g)) }, { Text(g.label) }, colors = chosen)
+                FilterChip(on, { onChange(w.copy(goals = if (on) w.goals - g else w.goals + g)) }, { Text(g.label) }, colors = strongChips())
             }
         }
         // Closed until it is needed, so the dialog stays short and the keyboard does not open by itself.
@@ -91,6 +87,12 @@ internal fun AiWishesEditor(w: AiWishes, offered: Set<AiGoal>, onChange: (AiWish
         )
     }
 }
+
+/** A chosen chip in the same blue as the chosen days: the pale color of the theme is hard to see on a card. */
+@Composable
+internal fun strongChips() = FilterChipDefaults.filterChipColors(
+    selectedContainerColor = MaterialTheme.colorScheme.primary, selectedLabelColor = MaterialTheme.colorScheme.onPrimary
+)
 
 private fun shortDay(d: DayOfWeek): String = when (d) {
     DayOfWeek.SUNDAY -> t("א", "Su")
