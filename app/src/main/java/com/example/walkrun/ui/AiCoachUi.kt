@@ -147,6 +147,6 @@ private fun AiCoachDialog(app: WalkRunApp, text: (UserProfile, AiCoach.Options) 
 }
 
 private fun copy(context: Context, text: String) {
-    context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("WalkRun", text))
+    context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("AI Walking", text))
     Toast.makeText(context, t("הועתק. אפשר להדביק בכל אפליקציית AI.", "Copied. You can paste it into any AI app."), Toast.LENGTH_SHORT).show()
 }

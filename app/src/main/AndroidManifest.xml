@@ -106,7 +106,7 @@
         <receiver
             android:name=".report.WalkRunWidget"
             android:exported="false"
-            android:label="Walk&amp;Run">
+            android:label="AI Walking">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>

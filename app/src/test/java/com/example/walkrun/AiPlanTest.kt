@@ -23,7 +23,7 @@ class AiPlanTest {
     private val answer = """
         הנה ההערכה שלי: מצבך טוב. בשבוע הבא:
         - יום חמישי: הליכה קלה
-        WALKRUN-PLAN
+        AI-WALKING-PLAN
         2026-12-31 | WALK | 5 km | 9:30 | הליכה קלה, דופק עד 125
         2027-01-01 | REST | - | - | -
         2027-01-02 | RUN | 6x1:00/2:00 | - | לא לרוץ מהר מדי
@@ -82,10 +82,10 @@ class AiPlanTest {
         assertEquals(Parsed.Nothing, AiPlan.parse(request, today))
         assertTrue(request, request.contains("2026-12-31 (חמישי)") && request.contains("2027-01-06"))
         // The plan is asked for in a block of its own, to copy it alone.
-        assertTrue(request, request.contains("בלוק קוד נפרד") && request.contains("```\nWALKRUN-PLAN\n"))
-        val block = "```\nWALKRUN-PLAN\n" + answer.substringAfter("WALKRUN-PLAN\n").substringBefore("END") + "END\n```"
+        assertTrue(request, request.contains("בלוק קוד נפרד") && request.contains("```\nAI-WALKING-PLAN\n"))
+        val block = "```\nAI-WALKING-PLAN\n" + answer.substringAfter("AI-WALKING-PLAN\n").substringBefore("END") + "END\n```"
         assertEquals(found(answer), found(block))
-        assertEquals(found(answer), found(block.replace("```text", "").replace("```", "").replace("WALKRUN-PLAN\n", "")))
+        assertEquals(found(answer), found(block.replace("```text", "").replace("```", "").replace("AI-WALKING-PLAN\n", "")))
         // The whole chat was copied, the request and the answer.
         assertEquals(found(answer), found(request + "\n" + answer))
         assertEquals(Parsed.Nothing, AiPlan.parse("שלום, מה שלומך?", today))
@@ -132,7 +132,7 @@ class AiPlanTest {
         // 6 rounds and the warm-up: 21 minutes.
         assertEquals(21 * 60_000L, p.days[2].targetMs)
         assertTrue(p.done(p.days[2], listOf(full.copy(startTime = at("2027-01-02"), durationMs = 20 * 60_000L)), zone)!!.complete)
-        val report = AiPlan.report(p, listOf(full), LocalDate.parse("2027-01-02"), zone)
+        val report = AiPlan.report(p, listOf(full), LocalDate.parse("2027-01-03"), zone)
         assertTrue(report, report.contains("2026-12-31: הליכה · 5 ק\"מ · קצב 9:30 ← 4.10 ק\"מ, 30:00"))
         assertTrue(report, report.contains("2027-01-02: 6 × ריצה 1:00 / הליכה 2:00 ← לא בוצע"))
         assertFalse(report.contains("2027-01-03"))

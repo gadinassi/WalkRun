@@ -1,4 +1,6 @@
-# הליכה וריצה – אפליקציית Android
+# AI Walking – הליכה וריצה, אפליקציית Android
+
+לשעבר Walk&Run. המאגר, מזהה האפליקציה והגיבוי נשארו בשם הקודם, כדי שעותק מותקן יתעדכן.
 
 קוד מקור מלא. Kotlin, Jetpack Compose, Room, OpenStreetMap (osmdroid), Credential Manager.
 

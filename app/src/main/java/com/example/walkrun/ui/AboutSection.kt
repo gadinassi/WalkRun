@@ -50,7 +50,8 @@ fun AboutSection() {
 
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         icon?.let { Image(it, contentDescription = null, modifier = Modifier.size(88.dp).clip(RoundedCornerShape(20.dp))) }
-        Text("Walk&Run", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+        Text(appName(), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+        Text(t("לשעבר Walk&Run", "Formerly Walk&Run"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
         Text(
             t("גרסה ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", "Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})") +
                 if (BuildConfig.DEBUG) t(" · גרסת פיתוח", " · Debug build") else "",

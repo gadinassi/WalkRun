@@ -20,7 +20,7 @@ object GpxExport {
 
     fun write(context: Context, w: WorkoutEntity, points: List<TrackPointEntity>): File {
         val file = File(File(context.cacheDir, "reports").apply { mkdirs() },
-            "WalkRun_${NAME_FMT.format(Instant.ofEpochMilli(w.startTime))}.gpx")
+            "AI-Walking_${NAME_FMT.format(Instant.ofEpochMilli(w.startTime))}.gpx")
         file.writeText(build(w, points))
         return file
     }
@@ -31,7 +31,7 @@ object GpxExport {
         val name = w.title ?: "${type.label} ${NAME_FMT.format(Instant.ofEpochMilli(w.startTime))}"
         val sb = StringBuilder()
         sb.append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n")
-        sb.append("<gpx version=\"1.1\" creator=\"WalkRun\" xmlns=\"http://www.topografix.com/GPX/1/1\">\n")
+        sb.append("<gpx version=\"1.1\" creator=\"AI Walking\" xmlns=\"http://www.topografix.com/GPX/1/1\">\n")
         sb.append("  <metadata><name>").append(esc(name)).append("</name><time>")
             .append(ISO.format(Instant.ofEpochMilli(w.startTime))).append("</time></metadata>\n")
         sb.append("  <trk>\n    <name>").append(esc(name)).append("</name>\n")

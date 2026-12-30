@@ -106,7 +106,7 @@ fun HomeScreen(
             Column(Modifier.weight(1f)) {
                 Text(greeting(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.outline)
                 Text(
-                    account?.name?.substringBefore(' ')?.takeIf { it.isNotBlank() } ?: "Walk&Run",
+                    account?.name?.substringBefore(' ')?.takeIf { it.isNotBlank() }?.let { androidx.compose.ui.text.AnnotatedString(it) } ?: appName(),
                     style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold
                 )
             }

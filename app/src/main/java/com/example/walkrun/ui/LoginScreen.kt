@@ -41,7 +41,8 @@ fun LoginScreen(app: WalkRunApp, onSignedIn: () -> Unit) {
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(t("הליכה וריצה", "Walk & Run"), style = MaterialTheme.typography.headlineLarge)
+        Text(appName(), style = MaterialTheme.typography.displaySmall, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+        Text(t("הליכה וריצה", "Walk & Run"), style = MaterialTheme.typography.titleLarge)
         Spacer(Modifier.height(8.dp))
         Text(
             t("הנתונים נשמרים במכשיר בלבד. אפשר להתחבר עם Google או להמשיך בלי חשבון.", "Your data is stored on this device only. Sign in with Google or continue without an account."),

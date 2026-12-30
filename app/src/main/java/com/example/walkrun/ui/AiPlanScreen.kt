@@ -205,7 +205,7 @@ internal fun HowTo(hasPlan: Boolean, onAsk: () -> Unit, onPaste: () -> Unit) {
             Text(if (hasPlan) t("תוכנית חדשה", "A new plan") else t("איך מקבלים תוכנית", "How to get a plan"), fontWeight = FontWeight.Bold)
             Text(t("1. שולחים את הנתונים לאפליקציית AI, כמו ChatGPT, Gemini או Claude.", "1. Send your data to an AI app, like ChatGPT, Gemini or Claude."))
             Button(onClick = onAsk, modifier = Modifier.fillMaxWidth(), colors = onLavender) { Text(t("הכנת הנתונים ל-AI", "Prepare data for AI")) }
-            Text(t("2. התוכנית מופיעה בסוף התשובה בבלוק נפרד. לוחצים שם על \"העתקה\" וחוזרים לכאן. אפשר גם לשתף את כל התשובה אל Walk&Run.", "2. The plan is in a separate block at the end of the answer. Tap \"Copy\" there and come back here. You can also share the whole answer to Walk&Run."))
+            Text(t("2. התוכנית מופיעה בסוף התשובה בבלוק נפרד. לוחצים שם על \"העתקה\" וחוזרים לכאן. אפשר גם לשתף את כל התשובה אל AI Walking.", "2. The plan is in a separate block at the end of the answer. Tap \"Copy\" there and come back here. You can also share the whole answer to AI Walking."))
             Button(onClick = onPaste, modifier = Modifier.fillMaxWidth(), colors = onLavender) { Text(t("הדבקת התוכנית", "Paste the plan")) }
             Text(t("3. בודקים את הימים ומאשרים. בכל יום אימון תגיע תזכורת.", "3. Check the days and approve. A reminder comes on each workout day."))
         }
@@ -312,7 +312,7 @@ internal fun ReminderCard(r: PlanReminder, allowed: Boolean, onChange: (PlanRemi
                 Switch(checked = r.on, onCheckedChange = { onChange(r.copy(on = it)) })
             }
             if (r.on && !allowed) {
-                Text(t("ההתראות של Walk&Run כבויות בטלפון, ולכן התזכורת לא תוצג.", "Walk&Run notifications are off on this phone, so the reminder will not be shown."),
+                Text(t("ההתראות של AI Walking כבויות בטלפון, ולכן התזכורת לא תוצג.", "AI Walking notifications are off on this phone, so the reminder will not be shown."),
                     color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 TextButton(onClick = {
                     runCatching {

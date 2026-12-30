@@ -290,11 +290,11 @@ private suspend fun share(context: Context, r: YearReview, fitness: FitnessAge.R
     val file = withContext(Dispatchers.Default) { yearImage(context, r, fitness, perspective) }
     val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
     val text = if (r.year == null) t(
-        "Walk&Run מאז ההתחלה: ${String.format(Locale.US, "%.1f", r.km)} ק\"מ ב-${r.count} אימונים 🏃\n${ShareApp.PLAY_URL}",
-        "Walk&Run since I started: ${String.format(Locale.US, "%.1f", r.km)} km in ${r.count} workouts 🏃\n${ShareApp.PLAY_URL}"
+        "AI Walking מאז ההתחלה: ${String.format(Locale.US, "%.1f", r.km)} ק\"מ ב-${r.count} אימונים 🏃\n${ShareApp.PLAY_URL}",
+        "AI Walking since I started: ${String.format(Locale.US, "%.1f", r.km)} km in ${r.count} workouts 🏃\n${ShareApp.PLAY_URL}"
     ) else t(
-        "השנה שלי ב-Walk&Run ${r.year}: ${String.format(Locale.US, "%.1f", r.km)} ק\"מ ב-${r.count} אימונים 🏃\n${ShareApp.PLAY_URL}",
-        "My ${r.year} on Walk&Run: ${String.format(Locale.US, "%.1f", r.km)} km in ${r.count} workouts 🏃\n${ShareApp.PLAY_URL}"
+        "השנה שלי ב-AI Walking ${r.year}: ${String.format(Locale.US, "%.1f", r.km)} ק\"מ ב-${r.count} אימונים 🏃\n${ShareApp.PLAY_URL}",
+        "My ${r.year} on AI Walking: ${String.format(Locale.US, "%.1f", r.km)} km in ${r.count} workouts 🏃\n${ShareApp.PLAY_URL}"
     )
     val send = Intent(Intent.ACTION_SEND).apply {
         type = "image/png"
@@ -318,7 +318,8 @@ private fun yearImage(context: Context, r: YearReview, fitness: FitnessAge.Resul
         Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = size; this.color = color; isFakeBoldText = bold; textAlign = Paint.Align.CENTER }
     val soft = 0xFFBBDEFB.toInt()
     val cx = w / 2f
-    c.drawText(if (r.year == null) "Walk&Run" else t("השנה שלי ב-Walk&Run", "My year on Walk&Run"), cx, 130f, p(56f, bold = true))
+    if (r.year == null) c.drawAppName(cx, 130f, p(56f, bold = true))
+    else c.drawText(t("השנה שלי ב-AI Walking", "My year on AI Walking"), cx, 130f, p(56f, bold = true))
     c.drawText(r.year?.toString() ?: t("מאז ההתחלה", "Since I started"), cx, 210f, p(64f, soft, bold = true))
     c.drawText(String.format(Locale.US, "%.1f", r.km), cx, 420f, p(190f, bold = true))
     c.drawText(t("קילומטרים", "kilometers"), cx, 490f, p(48f, soft))
@@ -345,7 +346,7 @@ private fun yearImage(context: Context, r: YearReview, fitness: FitnessAge.Resul
     r.bestMonth?.let { line(t("החודש החזק: ${YearReview.MONTHS[it - 1]}", "Best month: ${YearReview.MONTHS[it - 1]}")) }
     r.fastestPace?.let { line(t("הקצב המהיר: ${Format.pace(it)} לק\"מ", "Fastest pace: ${Format.pace(it)} /km")) }
     line(perspective.lines().first())
-    c.drawText("Walk&Run", cx, 1300f, p(34f, soft))
+    c.drawAppName(cx, 1300f, p(34f, soft))
     val file = File(context.cacheDir, "reports/year_${r.year ?: "all"}.png")
     file.parentFile?.mkdirs()
     FileOutputStream(file).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }

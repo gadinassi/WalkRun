@@ -148,7 +148,7 @@ data class AiPlan(val days: List<AiDay>) {
         private const val MAX_NOTE = 160
         /** A plan this much longer than a usual week gets a warning. */
         const val MUCH_MORE = 1.4
-        private const val START = "WALKRUN-PLAN"
+        private const val START = "AI-WALKING-PLAN"
 
         /** The next [DAYS] days: from today, or from tomorrow in the evening or after a workout today. */
         fun firstDay(now: LocalDateTime, workoutToday: Boolean): LocalDate =
@@ -186,6 +186,7 @@ data class AiPlan(val days: List<AiDay>) {
             for (d in plan.days) {
                 if (d.date > today || d.rest) continue
                 val done = plan.done(d, workouts, zone)
+                if (d.date == today && done == null) continue // There is still time today.
                 append("\n${d.date}: ${d.summary} ← ")
                 append(
                     if (done == null) t("לא בוצע", "not done")
