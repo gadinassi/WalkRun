@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Insert
+import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
@@ -132,11 +133,24 @@ interface WorkoutDao {
 
     @Query("DELETE FROM planned_routes WHERE id = :id")
     suspend fun deletePlannedRoute(id: Long)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun putWeights(l: List<WeightEntity>)
+
+    @Query("SELECT * FROM weights WHERE hidden = 0 ORDER BY day")
+    fun observeWeights(): Flow<List<WeightEntity>>
+
+    @Query("SELECT * FROM weights ORDER BY day")
+    suspend fun allWeights(): List<WeightEntity>
+
+    @Query("SELECT * FROM weights WHERE hidden = 0 ORDER BY day DESC LIMIT 1")
+    suspend fun lastWeight(): WeightEntity?
 }
 
 @Database(
-    entities = [WorkoutEntity::class, TrackPointEntity::class, SegmentEntity::class, ShoeEntity::class, PlannedRouteEntity::class],
-    version = 9,
+    entities = [WorkoutEntity::class, TrackPointEntity::class, SegmentEntity::class, ShoeEntity::class, PlannedRouteEntity::class,
+        WeightEntity::class],
+    version = 10,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -225,9 +239,20 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** Version 10: the weight log. */
+        private val MIGRATION_9_10 = object : Migration(9, 10) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS weights (" +
+                        "day INTEGER NOT NULL, kg REAL NOT NULL, source TEXT, timeMs INTEGER NOT NULL, " +
+                        "savedAt INTEGER NOT NULL, hidden INTEGER NOT NULL, PRIMARY KEY(day))"
+                )
+            }
+        }
+
         fun build(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "walkrun.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10)
                 .build()
     }
 }

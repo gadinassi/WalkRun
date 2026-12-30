@@ -163,7 +163,7 @@ Encrypted in transit: **Yes** (all network calls are HTTPS). Users can request d
 |---|---|
 | WRITE_EXERCISE, WRITE_DISTANCE, WRITE_STEPS, WRITE_TOTAL_CALORIES_BURNED | Saves each workout the user records in AI Walking (walk or run session, distance, steps, calories) so it appears in their other health apps. |
 | READ_HEART_RATE | Shows heart rate measured by the user's watch (for example Garmin) during an AI Walking workout, with heart rate zones and averages in the workout summary. |
-| READ_WEIGHT | Uses the user's latest weight from a smart scale or health app to calculate workout calories. |
+| READ_WEIGHT | Shows the user's weighings of the last year, from a smart scale or health app, in the weight log with a chart and the BMI, and uses the latest one to calculate workout calories. |
 | READ_STEPS | Shows the user's steps for the whole day against their daily step goal on the home screen (the phone or watch counts them all day, not only during AI Walking workouts). |
 
 Data from Health Connect is not shared and not used for ads (Limited Use).

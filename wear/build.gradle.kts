@@ -18,8 +18,8 @@ android {
         minSdk = 30
         targetSdk = 36
         // Play needs a different versionCode for each bundle of the same app id: watch = 1,000,000 + phone.
-        versionCode = 1_000_006
-        versionName = "1.4.1"
+        versionCode = 1_000_007
+        versionName = "1.5"
     }
 
     // Same key as the phone app: the Data Layer links only apps signed with the same key.

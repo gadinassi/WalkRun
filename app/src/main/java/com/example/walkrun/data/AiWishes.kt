@@ -26,6 +26,9 @@ data class AiWishes(val goals: Set<AiGoal> = emptySet(), val days: Set<DayOfWeek
     /** The note as it is sent: one line, not too long. */
     private val cleanNote: String get() = note.replace(Regex("\\s+"), " ").trim().take(MAX_NOTE)
 
+    /** Without a goal that does not suit the user: weight loss is not offered under 18, or below the healthy weight. */
+    fun suiting(p: UserProfile): AiWishes = copy(goals = goals intersect offered(p))
+
     /** For the request. Empty when nothing was chosen. [withDays]: false when the request is not about a plan. */
     fun lines(withDays: Boolean): List<String> = listOfNotNull(
         goals.takeIf { it.isNotEmpty() }?.sorted()?.joinToString(", ") { it.label }?.let { t("המטרות שלי: $it.", "My goals: $it.") },
@@ -39,6 +42,9 @@ data class AiWishes(val goals: Set<AiGoal> = emptySet(), val days: Set<DayOfWeek
 
     companion object {
         const val MAX_NOTE = 200
+
+        fun offered(p: UserProfile): Set<AiGoal> =
+            if (p.age < Bmi.MIN_AGE || Bmi.of(p.weightKg, p.heightCm) < Bmi.HEALTHY_FROM) AiGoal.entries.toSet() - AiGoal.WEIGHT else AiGoal.entries.toSet()
 
         /** Sunday first, as in the calendar of the app. */
         val WEEK: List<DayOfWeek> = listOf(DayOfWeek.SUNDAY) + DayOfWeek.entries.filter { it != DayOfWeek.SUNDAY }

@@ -83,7 +83,7 @@ import com.example.walkrun.util.t
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(app: WalkRunApp, onBack: () -> Unit, onSignedOut: () -> Unit, onShoes: () -> Unit) {
+fun SettingsScreen(app: WalkRunApp, onBack: () -> Unit, onSignedOut: () -> Unit, onShoes: () -> Unit, onWeight: () -> Unit = {}) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val tracking by TrackingStore.state.collectAsStateWithLifecycle()
@@ -293,6 +293,7 @@ fun SettingsScreen(app: WalkRunApp, onBack: () -> Unit, onSignedOut: () -> Unit,
             NumberField(t("גובה (ס\"מ)", "Height (cm)"), height, min = 100.0, max = 230.0) { height = it }
             NumberField(t("משקל (ק\"ג)", "Weight (kg)"), weight, decimal = true, step = 0.5, min = 30.0, max = 250.0) { weight = it }
             ExternalWeightRow(app) { weight = it.toString() }
+            TextButton(onClick = onWeight) { Text(t("⚖️ מעקב משקל ו-BMI ›", "⚖️ Weight log and BMI ›")) }
             // Read-only field. A tap opens the calendar.
             Box(Modifier.fillMaxWidth()) {
                 OutlinedTextField(
@@ -608,7 +609,10 @@ fun SettingsScreen(app: WalkRunApp, onBack: () -> Unit, onSignedOut: () -> Unit,
                     return@Button
                 }
                 scope.launch {
+                    // A weight that was changed here is a weighing of today.
+                    val changed = !app.settings.profileConfigured.first() || app.settings.profile.first().weightKg != w
                     app.settings.saveProfile(UserProfile(h!!, w!!, birth, sex))
+                    if (changed) app.weights.add(LocalDate.now(), w)
                     val defaults = AnnounceSettings()
                     app.settings.saveAnnounce(
                         AnnounceSettings(
@@ -860,7 +864,7 @@ private fun SettingsMenu(modifier: Modifier, summary: (SettingsSection) -> Strin
  * and a button that takes the newest weighing now (asks for the permission the first time).
  */
 @Composable
-private fun ExternalWeightRow(app: com.example.walkrun.WalkRunApp, onWeight: (Double) -> Unit) {
+internal fun ExternalWeightRow(app: com.example.walkrun.WalkRunApp, onWeight: (Double) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     if (!HealthSync.available(context)) return

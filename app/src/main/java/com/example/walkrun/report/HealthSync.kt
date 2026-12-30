@@ -17,6 +17,7 @@ import androidx.health.connect.client.records.metadata.Metadata
 import androidx.health.connect.client.units.Energy
 import androidx.health.connect.client.units.Length
 import com.example.walkrun.WalkRunApp
+import com.example.walkrun.data.WeightEntity
 import com.example.walkrun.data.WorkoutEntity
 import com.example.walkrun.data.WorkoutType
 import kotlinx.coroutines.flow.first
@@ -124,14 +125,45 @@ object HealthSync {
     }.getOrDefault(pkg)
 
     /**
+     * Adds the weighings of other apps to the weight log: of the last year the first time, and then only the new ones.
+     * Two more days are read each time, because a scale can send a weighing late.
+     */
+    private suspend fun importWeights(app: WalkRunApp) {
+        if (!canReadWeight(app)) return
+        val client = HealthConnectClient.getOrCreate(app)
+        val now = Instant.now()
+        val until = app.settings.weightsReadUntil.first()
+        val from = maxOf(now.minus(java.time.Duration.ofDays(365)), Instant.ofEpochMilli(until).minus(java.time.Duration.ofDays(2)))
+        val found = mutableListOf<WeightEntity>()
+        var token: String? = null
+        do {
+            val res = client.readRecords(ReadRecordsRequest(WeightRecord::class, TimeRangeFilter.between(from, now), pageToken = token))
+            res.records.forEach { r ->
+                found += WeightEntity(
+                    day = r.time.atZone(java.time.ZoneId.systemDefault()).toLocalDate().toEpochDay(),
+                    kg = Math.round(r.weight.inKilograms * 10) / 10.0,
+                    source = appName(app, r.metadata.dataOrigin.packageName),
+                    timeMs = r.time.toEpochMilli(), savedAt = now.toEpochMilli()
+                )
+            }
+            token = res.pageToken
+        } while (token != null)
+        app.weights.import(found)
+        app.settings.setWeightsReadUntil(now.toEpochMilli())
+    }
+
+    /**
      * Takes the newest weight when it is newer than the last one taken, so a weight typed by hand
      * stays until the next weighing. Returns the weight that was set, or null.
      */
     suspend fun syncWeight(app: WalkRunApp, force: Boolean = false): Weight? {
+        runCatching { importWeights(app) }.onFailure { Log.w(TAG, "Weight history read failed", it) }
         val w = runCatching { latestWeight(app) }.onFailure { Log.w(TAG, "Weight read failed", it) }.getOrNull() ?: return null
         if (w.kg !in 30.0..250.0) return null
         val (lastTime, _) = app.settings.externalWeight.first()
         if (!force && w.timeMs <= lastTime) return null
+        // A scale can send a weighing late. One that was typed after it is the newer one.
+        if (!force && app.weights.everything().any { !it.hidden && it.timeMs > w.timeMs }) return null
         app.settings.setExternalWeight(Math.round(w.kg * 10) / 10.0, w.timeMs, w.source)
         return w
     }

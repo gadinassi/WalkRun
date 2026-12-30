@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import com.example.walkrun.data.AiPlan
 import com.example.walkrun.data.AiWishes
+import com.example.walkrun.data.Bmi
 import com.example.walkrun.data.RecordBook
 import com.example.walkrun.data.RecordKind
 import com.example.walkrun.data.ReportSettings
@@ -14,6 +15,8 @@ import com.example.walkrun.data.Training
 import com.example.walkrun.data.TrainingSettings
 import com.example.walkrun.data.UserProfile
 import com.example.walkrun.data.Week
+import com.example.walkrun.data.WeightEntity
+import com.example.walkrun.data.WeightLog
 import com.example.walkrun.data.WorkoutEntity
 import com.example.walkrun.data.WorkoutType
 import com.example.walkrun.tracking.HrZones
@@ -43,7 +46,8 @@ object AiCoach {
         now: Long = System.currentTimeMillis(),
         zone: ZoneId = ZoneId.systemDefault(),
         lastPlan: AiPlan? = null,
-        wishes: AiWishes = AiWishes()
+        wishes: AiWishes = AiWishes(),
+        weights: List<WeightEntity> = emptyList()
     ): String = buildString {
         val maxHr = HrZones.maxHr(profile.age)
         val sorted = workouts.sortedByDescending { it.startTime }
@@ -62,6 +66,12 @@ object AiCoach {
                 "גובה ${profile.heightCm} ס\"מ, משקל ${fmt1(profile.weightKg)} ק\"ג.",
                 "Age ${profile.age}, ${if (profile.sex == Sex.FEMALE) "female" else "male"}, " +
                 "height ${profile.heightCm} cm, weight ${fmt1(profile.weightKg)} kg."))
+            if (profile.age >= Bmi.MIN_AGE) {
+                Bmi.of(profile.weightKg, profile.heightCm).let { appendLine("BMI ${fmt1(it)} (${Bmi.category(it).label}).") }
+                WeightLog.change(weights, days = 90)?.let {
+                    appendLine(t("שינוי במשקל מאז ${it.since.format(day)}: ${WeightLog.signed(it.kg)} ק\"ג.", "Weight change since ${it.since.format(day)}: ${WeightLog.signed(it.kg)} kg."))
+                }
+            }
             if (options.heartRate) appendLine(t("דופק מרבי משוער: $maxHr.", "Estimated max heart rate: $maxHr bpm."))
             appendLine()
         }

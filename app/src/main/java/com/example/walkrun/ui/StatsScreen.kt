@@ -54,7 +54,7 @@ private val WEEKDAYS: List<String>
 /** Calendar of workout days, streaks, and the monthly trend. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun StatsScreen(app: WalkRunApp, onBack: () -> Unit, onYear: () -> Unit = {}, onBadges: () -> Unit = {}, onRecords: () -> Unit = {}, onAiPlan: () -> Unit = {}) {
+fun StatsScreen(app: WalkRunApp, onBack: () -> Unit, onYear: () -> Unit = {}, onBadges: () -> Unit = {}, onRecords: () -> Unit = {}, onAiPlan: () -> Unit = {}, onWeight: () -> Unit = {}) {
     val workouts by app.workouts.all.collectAsStateWithLifecycle(initialValue = emptyList())
     val reports by app.settings.reports.collectAsStateWithLifecycle(initialValue = ReportSettings())
     var month by remember { mutableStateOf(YearMonth.now()) }
@@ -96,6 +96,7 @@ fun StatsScreen(app: WalkRunApp, onBack: () -> Unit, onYear: () -> Unit = {}, on
                     com.example.walkrun.data.Week.monthDaysLeft(), t("סוף החודש", "end of month"))
             }
             TrainingLoadCard(app, workouts)
+            WeightCard(app, onOpen = onWeight)
             AiCoachCard(app, workouts, onPlan = onAiPlan)
 
             val byDay = Analysis.kmByDay(workouts)
