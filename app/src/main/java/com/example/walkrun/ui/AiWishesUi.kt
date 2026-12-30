@@ -41,7 +41,7 @@ import java.time.DayOfWeek
 /** The goals, the preferred days and a note, for the request to the AI. All of them are optional. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun AiWishesEditor(w: AiWishes, onChange: (AiWishes) -> Unit) {
+internal fun AiWishesEditor(w: AiWishes, offered: Set<AiGoal>, onChange: (AiWishes) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(t("🎯 מה המטרות שלך?", "🎯 What are your goals?"), fontWeight = FontWeight.Bold)
         // The same blue as the chosen days.
@@ -49,7 +49,7 @@ internal fun AiWishesEditor(w: AiWishes, onChange: (AiWishes) -> Unit) {
             selectedContainerColor = MaterialTheme.colorScheme.primary, selectedLabelColor = MaterialTheme.colorScheme.onPrimary
         )
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            AiGoal.entries.forEach { g ->
+            AiGoal.entries.filter { it in offered }.forEach { g ->
                 val on = g in w.goals
                 FilterChip(on, { onChange(w.copy(goals = if (on) w.goals - g else w.goals + g)) }, { Text(g.label) }, colors = chosen)
             }

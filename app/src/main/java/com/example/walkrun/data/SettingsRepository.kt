@@ -147,6 +147,7 @@ class SettingsRepository(private val context: Context) {
         val STATS_FIX = intPreferencesKey("stats_fix_version")
         val WEIGHT_TIME = longPreferencesKey("weight_external_time")
         val WEIGHT_SOURCE = stringPreferencesKey("weight_external_source")
+        val WEIGHTS_READ = longPreferencesKey("weights_read_until")
         val CURRENT_SHOE = longPreferencesKey("current_shoe_id")
         val PLAN_ACTIVE = booleanPreferencesKey("plan_active")
         val HR_ADDRESS = stringPreferencesKey("hr_device_address")
@@ -330,6 +331,18 @@ class SettingsRepository(private val context: Context) {
             it[Keys.WEIGHT_TIME] = timeMs
             it[Keys.WEIGHT_SOURCE] = source
         }
+    }
+
+    /** The weight of the last weighing in the weight log. */
+    suspend fun setWeight(kg: Double) {
+        context.dataStore.edit { it[Keys.WEIGHT] = kg }
+    }
+
+    /** Until when the weighings in Health Connect were already read. 0 = never. */
+    val weightsReadUntil: Flow<Long> = context.dataStore.data.map { it[Keys.WEIGHTS_READ] ?: 0L }
+
+    suspend fun setWeightsReadUntil(ms: Long) {
+        context.dataStore.edit { it[Keys.WEIGHTS_READ] = ms }
     }
 
     suspend fun setStatsFixVersion(v: Int) {

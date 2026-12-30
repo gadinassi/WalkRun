@@ -46,7 +46,7 @@ class HealthPrivacyActivity : ComponentActivity() {
                                 "AI Walking כותבת ל-Health Connect רק את האימונים שהיא מקליטה: " +
                                     "סוג האימון (הליכה או ריצה), זמן, מרחק, צעדים וקלוריות. " +
                                     "אם תאשר, היא גם קוראת את הדופק שנמדד בשעון (למשל Garmin) בזמן האימון, " +
-                                    "ומציגה אותו בסיכום האימון, את המשקל האחרון ממשקל חכם או מאפליקציית בריאות, לחישוב הקלוריות וגיל הכושר, " +
+                                    "ומציגה אותו בסיכום האימון, את השקילות מהשנה האחרונה ממשקל חכם או מאפליקציית בריאות, למעקב המשקל, ל-BMI, לקלוריות ולגיל הכושר, " +
                                     "ואת מספר הצעדים של היום. האפליקציה לא קוראת נתוני בריאות אחרים.\n\n" +
                                     "נתוני הבריאות נשארים בטלפון. הם יוצאים ממנו רק אם אתה בוחר בכך: גיבוי ל-Google Drive שלך, " +
                                     "או דוח, קובץ או בקשה ל-AI שאתה שולח בעצמך.\n\n" +
@@ -57,7 +57,7 @@ class HealthPrivacyActivity : ComponentActivity() {
                                 "AI Walking writes to Health Connect only the workouts it records: " +
                                     "workout type (walk or run), time, distance, steps and calories. " +
                                     "If you allow it, it also reads the heart rate measured by your watch (for example Garmin) during the workout " +
-                                    "and shows it in the workout summary, your latest weight from a smart scale or health app, to calculate calories and the fitness age, " +
+                                    "and shows it in the workout summary, the weighings of the last year from a smart scale or health app, for the weight log, the BMI, the calories and the fitness age, " +
                                     "and today's step count. The app does not read any other health data.\n\n" +
                                     "Health data stays on the phone. It leaves the phone only if you choose to: a backup to your own Google Drive, " +
                                     "or a report, a file or an AI request that you send yourself.\n\n" +

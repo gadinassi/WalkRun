@@ -84,15 +84,17 @@ fun AiPromptDialog(app: WalkRunApp, workouts: List<WorkoutEntity>, onClose: () -
     val goals by app.settings.reports.collectAsStateWithLifecycle(initialValue = ReportSettings())
     val training by app.settings.training.collectAsStateWithLifecycle(initialValue = TrainingSettings())
     val lastPlan by app.settings.aiPlan.collectAsStateWithLifecycle(initialValue = null)
+    val weights by app.weights.all.collectAsStateWithLifecycle(initialValue = emptyList())
+    val profile by app.settings.profile.collectAsStateWithLifecycle(initialValue = UserProfile())
     // Read once and then kept here, so the note does not jump while it is typed. Saved on each change, for the next request.
     val scope = rememberCoroutineScope()
     var wishes by remember { mutableStateOf<AiWishes?>(null) }
     LaunchedEffect(Unit) { if (wishes == null) wishes = app.settings.aiWishes.first() }
     AiCoachDialog(
         app, onClose = onClose,
-        text = { profile, options -> AiCoach.prompt(workouts, profile, goals, training, options, lastPlan = lastPlan, wishes = wishes ?: AiWishes()) }
+        text = { profile, options -> AiCoach.prompt(workouts, profile, goals, training, options, lastPlan = lastPlan, wishes = (wishes ?: AiWishes()).suiting(profile), weights = weights) }
     ) {
-        wishes?.let { w -> AiWishesEditor(w) { wishes = it; scope.launch { app.settings.setAiWishes(it) } } }
+        wishes?.let { w -> AiWishesEditor(w, AiWishes.offered(profile)) { wishes = it; scope.launch { app.settings.setAiWishes(it) } } }
     }
 }
 
@@ -107,7 +109,7 @@ fun AiWorkoutButton(app: WalkRunApp, w: WorkoutEntity) {
         val all by app.workouts.all.collectAsStateWithLifecycle(initialValue = emptyList())
         val splits by produceState(emptyList<Split>(), w.id) { value = app.workouts.splits(w.id, SplitUnit.KM) }
         val wishes by app.settings.aiWishes.collectAsStateWithLifecycle(initialValue = AiWishes())
-        AiCoachDialog(app, text = { profile, options -> AiCoach.workoutPrompt(w, splits, all, profile, options, wishes = wishes) }, onClose = { open = false })
+        AiCoachDialog(app, text = { profile, options -> AiCoach.workoutPrompt(w, splits, all, profile, options, wishes = wishes.suiting(profile)) }, onClose = { open = false })
     }
 }
 
@@ -132,7 +134,7 @@ private fun AiCoachDialog(app: WalkRunApp, text: (UserProfile, AiCoach.Options) 
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = personal, onCheckedChange = { personal = it })
-                    Text(t("גיל, מין, גובה ומשקל", "Age, sex, height and weight"))
+                    Text(t("גיל, מין, גובה, משקל ו-BMI", "Age, sex, height, weight and BMI"))
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = heart, onCheckedChange = { heart = it })

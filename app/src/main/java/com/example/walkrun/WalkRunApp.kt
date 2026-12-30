@@ -5,6 +5,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import com.example.walkrun.data.AppDatabase
 import com.example.walkrun.data.SettingsRepository
+import com.example.walkrun.data.WeightRepository
 import com.example.walkrun.data.WorkoutRepository
 import org.osmdroid.config.Configuration
 import java.io.File
@@ -15,6 +16,7 @@ class WalkRunApp : Application() {
     val database: AppDatabase by lazy { AppDatabase.build(this) }
     val settings: SettingsRepository by lazy { SettingsRepository(this) }
     val workouts: WorkoutRepository by lazy { WorkoutRepository(database) }
+    val weights: WeightRepository by lazy { WeightRepository(database, settings) }
 
     override fun onCreate() {
         super.onCreate()

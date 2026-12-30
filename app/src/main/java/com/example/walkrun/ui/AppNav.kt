@@ -143,7 +143,7 @@ fun AppNav(app: WalkRunApp) {
         }
         composable("stats") {
             StatsScreen(app, onBack = { nav.popBackStack() }, onYear = { nav.navigate("year") }, onBadges = { nav.navigate("badges") },
-                onRecords = { nav.navigate("records") }, onAiPlan = { nav.navigate("ai_plan") })
+                onRecords = { nav.navigate("records") }, onAiPlan = { nav.navigate("ai_plan") }, onWeight = { nav.navigate("weight") })
         }
         composable("records") {
             RecordsScreen(
@@ -176,8 +176,12 @@ fun AppNav(app: WalkRunApp) {
                 onSignedOut = {
                     nav.navigate("login") { popUpTo(nav.graph.id) { inclusive = true } }
                 },
-                onShoes = { nav.navigate("shoes") }
+                onShoes = { nav.navigate("shoes") },
+                onWeight = { nav.navigate("weight") }
             )
+        }
+        composable("weight") {
+            WeightScreen(app, onBack = { nav.popBackStack() }, onSettings = { nav.navigate("settings") })
         }
         composable("shoes") {
             ShoesScreen(app, onBack = { nav.popBackStack() })

@@ -88,7 +88,10 @@ object DriveBackup {
     suspend fun nightly(app: WalkRunApp) {
         if (!app.settings.driveBackup.first()) return
         val last = app.settings.lastBackup.first()
-        val newest = app.workouts.allOnce().maxOfOrNull { it.endTime } ?: return
+        val newest = maxOf(
+            app.workouts.allOnce().maxOfOrNull { it.endTime } ?: 0L,
+            app.weights.everything().maxOfOrNull { it.savedAt } ?: 0L
+        )
         if (newest <= last) return // Nothing new since the last backup.
         try {
             val t = token(app) ?: return
