@@ -50,7 +50,7 @@ class FlowShotsTest {
             for (i in 1L..9L) app.database.workoutDao().insertWorkout(TestData.workout(id = i, distanceM = 5000.0, durationMs = 45 * 60_000L,
                 startTime = today.minusDays(i * 3).atTime(8, 0).atZone(zone).toInstant().toEpochMilli()))
         }
-        val answer = "הערכה: מצוין.\n```\nWALKRUN-PLAN\n$today | WALK | 4 km | 9:30 | הליכה קלה\n${today.plusDays(1)} | REST | - | - | -\n${today.plusDays(2)} | RUN | 6x1:00/2:00 | - | לא מהר מדי\nEND\n```\nבהצלחה!"
+        val answer = "הערכה: מצוין.\n```\nAI-WALKING-PLAN\n$today | WALK | 4 km | 9:30 | הליכה קלה\n${today.plusDays(1)} | REST | - | - | -\n${today.plusDays(2)} | RUN | 6x1:00/2:00 | - | לא מהר מדי\nEND\n```\nבהצלחה!"
         val share = Intent(Intent.ACTION_SEND).setComponent(ComponentName(app.packageName, "com.example.walkrun.AiPlanShare")).setType("text/plain")
             .putExtra(Intent.EXTRA_TEXT, answer).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         assertEquals("com.example.walkrun.AiPlanShare", app.packageManager.resolveActivity(share, 0)!!.activityInfo.name)
@@ -75,5 +75,53 @@ class FlowShotsTest {
         println("SHOTLOG-PROMPT")
         println(runBlocking { AiCoach.prompt(app.workouts.all.first(), UserProfile(), ReportSettings(), TrainingSettings(), AiCoach.Options(), lastPlan = app.settings.aiPlan.first()) })
         println("SHOTLOG-END")
+    }
+
+    private fun planScreen(lang: String, name: String, notes: List<String>) {
+        Lang.force(lang)
+        val d = LocalDate.now()
+        shadowOf(app).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        runBlocking {
+            app.settings.saveAccount(Account("Gadi", "local")); app.settings.setAiPlan(AiPlan(listOf(
+                AiDay(d, WorkoutType.WALK, km = 4.0, paceSec = 540, note = notes[0]), AiDay(d.plusDays(1), null),
+                AiDay(d.plusDays(2), WorkoutType.RUN, rounds = AiDay.Rounds(6, 60, 120), note = notes[1]),
+                AiDay(d.plusDays(3), WorkoutType.WALK, km = 5.5, paceSec = 570, note = notes[2]),
+                AiDay(d.plusDays(4), null), AiDay(d.plusDays(5), WorkoutType.WALK, minutes = 40))))
+        }
+        ActivityScenario.launch<MainActivity>(Intent(app, MainActivity::class.java).putExtra(MainActivity.EXTRA_AI_PLAN, true)).use {
+            rule.waitUntil(20_000) { runCatching { rule.onNodeWithText(notes[1]).assertExists() }.isSuccess }
+            rule.waitForIdle(); Thread.sleep(500); rule.waitForIdle()
+            rule.onRoot().captureRoboImage("shots/$name.png")
+        }
+    }
+
+    @Test @Config(qualifiers = "iw-rIL-w392dp-h790dp-xhdpi") fun siteHe() = planScreen(Lang.HE, "site_he", listOf("הליכה קלה, קצב שאפשר לדבר בו", "לא לרוץ מהר מדי", "האימון הארוך של השבוע"))
+    @Test @Config(qualifiers = "en-rUS-w392dp-h790dp-xhdpi") fun siteEn() = planScreen(Lang.EN, "site_en", listOf("Easy walk, a pace you can talk at", "Do not run too fast", "The long workout of the week"))
+
+    @Test fun login() {
+        Lang.force(Lang.HE)
+        ActivityScenario.launch<MainActivity>(Intent(app, MainActivity::class.java)).use {
+            rule.waitUntil(20_000) { runCatching { rule.onNodeWithText("AI Walking").assertExists() }.isSuccess }
+            rule.waitForIdle()
+            rule.onRoot().captureRoboImage("shots/login.png")
+        }
+    }
+
+    @Test fun about() {
+        Lang.force(Lang.HE)
+        captureRoboImage("shots/about.png") {
+            com.example.walkrun.ui.WalkRunTheme(ThemeMode.DARK) {
+                androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Rtl) {
+                    androidx.compose.material3.Surface { androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier) { com.example.walkrun.ui.AboutSection() } }
+                }
+            }
+        }
+    }
+
+    @Test fun pictures() = runBlocking {
+        Lang.force(Lang.HE)
+        val w = TestData.workout(distanceM = 5640.0, durationMs = 44 * 60_000L)
+        com.example.walkrun.report.ShareCard.image(app, w, TestData.track(5.0, listOf(480.0))).copyTo(java.io.File("shots/share.png"), overwrite = true)
+        Unit
     }
 }
