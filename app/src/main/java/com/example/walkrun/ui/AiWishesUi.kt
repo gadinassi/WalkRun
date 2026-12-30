@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -43,10 +44,14 @@ import java.time.DayOfWeek
 internal fun AiWishesEditor(w: AiWishes, onChange: (AiWishes) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(t("🎯 מה המטרות שלך?", "🎯 What are your goals?"), fontWeight = FontWeight.Bold)
+        // The same blue as the chosen days.
+        val chosen = FilterChipDefaults.filterChipColors(
+            selectedContainerColor = MaterialTheme.colorScheme.primary, selectedLabelColor = MaterialTheme.colorScheme.onPrimary
+        )
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             AiGoal.entries.forEach { g ->
                 val on = g in w.goals
-                FilterChip(on, { onChange(w.copy(goals = if (on) w.goals - g else w.goals + g)) }, { Text(g.label) })
+                FilterChip(on, { onChange(w.copy(goals = if (on) w.goals - g else w.goals + g)) }, { Text(g.label) }, colors = chosen)
             }
         }
         // Closed until it is needed, so the dialog stays short and the keyboard does not open by itself.
