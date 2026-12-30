@@ -132,7 +132,7 @@ class AiPlanTest {
         // 6 rounds and the warm-up: 21 minutes.
         assertEquals(21 * 60_000L, p.days[2].targetMs)
         assertTrue(p.done(p.days[2], listOf(full.copy(startTime = at("2027-01-02"), durationMs = 20 * 60_000L)), zone)!!.complete)
-        val report = AiPlan.report(p, listOf(full), LocalDate.parse("2027-01-02"), zone)
+        val report = AiPlan.report(p, listOf(full), LocalDate.parse("2027-01-03"), zone)
         assertTrue(report, report.contains("2026-12-31: הליכה · 5 ק\"מ · קצב 9:30 ← 4.10 ק\"מ, 30:00"))
         assertTrue(report, report.contains("2027-01-02: 6 × ריצה 1:00 / הליכה 2:00 ← לא בוצע"))
         assertFalse(report.contains("2027-01-03"))
