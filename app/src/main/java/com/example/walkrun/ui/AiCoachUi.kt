@@ -18,15 +18,19 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -37,6 +41,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.walkrun.WalkRunApp
+import com.example.walkrun.data.AiWishes
 import com.example.walkrun.data.ReportSettings
 import com.example.walkrun.data.Split
 import com.example.walkrun.data.SplitUnit
@@ -44,6 +49,8 @@ import com.example.walkrun.data.TrainingSettings
 import com.example.walkrun.data.UserProfile
 import com.example.walkrun.data.WorkoutEntity
 import com.example.walkrun.report.AiCoach
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 /** Statistics → "Recommendations from AI": a preview of what will be sent, then the share sheet. */
 @Composable
@@ -77,7 +84,16 @@ fun AiPromptDialog(app: WalkRunApp, workouts: List<WorkoutEntity>, onClose: () -
     val goals by app.settings.reports.collectAsStateWithLifecycle(initialValue = ReportSettings())
     val training by app.settings.training.collectAsStateWithLifecycle(initialValue = TrainingSettings())
     val lastPlan by app.settings.aiPlan.collectAsStateWithLifecycle(initialValue = null)
-    AiCoachDialog(app, text = { profile, options -> AiCoach.prompt(workouts, profile, goals, training, options, lastPlan = lastPlan) }, onClose = onClose)
+    // Read once and then kept here, so the note does not jump while it is typed. Saved on each change, for the next request.
+    val scope = rememberCoroutineScope()
+    var wishes by remember { mutableStateOf<AiWishes?>(null) }
+    LaunchedEffect(Unit) { if (wishes == null) wishes = app.settings.aiWishes.first() }
+    AiCoachDialog(
+        app, onClose = onClose,
+        text = { profile, options -> AiCoach.prompt(workouts, profile, goals, training, options, lastPlan = lastPlan, wishes = wishes ?: AiWishes()) }
+    ) {
+        wishes?.let { w -> AiWishesEditor(w) { wishes = it; scope.launch { app.settings.setAiWishes(it) } } }
+    }
 }
 
 /** Workout summary → feedback on this workout from an AI app. */
@@ -90,13 +106,14 @@ fun AiWorkoutButton(app: WalkRunApp, w: WorkoutEntity) {
     if (open) {
         val all by app.workouts.all.collectAsStateWithLifecycle(initialValue = emptyList())
         val splits by produceState(emptyList<Split>(), w.id) { value = app.workouts.splits(w.id, SplitUnit.KM) }
-        AiCoachDialog(app, text = { profile, options -> AiCoach.workoutPrompt(w, splits, all, profile, options) }) { open = false }
+        val wishes by app.settings.aiWishes.collectAsStateWithLifecycle(initialValue = AiWishes())
+        AiCoachDialog(app, text = { profile, options -> AiCoach.workoutPrompt(w, splits, all, profile, options, wishes = wishes) }, onClose = { open = false })
     }
 }
 
-/** What will be sent, with a choice of what to leave out, and then the share sheet. */
+/** What will be sent, with a choice of what to leave out, and then the share sheet. [top]: choices that change the text. */
 @Composable
-private fun AiCoachDialog(app: WalkRunApp, text: (UserProfile, AiCoach.Options) -> String, onClose: () -> Unit) {
+private fun AiCoachDialog(app: WalkRunApp, text: (UserProfile, AiCoach.Options) -> String, onClose: () -> Unit, top: (@Composable () -> Unit)? = null) {
     val context = LocalContext.current
     val profile by app.settings.profile.collectAsStateWithLifecycle(initialValue = UserProfile())
     var personal by rememberSaveable { mutableStateOf(true) }
@@ -107,7 +124,12 @@ private fun AiCoachDialog(app: WalkRunApp, text: (UserProfile, AiCoach.Options) 
         onDismissRequest = onClose,
         title = { Text(t("מה יישלח ל-AI", "What will be sent to the AI")) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (top != null) {
+                    top()
+                    HorizontalDivider(Modifier.padding(vertical = 6.dp))
+                    Text(t("מה עוד לצרף", "What else to include"), fontWeight = FontWeight.Bold)
+                }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = personal, onCheckedChange = { personal = it })
                     Text(t("גיל, מין, גובה ומשקל", "Age, sex, height and weight"))

@@ -157,6 +157,10 @@ class SettingsRepository(private val context: Context) {
         val WIZ_DONE = stringSetPreferencesKey("wizard_program_done")
         /** The plan from an AI app (AiPlan.encode), and its daily reminder. */
         val AI_PLAN = stringPreferencesKey("ai_plan")
+        /** What the user asks of the plan (AiWishes): goal names, day names, and the note. */
+        val AI_GOALS = stringSetPreferencesKey("ai_goals")
+        val AI_DAYS = stringSetPreferencesKey("ai_days")
+        val AI_NOTE = stringPreferencesKey("ai_note")
         val AI_PLAN_REMIND = booleanPreferencesKey("ai_plan_remind")
         val AI_PLAN_MINUTE = intPreferencesKey("ai_plan_minute_of_day")
         /** Daily step goal. 0 = off. */
@@ -385,6 +389,23 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setAiPlan(p: AiPlan?) {
         context.dataStore.edit { if (p == null) it.remove(Keys.AI_PLAN) else it[Keys.AI_PLAN] = p.encode() }
+    }
+
+    /** The goals and the preferred days for the AI plan. A name that this version does not know is skipped. */
+    val aiWishes: Flow<AiWishes> = context.dataStore.data.map { p ->
+        AiWishes(
+            goals = p[Keys.AI_GOALS].orEmpty().mapNotNull { n -> AiGoal.entries.firstOrNull { it.name == n } }.toSet(),
+            days = p[Keys.AI_DAYS].orEmpty().mapNotNull { n -> AiWishes.WEEK.firstOrNull { it.name == n } }.toSet(),
+            note = p[Keys.AI_NOTE].orEmpty()
+        )
+    }
+
+    suspend fun setAiWishes(w: AiWishes) {
+        context.dataStore.edit { p ->
+            p[Keys.AI_GOALS] = w.goals.map { it.name }.toSet()
+            p[Keys.AI_DAYS] = w.days.map { it.name }.toSet()
+            p[Keys.AI_NOTE] = w.note
+        }
     }
 
     val aiPlanReminder: Flow<PlanReminder> = context.dataStore.data.map {

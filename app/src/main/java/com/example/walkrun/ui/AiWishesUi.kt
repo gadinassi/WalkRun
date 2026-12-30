@@ -1,0 +1,86 @@
+package com.example.walkrun.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.example.walkrun.data.AiGoal
+import com.example.walkrun.data.AiWishes
+import com.example.walkrun.data.YearReview
+import com.example.walkrun.util.t
+import java.time.DayOfWeek
+
+/** The goals, the preferred days and a note, for the request to the AI. All of them are optional. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun AiWishesEditor(w: AiWishes, onChange: (AiWishes) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(t("🎯 מה המטרות שלך?", "🎯 What are your goals?"), fontWeight = FontWeight.Bold)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            AiGoal.entries.forEach { g ->
+                val on = g in w.goals
+                FilterChip(on, { onChange(w.copy(goals = if (on) w.goals - g else w.goals + g)) }, { Text(g.label) })
+            }
+        }
+        OutlinedTextField(
+            w.note, { onChange(w.copy(note = it.take(AiWishes.MAX_NOTE))) }, modifier = Modifier.fillMaxWidth(), maxLines = 3,
+            label = { Text(t("מטרה אחרת או הערה (רשות)", "Another goal or a note (optional)")) },
+            placeholder = { Text(t("למשל: מרוץ 5 ק\"מ ב-20 במרץ", "For example: a 5K race on 20 March")) }
+        )
+        Text(t("📅 באילו ימים נוח לך להתאמן?", "📅 Which days suit you?"), fontWeight = FontWeight.Bold)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            AiWishes.WEEK.forEach { d ->
+                val on = d in w.days
+                val name = YearReview.DAYS.getValue(d)
+                Box(
+                    Modifier.weight(1f).aspectRatio(1f).clip(CircleShape)
+                        .background(if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
+                        .toggleable(on, role = Role.Checkbox) { onChange(w.copy(days = if (on) w.days - d else w.days + d)) }
+                        .semantics { contentDescription = name },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        shortDay(d), modifier = Modifier.clearAndSetSemantics {}, fontWeight = FontWeight.Bold,
+                        color = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+        Text(
+            if (w.days.isEmpty()) t("לא נבחרו ימים, ולכן ה-AI יחליט.", "No days chosen, so the AI decides.")
+            else t("האימונים יתוכננו רק בימים: ${AiWishes.names(w.days)}.", "Workouts will be planned only on: ${AiWishes.names(w.days)}."),
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+private fun shortDay(d: DayOfWeek): String = when (d) {
+    DayOfWeek.SUNDAY -> t("א", "Su")
+    DayOfWeek.MONDAY -> t("ב", "Mo")
+    DayOfWeek.TUESDAY -> t("ג", "Tu")
+    DayOfWeek.WEDNESDAY -> t("ד", "We")
+    DayOfWeek.THURSDAY -> t("ה", "Th")
+    DayOfWeek.FRIDAY -> t("ו", "Fr")
+    DayOfWeek.SATURDAY -> t("ש", "Sa")
+}
