@@ -78,6 +78,7 @@ android {
     testOptions {
         // JVM unit tests: Android calls (like Log) return default values instead of throwing.
         unitTests.isReturnDefaultValues = true
+        unitTests.isIncludeAndroidResources = true
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -143,6 +144,12 @@ dependencies {
     // Asks Google Play if a newer version is available (only the Play build; see AppUpdate).
     implementation("com.google.android.play:app-update:2.1.0")
 
+    testImplementation("org.robolectric:robolectric:4.14.1")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi:1.40.1")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.40.1")
+    testImplementation(composeBom)
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
     testImplementation("junit:junit:4.13.2")
     // The real org.json for JVM tests (Android's copy is only a stub there).
     testImplementation("org.json:json:20240303")
@@ -152,4 +159,6 @@ dependencies {
 tasks.withType<Test>().configureEach {
     systemProperty("user.language", "iw")
     systemProperty("user.country", "IL")
+    systemProperty("roborazzi.test.record", "true")
+    maxHeapSize = "3g"
 }
