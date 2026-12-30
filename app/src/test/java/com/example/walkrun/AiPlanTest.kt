@@ -139,6 +139,8 @@ class AiPlanTest {
         assertTrue(report, report.contains("2026-12-31: הליכה · 5 ק\"מ · קצב 9:30 ← 4.10 ק\"מ, 30:00"))
         assertTrue(report, report.contains("2027-01-02: 6 × ריצה 1:00 / הליכה 2:00 ← לא בוצע"))
         assertFalse(report.contains("2027-01-03"))
+        // The first workout is today and not done yet: nothing to report.
+        assertEquals("", AiPlan.report(p, emptyList(), LocalDate.parse("2026-12-31"), zone))
     }
 
     @Test

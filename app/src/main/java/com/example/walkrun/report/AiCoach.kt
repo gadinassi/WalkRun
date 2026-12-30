@@ -144,8 +144,8 @@ object AiCoach {
 
         val local = Instant.ofEpochMilli(now).atZone(zone).toLocalDateTime()
         val today = local.toLocalDate()
-        if (lastPlan != null && lastPlan.days.any { !it.rest && it.date <= today }) {
-            appendLine(AiPlan.report(lastPlan, workouts, today, zone))
+        lastPlan?.let { AiPlan.report(it, workouts, today, zone) }?.takeIf { it.isNotEmpty() }?.let {
+            appendLine(it)
             appendLine()
         }
         val workoutToday = workouts.any { Instant.ofEpochMilli(it.startTime).atZone(zone).toLocalDate() == today }
