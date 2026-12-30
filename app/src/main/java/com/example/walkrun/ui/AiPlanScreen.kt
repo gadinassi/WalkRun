@@ -20,6 +20,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -197,13 +198,15 @@ private fun status(plan: AiPlan, d: AiDay, workouts: List<WorkoutEntity>, today:
 
 @Composable
 internal fun HowTo(hasPlan: Boolean, onAsk: () -> Unit, onPaste: () -> Unit) {
+    // The card is light in the dark theme too, so its buttons do not follow the theme.
+    val onLavender = ButtonDefaults.buttonColors(containerColor = Color(0xFF4527A0), contentColor = Color.White)
     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color(0xFFEDE7F6), contentColor = Color(0xFF2A1B4D))) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(if (hasPlan) t("תוכנית חדשה", "A new plan") else t("איך מקבלים תוכנית", "How to get a plan"), fontWeight = FontWeight.Bold)
             Text(t("1. שולחים את הנתונים לאפליקציית AI, כמו ChatGPT, Gemini או Claude.", "1. Send your data to an AI app, like ChatGPT, Gemini or Claude."))
-            Button(onClick = onAsk, modifier = Modifier.fillMaxWidth()) { Text(t("הכנת הנתונים ל-AI", "Prepare data for AI")) }
+            Button(onClick = onAsk, modifier = Modifier.fillMaxWidth(), colors = onLavender) { Text(t("הכנת הנתונים ל-AI", "Prepare data for AI")) }
             Text(t("2. התוכנית מופיעה בסוף התשובה בבלוק נפרד. לוחצים שם על \"העתקה\" וחוזרים לכאן. אפשר גם לשתף את כל התשובה אל Walk&Run.", "2. The plan is in a separate block at the end of the answer. Tap \"Copy\" there and come back here. You can also share the whole answer to Walk&Run."))
-            Button(onClick = onPaste, modifier = Modifier.fillMaxWidth()) { Text(t("הדבקת התוכנית", "Paste the plan")) }
+            Button(onClick = onPaste, modifier = Modifier.fillMaxWidth(), colors = onLavender) { Text(t("הדבקת התוכנית", "Paste the plan")) }
             Text(t("3. בודקים את הימים ומאשרים. בכל יום אימון תגיע תזכורת.", "3. Check the days and approve. A reminder comes on each workout day."))
         }
     }
@@ -267,7 +270,7 @@ internal fun PlanToday(plan: AiPlan, workouts: List<WorkoutEntity>, today: Local
     val done = d?.let { plan.done(it, workouts) }
     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(Modifier.weight(1f).padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (d != null && !d.rest) {
                     Text(if (done?.complete == true) t("היום · ✓ בוצע", "Today · ✓ Done") else t("היום", "Today"), style = MaterialTheme.typography.labelLarge)
                     Text(d.summary, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
