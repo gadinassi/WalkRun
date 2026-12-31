@@ -335,7 +335,7 @@ data class AiPlan(val days: List<AiDay>) {
         private val PACE = Regex("(\\d{1,2}:\\d{2})(?:\\s*[-–/]\\s*(\\d{1,2}:\\d{2}))?")
         private val PULSE = Regex("(?:דופק|HR)?\\s*(\\d{2,3})\\s*[-–]\\s*(\\d{2,3})\\s*(?:bpm|פעימות.*)?", RegexOption.IGNORE_CASE)
         private val ZONE = Regex("(?:z|zone|אזור)\\s*([1-5])(?:\\s*[-–]\\s*z?([1-5]))?", RegexOption.IGNORE_CASE)
-        private val VOICE = Regex("(?:every|כל)?\\s*(\\d{1,2}(?:[.,]\\d{1,2})?)\\s*(km|ק[\"״'׳”]{0,2}מ|קילומטר.*|min.*|דק.*)", RegexOption.IGNORE_CASE)
+        private val VOICE = Regex("(?:every|כל)?\\s*(\\d{1,4}(?:[.,]\\d{1,2})?)\\s*(km|ק[\"״'׳”]{0,2}מ|קילומטר.*|min.*|דק.*)", RegexOption.IGNORE_CASE)
         private val PACES = 150..1500
 
         /** One line. [today] is for dates without a year; null = only the saved format. */
@@ -365,9 +365,10 @@ data class AiPlan(val days: List<AiDay>) {
             var at = 2
             while (at < 4 && at < rest.size) {
                 val cell = rest[at]
-                val p = if (pulse == null) pulse(cell, maxHr) else null
-                val v = if (voice == null) voice(cell) else null
-                if (p != null) pulse = p else if (v != null) voice = v else if (cell.isNotEmpty() && cell != "-" && cell != "–" && ZONE.matchEntire(cell) == null) break
+                // An impossible value is left out, and does not become a note.
+                if (cell.isNotEmpty() && cell != "-" && cell != "–" && listOf(PULSE, ZONE, VOICE).none { it.matches(cell) }) break
+                pulse = pulse ?: pulse(cell, maxHr)
+                voice = voice ?: voice(cell)
                 at++
             }
             return AiDay(date, type, km?.let { (it * 10).roundToInt() / 10.0 }, minutes, rounds, paces.firstOrNull(), note(rest.drop(at)), paces.getOrNull(1), pulse, voice)
