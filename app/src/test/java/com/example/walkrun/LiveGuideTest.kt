@@ -76,7 +76,7 @@ class LiveGuideTest {
             pulse = { when { it < 300 -> 108; it < 480 -> 127; it < 800 -> 112; else -> 104 } })
         assertTrue(out.any { "הקצב: בין" in it && "דופק בין 101 ל-118" in it })
         assertTrue(out.any { "מהר מהתוכנית" in it && it.startsWith("5:") })
-        assertTrue(out.any { "גבוה מהתוכנית" in it })
+        assertTrue(out.any { "והדופק 127, גבוה" in it })
         assertTrue(out.any { "הקצב טוב" in it })
         assertTrue(out.any { "לאט מהתוכנית" in it })
         assertTrue(out.any { "השלמת את התוכנית" in it })

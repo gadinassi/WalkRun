@@ -92,7 +92,7 @@ class CoachFlowTest {
     private fun has(s: String) = runCatching { rule.onAllNodes(hasText(s, substring = true)).fetchSemanticsNodes().isNotEmpty() }.getOrDefault(false)
     private fun wait(s: String) = try { rule.waitUntil(20_000) { has(s) } } catch (e: Throwable) { runCatching { captureScreenRoboImage("shots/debug.png") }; throw AssertionError("no: $s", e) }
     /** Dialogs with a text field have a blinking cursor, so the time is moved by hand. */
-    private fun waitTicking(s: String) { rule.mainClock.autoAdvance = false; val end = System.currentTimeMillis() + 20_000; while (!has(s)) { if (System.currentTimeMillis() > end) { runCatching { captureScreenRoboImage("shots/debug.png") }; throw AssertionError("no: $s") }; tick(1) }; tick(10) }
+    private fun waitTicking(s: String) { rule.mainClock.autoAdvance = false; tick(20); val end = System.currentTimeMillis() + 20_000; while (!has(s)) { if (System.currentTimeMillis() > end) { runCatching { captureScreenRoboImage("shots/debug.png") }; throw AssertionError("no: $s") }; tick(10) }; tick(10) }
     private fun tick(n: Int = 15) = repeat(n) { rule.mainClock.advanceTimeBy(100); Thread.sleep(20) }
 
     @Test fun connectHe() {
@@ -126,7 +126,7 @@ class CoachFlowTest {
             waitTicking("שליחה ל-Gemini")
             rule.onNode(hasText("זה כל מה שיישלח", substring = true)).performScrollTo(); tick()
             captureScreenRoboImage("shots/coach_5send.png")
-            rule.onNodeWithText("שליחה ל-Gemini").performClick(); tick(5)
+            rule.onNodeWithText("שליחה ל-Gemini").performClick(); tick(12)
             captureScreenRoboImage("shots/coach_6wait.png")
             rule.mainClock.autoAdvance = true
             wait("ההערכה שלך"); rule.waitForIdle(); captureScreenRoboImage("shots/coach_7answer.png")
