@@ -106,6 +106,7 @@ fun RecordScreen(keepScreenOn: Boolean, onBack: () -> Unit) {
                     t("טיפוס (מ')", "Climb (m)") to s.elevationGainM.roundToInt().toString()
                 ) + listOfNotNull(s.cadence?.let { t("צעדים לדקה", "Steps/min") to it.toString() })
             )
+            s.targets?.let { TargetGauges(it, s.recentPaceSec, s.heartRate) }
             s.heartRate?.let { hr ->
                 Text(
                     "❤ $hr" + (if (s.hrZone > 0) t(" · אזור ${s.hrZone} ${com.example.walkrun.tracking.HrZones.NAMES[s.hrZone - 1]}", " · Zone ${s.hrZone} ${com.example.walkrun.tracking.HrZones.NAMES[s.hrZone - 1]}") else ""),

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -43,6 +44,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.walkrun.WalkRunApp
 import com.example.walkrun.data.AiWishes
 import com.example.walkrun.data.Forecast
+import com.example.walkrun.data.GeminiKey
 import com.example.walkrun.data.ReportSettings
 import com.example.walkrun.data.Split
 import com.example.walkrun.data.SplitUnit
@@ -66,23 +68,26 @@ fun AiCoachCard(app: WalkRunApp, workouts: List<WorkoutEntity>, onPlan: () -> Un
             Text(t("🤖 המלצות אימון מ-AI", "🤖 AI training tips"), fontWeight = FontWeight.Bold)
             Text(
                 t(
-                    "שולחים את הנתונים שלך לאפליקציית AI (ChatGPT, Gemini, Claude...) ומקבלים הערכה ותוכנית לשבוע הבא. " +
-                        "לפני השליחה רואים בדיוק מה נשלח. את התשובה מדביקים כאן, ומקבלים תזכורת בכל יום אימון.",
-                    "Send your data to an AI app (ChatGPT, Gemini, Claude...) and get an assessment and a plan for next week. " +
-                        "You see exactly what is sent before sending. Paste the answer here to get a reminder on each workout day."
+                    "הערכה של המצב שלך ותוכנית לשבוע הבא: ישירות מ-Gemini בתוך האפליקציה, או דרך כל אפליקציית AI (ChatGPT, Gemini, Claude...). " +
+                        "לפני השליחה רואים בדיוק מה נשלח. באימונים של התוכנית הקול מנחה לפי הקצב, הסבבים והדופק שבה.",
+                    "An assessment and a plan for next week: straight from Gemini inside the app, or through any AI app (ChatGPT, Gemini, Claude...). " +
+                        "You see exactly what is sent before sending. In the workouts of the plan, the voice guides you by its pace, rounds and heart rate."
                 ),
                 style = MaterialTheme.typography.bodySmall
             )
-            Button(onClick = { open = true }, modifier = Modifier.fillMaxWidth()) { Text(t("הכנת הנתונים ל-AI", "Prepare data for AI")) }
-            OutlinedButton(onClick = onPlan, modifier = Modifier.fillMaxWidth()) { Text(t("התוכנית שלי מה-AI", "My AI plan")) }
+            Button(onClick = onPlan, modifier = Modifier.fillMaxWidth()) { Text(t("המלצה והתוכנית שלי", "Advice and my plan")) }
+            OutlinedButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth()) { Text(t("שליחה לאפליקציית AI אחרת", "Send to another AI app")) }
         }
     }
     if (open) AiPromptDialog(app, workouts) { open = false }
 }
 
-/** The request for an assessment and a plan, with what was done of the last plan. */
+/**
+ * The request for an assessment and a plan, with what was done of the last plan.
+ * [gemini]: the key, when the request goes to Gemini from the app itself ([onAsk]). Null = through the share sheet.
+ */
 @Composable
-fun AiPromptDialog(app: WalkRunApp, workouts: List<WorkoutEntity>, onClose: () -> Unit) {
+fun AiPromptDialog(app: WalkRunApp, workouts: List<WorkoutEntity>, gemini: GeminiKey.Saved? = null, onAsk: (String, UserProfile) -> Unit = { _, _ -> }, onClose: () -> Unit) {
     val goals by app.settings.reports.collectAsStateWithLifecycle(initialValue = ReportSettings())
     val training by app.settings.training.collectAsStateWithLifecycle(initialValue = TrainingSettings())
     val lastPlan by app.settings.aiPlan.collectAsStateWithLifecycle(initialValue = null)
@@ -99,7 +104,7 @@ fun AiPromptDialog(app: WalkRunApp, workouts: List<WorkoutEntity>, onClose: () -
         forecastState = if (forecast != null) ForecastState.READY else ForecastState.NONE
     }
     AiCoachDialog(
-        app, onClose = onClose, forecast = forecastState,
+        app, onClose = onClose, forecast = forecastState, gemini = gemini, onAsk = onAsk, hasNote = wishes?.note?.isNotBlank() == true,
         text = { profile, options ->
             AiCoach.prompt(workouts, profile, goals, training, options, lastPlan = lastPlan, wishes = (wishes ?: AiWishes()).suiting(profile), weights = weights, forecast = forecast)
         }
@@ -132,18 +137,22 @@ private enum class ForecastState { LOADING, READY, NONE }
 @Composable
 private fun AiCoachDialog(
     app: WalkRunApp, text: (UserProfile, AiCoach.Options) -> String, onClose: () -> Unit,
-    forecast: ForecastState? = null, top: (@Composable () -> Unit)? = null
+    forecast: ForecastState? = null, gemini: GeminiKey.Saved? = null, onAsk: (String, UserProfile) -> Unit = { _, _ -> }, hasNote: Boolean = false,
+    top: (@Composable () -> Unit)? = null
 ) {
     val context = LocalContext.current
     val profile by app.settings.profile.collectAsStateWithLifecycle(initialValue = UserProfile())
-    var personal by rememberSaveable { mutableStateOf(true) }
-    var heart by rememberSaveable { mutableStateOf(true) }
+    // With a free key Google may read what is sent, so what is personal is left out until the user adds it.
+    val open = gemini == null || gemini.paid
+    var personal by rememberSaveable { mutableStateOf(open) }
+    var heart by rememberSaveable { mutableStateOf(open) }
+    var note by rememberSaveable { mutableStateOf(open) }
     var weather by rememberSaveable { mutableStateOf(true) }
-    val message = text(profile, AiCoach.Options(personal, heart, weather))
+    val message = text(profile, AiCoach.Options(personal, heart, weather, note, direct = gemini != null))
 
     AlertDialog(
         onDismissRequest = onClose,
-        title = { Text(t("מה יישלח ל-AI", "What will be sent to the AI")) },
+        title = { Text(if (gemini != null) t("מה יישלח ל-Gemini", "What will be sent to Gemini") else t("מה יישלח ל-AI", "What will be sent to the AI")) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (top != null) {
@@ -151,17 +160,18 @@ private fun AiCoachDialog(
                     HorizontalDivider(Modifier.padding(vertical = 6.dp))
                     Text(t("מה עוד לצרף", "What else to include"), fontWeight = FontWeight.Bold)
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = personal, onCheckedChange = { personal = it })
-                    Text(t("גיל, מין, גובה, משקל ו-BMI", "Age, sex, height, weight and BMI"))
+                if (gemini != null) Text(geminiUse(gemini.paid), style = MaterialTheme.typography.bodySmall)
+                Tick(personal, t("גיל, מין, גובה, משקל ו-BMI", "Age, sex, height, weight and BMI")) { personal = it }
+                Tick(heart, t("דופק", "Heart rate")) { heart = it }
+                if (gemini != null && hasNote) {
+                    Tick(note, t("ההערה שכתבת", "The note you wrote")) { note = it }
+                    if (!note) Text(t("בלי ההערה, התוכנית לא תתחשב במה שכתבת בה, למשל כאב או מגבלה.", "Without the note, the plan will not consider what you wrote in it, like a pain or a limit."),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = heart, onCheckedChange = { heart = it })
-                    Text(t("דופק", "Heart rate"))
-                }
-                if (forecast != null) Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = weather && forecast == ForecastState.READY, enabled = forecast == ForecastState.READY, onCheckedChange = { weather = it })
-                    Column {
+                if (forecast != null) Row(Modifier.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = weather && forecast == ForecastState.READY, enabled = forecast == ForecastState.READY, onCheckedChange = { weather = it },
+                        modifier = Modifier.size(20.dp))
+                    Column(Modifier.padding(start = 10.dp)) {
                         Text(t("תחזית מזג האוויר לשבוע", "Weather forecast for the week"))
                         val status = when (forecast) {
                             ForecastState.LOADING -> t("טוען…", "Loading…")
@@ -172,7 +182,8 @@ private fun AiCoachDialog(
                     }
                 }
                 Text(
-                    t("בלי שם, מייל או מיקום. השליחה נעשית ממך, באפליקציה שתבחר.", "No name, email or location. You do the sending, in the app you choose."),
+                    if (gemini != null) t("בלי שם, מייל או מיקום. זה כל מה שיישלח:", "No name, email or location. This is all that will be sent:")
+                    else t("בלי שם, מייל או מיקום. השליחה נעשית ממך, באפליקציה שתבחר.", "No name, email or location. You do the sending, in the app you choose."),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.outline
                 )
@@ -190,11 +201,12 @@ private fun AiCoachDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { AiCoach.share(context, message); onClose() }) { Text(t("שליחה לאפליקציית AI", "Send to an AI app")) }
+            if (gemini != null) TextButton(onClick = { onAsk(message, profile); onClose() }) { Text(t("שליחה ל-Gemini", "Send to Gemini")) }
+            else TextButton(onClick = { AiCoach.share(context, message); onClose() }) { Text(t("שליחה לאפליקציית AI", "Send to an AI app")) }
         },
         dismissButton = {
             Row {
-                TextButton(onClick = { copy(context, message) }) { Text(t("העתקה", "Copy")) }
+                if (gemini == null) TextButton(onClick = { copy(context, message) }) { Text(t("העתקה", "Copy")) }
                 TextButton(onClick = onClose) { Text(t("ביטול", "Cancel")) }
             }
         }

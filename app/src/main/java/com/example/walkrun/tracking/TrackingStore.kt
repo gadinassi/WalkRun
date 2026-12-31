@@ -42,7 +42,11 @@ data class TrackingSnapshot(
     /** Steps per minute now, from the step sensor. Null = no sensor. */
     val cadence: Int? = null,
     /** The interval phase now is the effort (run / fast part), for the label color. */
-    val intervalWork: Boolean = false
+    val intervalWork: Boolean = false,
+    /** What the plan asks for right now. Null = not a workout of the AI plan, or nothing to follow. */
+    val targets: LiveTargets? = null,
+    /** Pace over the last half minute (seconds per km), for the comparison with [targets]. */
+    val recentPaceSec: Double? = null
 )
 
 /** Shared state between TrackingService and the UI. */

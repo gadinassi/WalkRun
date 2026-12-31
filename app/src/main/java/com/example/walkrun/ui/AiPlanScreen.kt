@@ -10,7 +10,10 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -55,23 +58,34 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.example.walkrun.WalkRunApp
+import com.example.walkrun.data.AiAdvice
 import com.example.walkrun.data.AiDay
 import com.example.walkrun.data.AiPlan
+import com.example.walkrun.data.AiTuning
 import com.example.walkrun.data.AiWishes
+import com.example.walkrun.data.AnnounceSettings
 import com.example.walkrun.data.Forecast
+import com.example.walkrun.data.GeminiKey
 import com.example.walkrun.data.Outdoor
 import com.example.walkrun.data.PlanReminder
+import com.example.walkrun.data.TrainingSettings
+import com.example.walkrun.data.UserProfile
 import com.example.walkrun.data.WorkoutEntity
 import com.example.walkrun.data.WorkoutType
 import com.example.walkrun.data.YearReview
+import com.example.walkrun.report.GeminiCoach
 import com.example.walkrun.report.PlanReminders
 import com.example.walkrun.report.PlanWeather
+import com.example.walkrun.tracking.HrZones
 import com.example.walkrun.tracking.TrackingStatus
 import com.example.walkrun.tracking.TrackingStore
 import com.example.walkrun.util.Format
 import com.example.walkrun.util.TimeText
 import com.example.walkrun.util.t
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.util.Locale
 
@@ -92,14 +106,28 @@ fun AiPlanScreen(app: WalkRunApp, sharedText: String?, onSharedTextUsed: () -> U
     val start = rememberWorkoutStarter(onRecording)
     // The plan that was read and is not approved yet (AiPlan.encode).
     var draftText by rememberSaveable { mutableStateOf<String?>(null) }
+    // The words that came with it (AiAdvice.encode). Null for a plan that was pasted.
+    var draftAdvice by rememberSaveable { mutableStateOf<String?>(null) }
+    var tune by rememberSaveable { mutableStateOf(true) }
     var problem by rememberSaveable { mutableStateOf<String?>(null) }
     var asking by rememberSaveable { mutableStateOf(false) }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
+    var askingGemini by rememberSaveable { mutableStateOf(false) }
+    var settingKey by rememberSaveable { mutableStateOf(false) }
+    val profile by app.settings.profile.collectAsStateWithLifecycle(initialValue = UserProfile())
+    val advice by app.settings.aiAdvice.collectAsStateWithLifecycle(initialValue = null)
+    val guide by app.settings.aiGuide.collectAsStateWithLifecycle(initialValue = true)
+    val training by app.settings.training.collectAsStateWithLifecycle(initialValue = TrainingSettings())
+    val announce by app.settings.announce.collectAsStateWithLifecycle(initialValue = AnnounceSettings())
+    val gemini by GeminiCoach.state.collectAsStateWithLifecycle()
+    var key by remember { mutableStateOf<GeminiKey.Saved?>(null) }
+    LaunchedEffect(Unit) { key = withContext(Dispatchers.IO) { GeminiKey.load(context) } }
+    val scroll = rememberScrollState()
     val today = LocalDate.now()
 
     fun read(text: String) {
-        when (val r = AiPlan.parse(text, LocalDate.now())) {
-            is AiPlan.Companion.Parsed.Found -> { draftText = r.plan.encode(); problem = null }
+        when (val r = AiPlan.parse(text, LocalDate.now(), HrZones.maxHr(profile.age))) {
+            is AiPlan.Companion.Parsed.Found -> { draftText = r.plan.encode(); draftAdvice = null; tune = true; problem = null }
             AiPlan.Companion.Parsed.Past -> problem = t("התאריכים בתוכנית הזו כבר עברו. בקש מה-AI תוכנית חדשה.", "The dates of this plan have passed. Ask the AI for a new plan.")
             AiPlan.Companion.Parsed.Nothing -> problem = t(
                 "לא נמצאה תוכנית בטקסט. העתק את הבלוק הנפרד בסוף התשובה של ה-AI, עם השורות שמתחילות בתאריך, ונסה שוב.",
@@ -109,6 +137,15 @@ fun AiPlanScreen(app: WalkRunApp, sharedText: String?, onSharedTextUsed: () -> U
     }
     LaunchedEffect(sharedText) {
         if (sharedText != null) { read(sharedText); onSharedTextUsed() }
+    }
+
+    // The answer of Gemini waits for the approval, like a plan that was pasted.
+    LaunchedEffect(gemini) {
+        when (val g = gemini) {
+            is GeminiCoach.State.Ready -> { draftText = g.answer.plan.encode(); draftAdvice = g.answer.advice?.encode(); tune = true; problem = null; scroll.scrollTo(0); GeminiCoach.clear() }
+            is GeminiCoach.State.Failed -> { problem = g.problem.text; GeminiCoach.clear() }
+            else -> Unit
+        }
     }
 
     var forecast by remember { mutableStateOf<Forecast?>(null) }
@@ -131,16 +168,30 @@ fun AiPlanScreen(app: WalkRunApp, sharedText: String?, onSharedTextUsed: () -> U
         })
     }) { padding ->
         Column(
-            Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
+            Modifier.fillMaxSize().padding(padding).verticalScroll(scroll).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             val draft = draftText?.let { AiPlan.decode(it) }
             val saved = plan
             if (draft != null) {
+                val tuning = AiTuning.of(draft)
                 PlanDraft(
                     draft, workouts, reminder, wishes, forecast, onChange = { draftText = it.encode() }, onReminder = ::setReminder,
+                    advice = AiAdvice.decode(draftAdvice), changes = tuning.changes(training, announce), tune = tune, onTune = { tune = it },
+                    guide = guide, onGuide = { scope.launch { app.settings.setAiGuide(it) } },
                     onApprove = {
-                        scope.launch { app.settings.setAiPlan(draft); PlanReminders.schedule(app) }
+                        val words = AiAdvice.decode(draftAdvice)
+                        val withSettings = tune
+                        scope.launch {
+                            app.settings.setAiPlan(draft)
+                            app.settings.setAiAdvice(words)
+                            if (withSettings) {
+                                app.settings.saveTraining(tuning.apply(app.settings.training.first()))
+                                app.settings.saveAnnounce(tuning.apply(app.settings.announce.first()))
+                            }
+                            PlanReminders.schedule(app)
+                            scroll.scrollTo(0)
+                        }
                         if (reminder.on && !allowed && Build.VERSION.SDK_INT >= 33) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
                         draftText = null
                     },
@@ -155,6 +206,7 @@ fun AiPlanScreen(app: WalkRunApp, sharedText: String?, onSharedTextUsed: () -> U
             }
             if (saved != null) {
                 PlanToday(saved, workouts, today, idle = tracking.status == TrackingStatus.IDLE) { d -> start(d.type ?: WorkoutType.WALK, null, d.key) }
+                WeekChart(saved, forecast, today) { saved.done(it, workouts)?.complete == true }
                 WeatherAdvice(saved, forecast, wishes.days, today, isDone = { saved.done(it, workouts)?.complete == true }) { changed ->
                     scope.launch { app.settings.setAiPlan(changed); PlanReminders.schedule(app) }
                 }
@@ -164,8 +216,18 @@ fun AiPlanScreen(app: WalkRunApp, sharedText: String?, onSharedTextUsed: () -> U
                         ForecastCredit(saved, forecast)
                     }
                 }
+                advice?.let { a ->
+                    var open by rememberSaveable { mutableStateOf(false) }
+                    TextButton(onClick = { open = !open }) { Text(if (open) t("הסתרת ההערכה של Gemini", "Hide the assessment of Gemini") else t("הצגת ההערכה של Gemini", "Show the assessment of Gemini")) }
+                    if (open) AdviceCard(a)
+                }
+                GuideCard(guide) { scope.launch { app.settings.setAiGuide(it) } }
                 ReminderCard(reminder, allowed, ::setReminder)
             }
+            GeminiCard(
+                connected = key != null, adult = profile.age >= GEMINI_MIN_AGE, state = gemini,
+                onAsk = { askingGemini = true }, onSetup = { settingKey = true }, onCancel = { GeminiCoach.clear() }
+            )
             HowTo(hasPlan = saved != null, onAsk = { asking = true }, onPaste = {
                 val text = clipboardText(context)
                 if (text.isNullOrBlank()) problem = t("אין טקסט מועתק. העתק קודם את התוכנית מהתשובה של ה-AI.", "Nothing was copied. Copy the plan from the AI's answer first.")
@@ -176,6 +238,13 @@ fun AiPlanScreen(app: WalkRunApp, sharedText: String?, onSharedTextUsed: () -> U
     }
 
     if (asking) AiPromptDialog(app, workouts) { asking = false }
+    if (settingKey) GeminiKeyDialog(key, onChange = { key = it }, onClose = { settingKey = false })
+    key?.takeIf { askingGemini }?.let { k ->
+        AiPromptDialog(app, workouts, gemini = k, onAsk = { text, p ->
+            problem = null
+            GeminiCoach.ask(k.key, text, HrZones.maxHr(p.age))
+        }) { askingGemini = false }
+    }
     if (confirmDelete) AlertDialog(
         onDismissRequest = { confirmDelete = false },
         title = { Text(t("למחוק את התוכנית?", "Delete the plan?")) },
@@ -183,7 +252,7 @@ fun AiPlanScreen(app: WalkRunApp, sharedText: String?, onSharedTextUsed: () -> U
         confirmButton = {
             TextButton(onClick = {
                 confirmDelete = false
-                scope.launch { app.settings.setAiPlan(null); PlanReminders.schedule(app) }
+                scope.launch { app.settings.setAiPlan(null); app.settings.setAiAdvice(null); PlanReminders.schedule(app) }
             }) { Text(t("מחיקה", "Delete")) }
         },
         dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(t("ביטול", "Cancel")) } }
@@ -214,7 +283,7 @@ internal fun HowTo(hasPlan: Boolean, onAsk: () -> Unit, onPaste: () -> Unit) {
     val onLavender = ButtonDefaults.buttonColors(containerColor = Color(0xFF4527A0), contentColor = Color.White)
     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color(0xFFEDE7F6), contentColor = Color(0xFF2A1B4D))) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(if (hasPlan) t("תוכנית חדשה", "A new plan") else t("איך מקבלים תוכנית", "How to get a plan"), fontWeight = FontWeight.Bold)
+            Text(if (hasPlan) t("תוכנית חדשה מאפליקציית AI אחרת", "A new plan from another AI app") else t("או דרך אפליקציית AI אחרת", "Or through another AI app"), fontWeight = FontWeight.Bold)
             Text(t("1. בוחרים מטרות וימים מועדפים, ושולחים את הנתונים לאפליקציית AI, כמו ChatGPT, Gemini או Claude.", "1. Choose your goals and preferred days, and send your data to an AI app, like ChatGPT, Gemini or Claude."))
             Button(onClick = onAsk, modifier = Modifier.fillMaxWidth(), colors = onLavender) { Text(t("הכנת הנתונים ל-AI", "Prepare data for AI")) }
             Text(t("2. התוכנית מופיעה בסוף התשובה בבלוק נפרד. לוחצים שם על \"העתקה\" וחוזרים לכאן. אפשר גם לשתף את כל התשובה אל AI Walking.", "2. The plan is in a separate block at the end of the answer. Tap \"Copy\" there and come back here. You can also share the whole answer to AI Walking."))
@@ -267,10 +336,16 @@ internal fun WeatherAdvice(
 @Composable
 internal fun PlanDraft(
     plan: AiPlan, workouts: List<WorkoutEntity>, reminder: PlanReminder, wishes: AiWishes, forecast: Forecast?, onChange: (AiPlan) -> Unit,
-    onReminder: (PlanReminder) -> Unit, onApprove: () -> Unit, onCancel: () -> Unit
+    onReminder: (PlanReminder) -> Unit, advice: AiAdvice?, changes: List<AiTuning.Change>, tune: Boolean, onTune: (Boolean) -> Unit,
+    guide: Boolean, onGuide: (Boolean) -> Unit, onApprove: () -> Unit, onCancel: () -> Unit
 ) {
     var editing by remember { mutableStateOf<AiDay?>(null) }
-    Text(t("זו התוכנית שנמצאה", "This is the plan that was found"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+    advice?.let {
+        Text(t("ההערכה שלך", "Your assessment"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        AdviceCard(it)
+    }
+    Text(if (advice != null) t("התוכנית לשבוע", "The plan for the week") else t("זו התוכנית שנמצאה", "This is the plan that was found"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+    WeekChart(plan, forecast, LocalDate.now())
     Text(t("AI יכול לטעות. בדוק שהתוכנית מתאימה לך, ולחץ על יום כדי לתקן אותו.", "AI can make mistakes. Check that the plan suits you, and tap a day to change it."))
     plan.againstUsual(workouts, LocalDate.now())?.takeIf { it > AiPlan.MUCH_MORE }?.let {
         Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
@@ -292,6 +367,8 @@ internal fun PlanDraft(
             ForecastCredit(plan, forecast)
         }
     }
+    GuideCard(guide, onGuide)
+    TuningCard(changes, tune, onTune)
     ReminderCard(reminder, allowed = true, onReminder)
     Button(onClick = onApprove, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text(t("אישור התוכנית", "Approve the plan")) }
     OutlinedButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) { Text(t("ביטול", "Cancel")) }
@@ -311,6 +388,8 @@ internal fun DayRow(d: AiDay, end: String, weather: String? = null, onClick: (()
             Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
                 Text(dayName(d.date), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(d.summary, fontWeight = if (d.rest) FontWeight.Normal else FontWeight.Bold)
+                d.rounds?.let { RoundsStrip(it) }
+                if (d.guide.isNotEmpty()) Text(d.guide, style = MaterialTheme.typography.bodyMedium)
                 if (d.note.isNotEmpty()) Text(d.note, style = MaterialTheme.typography.bodySmall)
                 weather?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
@@ -333,7 +412,9 @@ internal fun PlanToday(plan: AiPlan, workouts: List<WorkoutEntity>, today: Local
                     Text(if (done?.complete == true) t("היום · ✓ בוצע", "Today · ✓ Done") else t("היום", "Today"), style = MaterialTheme.typography.labelLarge)
                     Text(d.summary, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     if (d.note.isNotEmpty()) Text(d.note, style = MaterialTheme.typography.bodyMedium)
-                    if (d.rounds != null) Text(t("עם 5 דקות חימום ו-5 דקות שחרור. ההודעות הקוליות מנחות.", "With a 5-minute warm-up and cool-down. The voice guides you."), style = MaterialTheme.typography.bodySmall)
+                    if (d.guide.isNotEmpty()) Text(d.guide, style = MaterialTheme.typography.bodyMedium)
+                    d.rounds?.let { Text(t("עם ${it.warmupMin} דקות חימום ו-${it.cooldownMin} דקות שחרור. ההודעות הקוליות מנחות.",
+                        "With a ${it.warmupMin}-minute warm-up and a ${it.cooldownMin}-minute cool-down. The voice guides you."), style = MaterialTheme.typography.bodySmall) }
                 } else {
                     val next = plan.days.firstOrNull { it.date > today && !it.rest }
                     Text(
@@ -397,22 +478,44 @@ internal fun clock(minuteOfDay: Int): String = String.format(Locale.US, "%d:%02d
 private enum class Goal { KM, MINUTES, ROUNDS }
 
 /** Change one day before the plan is approved. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun EditDay(d: AiDay, onClose: () -> Unit, onSave: (AiDay) -> Unit) {
     var type by remember { mutableStateOf(d.type) }
     var goal by remember { mutableStateOf(if (d.rounds != null) Goal.ROUNDS else if (d.km == null && d.minutes != null) Goal.MINUTES else Goal.KM) }
     var km by remember { mutableStateOf(d.km?.let { String.format(Locale.US, "%.1f", it).removeSuffix(".0") } ?: "") }
     var minutes by remember { mutableStateOf(d.minutes?.toString() ?: "") }
-    var pace by remember { mutableStateOf(d.paceSec?.let { TimeText.mmss(it) } ?: "") }
+    var repeats by remember { mutableStateOf((d.rounds?.repeats ?: 6).toString()) }
+    var work by remember { mutableStateOf(TimeText.mmss(d.rounds?.workSec ?: 60)) }
+    var easy by remember { mutableStateOf(TimeText.mmss(d.rounds?.restSec ?: 120)) }
+    var fast by remember { mutableStateOf(d.paceSec?.let { TimeText.mmss(it) } ?: "") }
+    var slow by remember { mutableStateOf(d.slowSec?.let { TimeText.mmss(it) } ?: "") }
+    var low by remember { mutableStateOf(d.pulse?.min?.toString() ?: "") }
+    var high by remember { mutableStateOf(d.pulse?.max?.toString() ?: "") }
+    var voice by remember { mutableStateOf(d.voice) }
 
     val kmValue = km.replace(',', '.').toDoubleOrNull()?.takeIf { it in 0.3..60.0 }
     val minutesValue = minutes.toIntOrNull()?.takeIf { it in 5..400 }
-    val paceValue = TimeText.parse(pace)?.takeIf { it in 150..1500 }
-    val valid = type == null || ((pace.isBlank() || paceValue != null) && when (goal) {
+    val repeatsValue = repeats.toIntOrNull()?.takeIf { it in 1..40 }
+    val workValue = TimeText.parse(work)?.takeIf { it in 10..3600 }
+    val easyValue = TimeText.parse(easy)?.takeIf { it in 10..1800 }
+    val fastValue = TimeText.parse(fast)?.takeIf { it in 150..1500 }
+    val slowValue = TimeText.parse(slow)?.takeIf { it in 150..1500 && it > (fastValue ?: 0) }
+    val lowValue = low.toIntOrNull()?.takeIf { it in 60..205 }
+    val highValue = high.toIntOrNull()?.takeIf { it in 65..210 && it >= (lowValue ?: 0) + 5 }
+    val paceOk = (fast.isBlank() && slow.isBlank()) || (fastValue != null && (slow.isBlank() || slowValue != null))
+    val pulseOk = (low.isBlank() && high.isBlank()) || (lowValue != null && highValue != null)
+    val valid = type == null || (paceOk && pulseOk && when (goal) {
         Goal.KM -> kmValue != null
         Goal.MINUTES -> minutesValue != null
-        Goal.ROUNDS -> true
+        Goal.ROUNDS -> repeatsValue != null && workValue != null && easyValue != null
     })
+
+    @Composable
+    fun RowScope.Field(value: String, label: String, error: Boolean, number: Boolean = false, set: (String) -> Unit) = OutlinedTextField(
+        value, { set(it.take(5)) }, Modifier.weight(1f), label = { Text(label, maxLines = 1) }, singleLine = true, isError = error,
+        keyboardOptions = if (number) KeyboardOptions(keyboardType = KeyboardType.Number) else KeyboardOptions.Default
+    )
 
     AlertDialog(
         onDismissRequest = onClose,
@@ -420,25 +523,44 @@ private fun EditDay(d: AiDay, onClose: () -> Unit, onSave: (AiDay) -> Unit) {
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilterChip(type == WorkoutType.WALK, { type = WorkoutType.WALK }, { Text(WorkoutType.WALK.label) })
-                    FilterChip(type == WorkoutType.RUN, { type = WorkoutType.RUN }, { Text(WorkoutType.RUN.label) })
-                    FilterChip(type == null, { type = null }, { Text(t("מנוחה", "Rest")) })
+                    FilterChip(type == WorkoutType.WALK, { type = WorkoutType.WALK }, { Text(WorkoutType.WALK.label) }, colors = strongChips())
+                    FilterChip(type == WorkoutType.RUN, { type = WorkoutType.RUN }, { Text(WorkoutType.RUN.label) }, colors = strongChips())
+                    FilterChip(type == null, { type = null }, { Text(t("מנוחה", "Rest")) }, colors = strongChips())
                 }
                 if (type != null) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        FilterChip(goal == Goal.KM, { goal = Goal.KM }, { Text(t("ק\"מ", "km")) })
-                        FilterChip(goal == Goal.MINUTES, { goal = Goal.MINUTES }, { Text(t("דקות", "minutes")) })
-                        if (d.rounds != null) FilterChip(goal == Goal.ROUNDS, { goal = Goal.ROUNDS }, { Text(t("סבבים", "rounds")) })
+                        FilterChip(goal == Goal.KM, { goal = Goal.KM }, { Text(t("ק\"מ", "km")) }, colors = strongChips())
+                        FilterChip(goal == Goal.MINUTES, { goal = Goal.MINUTES }, { Text(t("דקות", "minutes")) }, colors = strongChips())
+                        FilterChip(goal == Goal.ROUNDS, { goal = Goal.ROUNDS }, { Text(t("סבבים", "rounds")) }, colors = strongChips())
                     }
                     when (goal) {
                         Goal.KM -> OutlinedTextField(km, { km = it.take(5) }, label = { Text(t("מרחק בק\"מ", "Distance in km")) }, singleLine = true,
                             isError = kmValue == null, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
                         Goal.MINUTES -> OutlinedTextField(minutes, { minutes = it.take(3) }, label = { Text(t("זמן בדקות", "Time in minutes")) }, singleLine = true,
                             isError = minutesValue == null, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
-                        Goal.ROUNDS -> Text(d.amount, fontWeight = FontWeight.Bold)
+                        Goal.ROUNDS -> Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Field(repeats, t("סבבים", "Rounds"), repeatsValue == null, number = true) { repeats = it }
+                            Field(work, t("מהר", "Fast"), workValue == null) { work = it }
+                            Field(easy, t("קל", "Easy"), easyValue == null) { easy = it }
+                        }
                     }
-                    OutlinedTextField(pace, { pace = it.take(5) }, label = { Text(t("קצב לק\"מ, למשל 9:30 (רשות)", "Pace per km, like 9:30 (optional)")) }, singleLine = true,
-                        isError = pace.isNotBlank() && paceValue == null)
+                    Text(t("קצב לק\"מ, למשל 9:30 (רשות)", "Pace per km, like 9:30 (optional)"), style = MaterialTheme.typography.bodySmall)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Field(fast, t("קצב מהיר", "Fast pace"), !paceOk && fastValue == null) { fast = it }
+                        Field(slow, t("קצב איטי", "Slow pace"), slow.isNotBlank() && slowValue == null) { slow = it }
+                    }
+                    Text(t("טווח דופק (רשות)", "Heart rate range (optional)"), style = MaterialTheme.typography.bodySmall)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Field(low, t("מ-", "From"), !pulseOk && lowValue == null, number = true) { low = it }
+                        Field(high, t("עד", "To"), !pulseOk && highValue == null, number = true) { high = it }
+                    }
+                    Text(t("דיווח בקול", "Voice report"), style = MaterialTheme.typography.bodySmall)
+                    val usual = listOf(null, AiDay.Voice(km = 0.5), AiDay.Voice(km = 1.0), AiDay.Voice(minutes = 5), AiDay.Voice(minutes = 10))
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        (if (d.voice in usual) usual else usual + d.voice).forEach { v ->
+                            FilterChip(voice == v, { voice = v }, { Text(v?.label ?: t("לפי ההגדרות", "As in the settings")) }, colors = strongChips())
+                        }
+                    }
                 }
             }
         },
@@ -448,7 +570,9 @@ private fun EditDay(d: AiDay, onClose: () -> Unit, onSave: (AiDay) -> Unit) {
                     if (type == null) AiDay(d.date, null) else d.copy(
                         type = type,
                         km = kmValue.takeIf { goal == Goal.KM }, minutes = minutesValue.takeIf { goal == Goal.MINUTES },
-                        rounds = d.rounds.takeIf { goal == Goal.ROUNDS }, paceSec = paceValue
+                        rounds = if (goal != Goal.ROUNDS) null else (d.rounds ?: AiDay.Rounds(1, 60, 60)).copy(repeats = repeatsValue!!, workSec = workValue!!, restSec = easyValue!!),
+                        paceSec = fastValue, slowSec = slowValue.takeIf { fastValue != null },
+                        pulse = if (lowValue != null && highValue != null) AiDay.Pulse(lowValue, highValue) else null, voice = voice
                     )
                 )
             }) { Text(t("שמירה", "Save")) }

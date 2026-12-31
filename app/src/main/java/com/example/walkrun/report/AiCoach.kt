@@ -30,11 +30,14 @@ import kotlin.math.roundToInt
 
 /**
  * "Ask an AI coach": one text with the user's relevant data and a request for advice, shared to an AI app
- * (ChatGPT, Gemini, Claude...) through the share sheet. Nothing is sent by the app itself: the user picks the
- * app and sends. The user chooses whether personal details and heart rate are included.
+ * (ChatGPT, Gemini, Claude...) through the share sheet, where the user picks the app and sends. With the user's own
+ * Gemini key, the app can also send it by itself ([GeminiCoach]). The user chooses what is included, and sees all of it first.
  */
 object AiCoach {
-    data class Options(val personal: Boolean = true, val heartRate: Boolean = true, val weather: Boolean = true)
+    /** [direct]: the answer comes back to the app by itself, so the plan is asked for in fields and not in a block to copy. */
+    data class Options(
+        val personal: Boolean = true, val heartRate: Boolean = true, val weather: Boolean = true, val note: Boolean = true, val direct: Boolean = false
+    )
 
     private val day = DateTimeFormatter.ofPattern("dd/MM")
 
@@ -55,11 +58,13 @@ object AiCoach {
         val sorted = workouts.sortedByDescending { it.startTime }
         appendLine(t("אתה מאמן הליכה וריצה. הנה הנתונים שלי מאפליקציית AI Walking.",
             "You are a walking and running coach. Here is my data from the AI Walking app."))
-        appendLine(t("תן לי בעברית, בקצרה ובנקודות: 1) הערכה של המצב שלי, 2) מה טוב ומה כדאי לשפר, " +
+        if (options.direct) appendLine(t("כתוב לי בעברית, בקצרה: הערכה של המצב שלי, מה טוב ומה כדאי לשפר, תוכנית ל-7 הימים הבאים, ודגשים לבריאות ולמניעת פציעות.",
+            "Write in English, briefly: an assessment of where I stand, what is good and what to improve, a plan for the next 7 days, and tips for health and injury prevention."))
+        else appendLine(t("תן לי בעברית, בקצרה ובנקודות: 1) הערכה של המצב שלי, 2) מה טוב ומה כדאי לשפר, " +
             "3) תוכנית ל-7 הימים הבאים (ימים, סוג אימון, מרחק או זמן, קצב), 4) דגשים לבריאות ולמניעת פציעות.",
             "Answer in English, briefly and in bullet points: 1) an assessment of where I stand, 2) what is good and what to improve, " +
             "3) a plan for the next 7 days (days, workout type, distance or time, pace), 4) tips for health and injury prevention."))
-        appendWishes(wishes, withDays = true)
+        appendWishes(if (options.note) wishes else wishes.copy(note = ""), withDays = true)
         appendLine()
 
         if (options.personal) {
@@ -161,7 +166,7 @@ object AiCoach {
             appendLine()
         }
         val workoutToday = workouts.any { Instant.ofEpochMilli(it.startTime).atZone(zone).toLocalDate() == today }
-        append(AiPlan.request(AiPlan.firstDay(local, workoutToday), wishes.days, forecast.takeIf { options.weather }))
+        append(AiPlan.request(AiPlan.firstDay(local, workoutToday), wishes.days, forecast.takeIf { options.weather }, block = !options.direct))
     }
 
     /** The goals come right after the request, because everything else is read in their light. Nothing when none were chosen. */

@@ -109,6 +109,55 @@ class AiPlanTest {
     }
 
     @Test
+    fun readsWhatTheVoiceNeeds() {
+        val p = (AiPlan.parse("""
+            2026-12-31 | WALK | 5 km | 9:00-10:00 | 110-130 | 1 km | בוקר, בקצב שיחה
+            2027-01-02 | RUN | 7+6x1:00/2:00+4 | 6:30/11:00 | Z3-Z4 | 5 min | -
+            2027-01-03 | WALK | 40 min | 10:30 | - | - | הליכה קלה
+            2027-01-04 | WALK | 30 min | 11:00–10:00 | אזור 2 | כל 0.5 ק"מ |
+        """.trimIndent(), today, maxHr = 170) as Parsed.Found).plan
+        val (walk, rounds, plain, table) = p.days
+        assertEquals(540 to 600, walk.paceSec to walk.slowSec)
+        assertEquals(AiDay.Pulse(110, 130), walk.pulse)
+        assertEquals(AiDay.Voice(km = 1.0), walk.voice)
+        assertEquals("בוקר, בקצב שיחה", walk.note)
+        assertEquals("הליכה · 5 ק\"מ · קצב 9:00-10:00", walk.summary)
+        assertEquals("דופק 110-130 · דיווח כל ק\"מ", walk.guide)
+        assertEquals(AiDay.Rounds(6, 60, 120, 7, 4), rounds.rounds)
+        assertEquals("6 × ריצה 1:00 / הליכה 2:00 · מהר 6:30, קל 11:00", rounds.summary)
+        // Zones 3 and 4 of a maximum of 170: 70% to 90%.
+        assertEquals(AiDay.Pulse(119, 153), rounds.pulse)
+        assertEquals(AiDay.Voice(minutes = 5), rounds.voice)
+        assertEquals("", rounds.note)
+        assertEquals(listOf(7 * 60_000L, 4 * 60_000L), rounds.intervals()!!.let { listOf(it.warmupMs, it.cooldownMs) })
+        assertEquals(27, rounds.estimatedMinutes)
+        assertNull(plain.pulse)
+        assertNull(plain.voice)
+        assertEquals("הליכה קלה", plain.note)
+        assertEquals(600 to 660, table.paceSec to table.slowSec)
+        assertEquals(AiDay.Pulse(102, 119), table.pulse)
+        assertEquals("דיווח כל 0.5 ק\"מ", table.voice!!.let { "דיווח ${it.label}" })
+        // The same after it is saved, and as a workout that starts.
+        assertEquals(p, AiPlan.decode(p.encode()))
+        p.days.forEach { assertEquals(it, AiDay.byKey(it.key)) }
+        // Without the age there is no heart rate for a zone, and it does not turn into a note.
+        val noAge = found("2027-01-02 | RUN | 30 min | 6:30 | Z2 | 1 km | קל").days[0]
+        assertNull(noAge.pulse)
+        assertEquals("קל", noAge.note)
+        assertEquals(AiDay.Voice(km = 1.0), noAge.voice)
+    }
+
+    @Test
+    fun aPlanOfTheLastVersionIsStillRead() {
+        val d = AiPlan.decode("2026-12-31 | WALK | 5 km | 9:30 | הליכה קלה, דופק עד 125\n2027-01-02 | RUN | 6x1:00/2:00 | - | 5 סבבים מספיקים")!!.days
+        assertEquals("הליכה קלה, דופק עד 125", d[0].note)
+        assertEquals("5 סבבים מספיקים", d[1].note)
+        assertEquals(570, d[0].paceSec)
+        assertNull(d[0].slowSec)
+        assertEquals(AiDay.Rounds(6, 60, 120, 5, 5), d[1].rounds)
+    }
+
+    @Test
     fun remindersComeOnWorkoutDaysAndWhenThePlanEnds() {
         val p = found(answer)
         val eight = 8 * 60
@@ -176,7 +225,7 @@ class AiPlanTest {
         assertTrue(request.contains("רק בימים שמסומנים"))
         assertEquals(Parsed.Nothing, AiPlan.parse(request, today))
         // Without preferred days, the request is as it was.
-        assertFalse(AiPlan.request(LocalDate.parse("2026-12-31")).contains("יום אימון"))
+        assertFalse(AiPlan.request(LocalDate.parse("2026-12-31")).contains("(חמישי, יום אימון)"))
     }
 
     @Test
