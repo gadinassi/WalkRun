@@ -101,9 +101,14 @@ class CoachFlowTest {
     @Test(timeout = 240_000) @Config(qualifiers = "iw-rIL-w392dp-h1500dp-xhdpi") fun connectHe() {
         prepare(Lang.HE)
         ActivityScenario.launch<MainActivity>(Intent(app, MainActivity::class.java).putExtra(MainActivity.EXTRA_AI_PLAN, true)).use {
-            wait("חיבור ל-Gemini"); rule.waitForIdle(); step("coach_1start")
+            wait("הזנת מפתח וחיבור"); rule.waitForIdle(); step("coach_1start")
+            // The link opens the page of Google where a key is made.
+            rule.onNodeWithText("אין לך מפתח? קבלת מפתח מ-Google ↗").performClick()
+            var next = org.robolectric.Shadows.shadowOf(app).nextStartedActivity
+            while (next != null && next.action != Intent.ACTION_VIEW) next = org.robolectric.Shadows.shadowOf(app).nextStartedActivity
+            assertEquals("https://aistudio.google.com/apikey", next!!.dataString)
             rule.mainClock.autoAdvance = false
-            fun open() { rule.onNodeWithText("חיבור ל-Gemini").performClick(); tick(20) }
+            fun open() { rule.onNodeWithText("הזנת מפתח וחיבור").performClick(); tick(20) }
             open(); step("coach_2key")
             rule.onNode(hasSetTextAction()).performTextInput("a-wrong-key-that-is-long-enough"); tick()
             rule.onNode(hasText("אני בן 18", substring = true)).performClick(); tick()
@@ -115,6 +120,7 @@ class CoachFlowTest {
             rule.onNode(hasSetTextAction()).performTextInput(key); tick()
             rule.onNode(hasText("אני בן 18", substring = true)).performClick(); tick()
             rule.onNodeWithText("בדיקה ושמירה").performClick(); tick(40); step("coach_4ready")
+            assertFalse(has("אין לך מפתח?"))
             assertEquals(GeminiKey.Saved(key, false), GeminiKey.load(app))
             assertFalse(File(app.noBackupFilesDir, "gemini.key").readText().contains(key))
             // The key is nowhere in the settings, which are in the backup.
