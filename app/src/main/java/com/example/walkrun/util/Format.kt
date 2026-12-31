@@ -49,7 +49,8 @@ object Format {
 
     /** Under 1 km in meters (rounded to 10 m), else km with one decimal. */
     fun distanceSpeech(meters: Double): String =
-        if (meters < 1000) t("${((meters / 10).roundToInt() * 10).coerceAtLeast(10)} מטר", "${((meters / 10).roundToInt() * 10).coerceAtLeast(10)} meters")
+        // From 995 m it is "1.0 km", and not "1000 meters".
+        if (meters < 995) t("${((meters / 10).roundToInt() * 10).coerceAtLeast(10)} מטר", "${((meters / 10).roundToInt() * 10).coerceAtLeast(10)} meters")
         else t("${kmSpeech(meters)} קילומטר", "${kmSpeech(meters)} kilometers")
 
     fun paceSpeech(secPerKm: Double): String {

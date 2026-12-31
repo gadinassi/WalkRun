@@ -36,6 +36,7 @@ class HalfwayTest {
     fun whatIsLeft() {
         assertEquals("עברת את מחצית הדרך. נשארו עוד 2.5 קילומטר.", Halfway.distance(2497.0))
         assertEquals("עברת את מחצית הדרך. נשארו עוד 600 מטר.", Halfway.distance(598.0))
+        assertEquals("עברת את מחצית הדרך. נשארו עוד 1.0 קילומטר.", Halfway.distance(998.0))
         // No odd seconds.
         assertEquals("עברה מחצית הזמן. נשארו עוד 20 דקות.", Halfway.time(19 * 60_000L + 59_200))
         assertEquals("עברה מחצית הזמן. נשארו עוד 22 דקות ו-30 שניות.", Halfway.time(22 * 60_000L + 29_400))
