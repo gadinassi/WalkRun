@@ -156,6 +156,20 @@ class CoachFlowTest {
         }
     }
 
+    private fun site(lang: String, name: String, get: String, send: String, title: String) {
+        prepare(lang)
+        runBlocking { app.settings.saveDisplay(DisplaySettings(theme = ThemeMode.LIGHT)) }
+        GeminiKey.save(app, GeminiKey.Saved(key, true))
+        ActivityScenario.launch<MainActivity>(Intent(app, MainActivity::class.java).putExtra(MainActivity.EXTRA_AI_PLAN, true)).use {
+            wait(get); rule.mainClock.autoAdvance = false; rule.onNodeWithText(get).performScrollTo().performClick()
+            waitTicking(send); rule.onNodeWithText(send).performClick(); tick()
+            rule.mainClock.autoAdvance = true
+            wait(title); rule.waitForIdle(); captureScreenRoboImage("shots/${name}.png")
+        }
+    }
+    @Test @Config(qualifiers = "iw-rIL-w392dp-h790dp-xhdpi") fun siteHe() = site(Lang.HE, "gem_he", "קבלת המלצה", "שליחה ל-Gemini", "ההערכה שלך")
+    @Test @Config(qualifiers = "en-rUS-w392dp-h790dp-xhdpi") fun siteEn() = site(Lang.EN, "gem_en", "Get advice", "Send to Gemini", "Your assessment")
+
     @Test @Config(qualifiers = "iw-rIL-w392dp-h2700dp-xhdpi") fun resultHe() = result(Lang.HE, "res_he", "קבלת המלצה", "שליחה ל-Gemini", "ההערכה שלך", "אישור התוכנית", "השבוע במבט אחד", false)
     @Test @Config(qualifiers = "en-rUS-w392dp-h2700dp-xhdpi") fun resultEn() = result(Lang.EN, "res_en", "Get advice", "Send to Gemini", "Your assessment", "Approve the plan", "The week at a glance", true)
 }

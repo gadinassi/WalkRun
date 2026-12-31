@@ -97,6 +97,14 @@ class LiveGuideTest {
         assertTrue(out.any { "סיימת את כל הסבבים" in it })
     }
 
+    private fun siteShot(lang: String, name: String) {
+        Lang.force(lang)
+        val day = AiDay(LocalDate.now(), WorkoutType.RUN, rounds = AiDay.Rounds(6, 120, 90, 5, 5), paceSec = 390, slowSec = 660, pulse = AiDay.Pulse(119, 153), voice = AiDay.Voice(km = 1.0))
+        walk(day, 590, name, listOf(584), pace = { s -> val p = day.intervals()!!.at(s * 1000L); if (p.work) 392 else 680 }, pulse = { s -> if (s < 300) 112 else 141 })
+    }
+    @Test @Config(qualifiers = "iw-rIL-w392dp-h790dp-xhdpi") fun siteHe() = siteShot(Lang.HE, "live_he")
+    @Test @Config(qualifiers = "en-rUS-w392dp-h790dp-xhdpi") fun siteEn() = siteShot(Lang.EN, "live_en")
+
     /** With the guidance off, a plan is as it was before. */
     @Test fun off() {
         Lang.force(Lang.HE)
