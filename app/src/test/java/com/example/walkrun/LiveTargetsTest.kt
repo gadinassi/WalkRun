@@ -6,6 +6,7 @@ import com.example.walkrun.data.AiTuning
 import com.example.walkrun.data.AnnounceSettings
 import com.example.walkrun.data.TrainingSettings
 import com.example.walkrun.data.WorkoutType
+import com.example.walkrun.tracking.LiveGuide
 import com.example.walkrun.tracking.LiveTargets
 import com.example.walkrun.tracking.Nudge
 import org.junit.Assert.assertEquals
@@ -56,24 +57,44 @@ class LiveTargetsTest {
     fun theVoiceDoesNotNag() {
         val n = Nudge(holdMs = 10_000, gapMs = 60_000)
         // Out for a moment only.
-        assertEquals(Nudge.Say.NOTHING, n.check(1, 1_000))
-        assertEquals(Nudge.Say.NOTHING, n.check(1, 9_000))
-        assertEquals(Nudge.Say.NOTHING, n.check(0, 10_000))
-        assertEquals(Nudge.Say.NOTHING, n.check(0, 30_000))
-        // Out for 10 seconds: once, and again only after a minute.
-        assertEquals(Nudge.Say.NOTHING, n.check(1, 40_000))
-        assertEquals(Nudge.Say.OUT, n.check(1, 50_000))
-        assertEquals(Nudge.Say.NOTHING, n.check(1, 100_000))
-        assertEquals(Nudge.Say.OUT, n.check(1, 110_000))
+        assertEquals(Nudge.Say.NOTHING, n.check(true, 1_000))
+        assertEquals(Nudge.Say.NOTHING, n.check(true, 9_000))
+        assertEquals(Nudge.Say.NOTHING, n.check(false, 10_000))
+        assertEquals(Nudge.Say.NOTHING, n.check(false, 30_000))
+        // Out for 10 seconds: once, again after a minute, and then less and less.
+        val said = (40..900).filter { n.check(true, it * 1000L) == Nudge.Say.OUT }
+        assertEquals(listOf(50, 110, 230, 470, 710), said)
         // Back in the range: once.
-        assertEquals(Nudge.Say.NOTHING, n.check(0, 112_000))
-        assertEquals(Nudge.Say.BACK, n.check(0, 122_000))
-        assertEquals(Nudge.Say.NOTHING, n.check(0, 140_000))
+        assertEquals(Nudge.Say.NOTHING, n.check(false, 912_000))
+        assertEquals(Nudge.Say.BACK, n.check(false, 922_000))
+        assertEquals(Nudge.Say.NOTHING, n.check(false, 940_000))
         // Another phase: nothing is said about what was before.
-        assertEquals(Nudge.Say.NOTHING, n.check(-1, 200_000))
-        assertEquals(Nudge.Say.OUT, n.check(-1, 210_000))
+        assertEquals(Nudge.Say.NOTHING, n.check(true, 1_000_000))
+        assertEquals(Nudge.Say.OUT, n.check(true, 1_010_000))
         n.restart()
-        assertEquals(Nudge.Say.NOTHING, n.check(0, 230_000))
+        assertEquals(Nudge.Say.NOTHING, n.check(false, 1_030_000))
+    }
+
+    @Test
+    fun oneSentenceAtATime() {
+        val target = LiveTargets.of(walk, null) // 9:00-10:00, heart rate 110-130
+        fun say(pace: Double?, pulse: Int?): List<String> { val g = LiveGuide(); return (0..60).mapNotNull { g.check(target, pace, pulse, it * 1000L) } }
+        assertEquals(listOf("מהר מהתוכנית, 8 דקות לקילומטר, והדופק 140, גבוה. כדאי להאט."), say(480.0, 140))
+        assertEquals(listOf("הדופק 140, גבוה מהתוכנית. כדאי להאט."), say(570.0, 140))
+        // Slow with a high heart rate: never "speed up".
+        assertEquals(listOf("הדופק 140, גבוה מהתוכנית. כדאי להאט."), say(660.0, 140))
+        assertEquals(listOf("לאט מהתוכנית, 11 דקות לקילומטר. אפשר להגביר."), say(660.0, 100))
+        // The pace is as planned: a low heart rate is fine.
+        assertTrue(say(570.0, 95).isEmpty())
+        assertTrue(say(null, null).isEmpty())
+        // From too fast to too slow: no "good pace" on the way.
+        val g = LiveGuide()
+        val all = (0..90).mapNotNull { g.check(target, if (it < 30) 480.0 else 700.0, null, it * 1000L) }
+        assertEquals(listOf("מהר מהתוכנית", "לאט מהתוכנית"), all.map { it.substringBefore(',') })
+        // Only a heart rate in the plan.
+        val easy = LiveTargets.of(AiDay(day, WorkoutType.WALK, minutes = 40, pulse = AiDay.Pulse(110, 130)), null)
+        val h = LiveGuide()
+        assertEquals(listOf("הדופק 95, נמוך מהתוכנית. אפשר להגביר קצת."), (0..100).mapNotNull { h.check(easy, 700.0, 95, it * 1000L) })
     }
 
     @Test

@@ -100,6 +100,7 @@ class TrackingService : LifecycleService(), SensorEventListener {
         private const val PACE_ALERT_MIN_M = 200.0
         /** The pace is an average of half a minute, so in a new phase it is not checked before this. */
         private const val PHASE_SETTLE_MS = 45_000L
+        private const val PHASE_ENDING_MS = 20_000L
         /** The heart rate goes up slowly: a low one is not mentioned before this. */
         private const val PULSE_WARMUP_MS = 5 * 60_000L
         /** At most one new way to the destination in this time (also between tries without internet). */
@@ -209,9 +210,7 @@ class TrackingService : LifecycleService(), SensorEventListener {
     private var aiDayDone = false
     /** The voice follows the pace and the heart rate of [aiDay]. */
     private var aiGuide = false
-    private var paceNudge = Nudge(10_000, 60_000)
-    private var pulseHighNudge = Nudge(15_000, 60_000)
-    private var pulseLowNudge = Nudge(60_000, 180_000)
+    private var liveGuide = LiveGuide()
     /** When the interval phase now began (elapsedRealtime). */
     private var phaseSince = 0L
 
@@ -312,7 +311,7 @@ class TrackingService : LifecycleService(), SensorEventListener {
         autoPaused = false; lastPaceAlert = 0L; intervals = null; intervalPhase = -1; intervalWarned = -1
         intervalPhaseWork = false; intervalShiftMs = 0L; runExtendedMs = 0L; runExtending = false
         aiGuide = false; phaseSince = 0L
-        paceNudge = Nudge(10_000, 60_000); pulseHighNudge = Nudge(15_000, 60_000); pulseLowNudge = Nudge(60_000, 180_000)
+        liveGuide = LiveGuide()
         kmSplitter = KmSplitter()
         hrSum = 0; hrCount = 0; hrMax = 0
         HeartRateHub.clear()
@@ -576,7 +575,7 @@ class TrackingService : LifecycleService(), SensorEventListener {
         segmentStartRealtime = SystemClock.elapsedRealtime() - walkedMs
         status = TrackingStatus.RECORDING
         autoPaused = false
-        paceNudge.restart(); pulseLowNudge.restart()
+        liveGuide.restart()
         voice.speak(t("ממשיכים.", "Resuming."))
         publish()
         updateNotification()
@@ -596,7 +595,7 @@ class TrackingService : LifecycleService(), SensorEventListener {
         elevation.reset()
         speedWindow.reset()
         status = TrackingStatus.RECORDING
-        paceNudge.restart(); pulseLowNudge.restart()
+        liveGuide.restart()
         voice.speak(t("ממשיכים באימון.", "Workout resumed."))
         publish()
         updateNotification()
@@ -923,8 +922,9 @@ class TrackingService : LifecycleService(), SensorEventListener {
                 delay(1000)
                 if (status == TrackingStatus.RECORDING) {
                     if (SystemClock.elapsedRealtime() - lastAcceptRealtime > 6000) currentSpeed = 0f
-                    checkTimeAnnouncement()
+                    // A new phase is told first: then a report belongs to it, and does not delay it.
                     checkIntervals()
+                    checkTimeAnnouncement()
                     checkAiDay()
                     checkTargets()
                     checkPaceAlert()
@@ -968,36 +968,21 @@ class TrackingService : LifecycleService(), SensorEventListener {
         return LiveTargets.of(day, intervals?.at(programMs())).takeIf { it.hasPace || it.hasPulse }
     }
 
+    /**
+     * The pace of now belongs to the phase of now: it is an average of half a minute, so not at the start of a phase.
+     * In a steady workout it is always so, after the first [PACE_ALERT_MIN_M].
+     */
+    private fun phaseSettled(): Boolean = distanceM >= PACE_ALERT_MIN_M &&
+        (intervals == null || (!runExtending && SystemClock.elapsedRealtime() - phaseSince >= PHASE_SETTLE_MS))
+
     /** The voice of today's plan: too fast, too slow, or a heart rate that is not as planned. */
     private fun checkTargets() {
         val target = liveTargets() ?: return
-        val now = SystemClock.elapsedRealtime()
-        val settled = intervals == null || (now - phaseSince >= PHASE_SETTLE_MS && !runExtending)
-        val pace = recentPaceSecPerKm()?.takeIf { it <= 3600 }
-        if (target.hasPace && settled && distanceM >= PACE_ALERT_MIN_M && pace != null) {
-            val side = target.paceSide(pace)
-            val spoken = Format.paceSpeech(pace)
-            when (paceNudge.check(side, now)) {
-                Nudge.Say.OUT -> voice.speak(
-                    if (side > 0) t("מהר מהתוכנית, $spoken לקילומטר. כדאי להאט.", "Faster than planned, $spoken per kilometer. Slow down.")
-                    else t("לאט מהתוכנית, $spoken לקילומטר. אפשר להגביר.", "Slower than planned, $spoken per kilometer. Speed up.")
-                )
-                Nudge.Say.BACK -> voice.speak(t("הקצב טוב, ממשיכים ככה.", "Good pace, keep it up."))
-                Nudge.Say.NOTHING -> Unit
-            }
-        }
-        val pulse = HeartRateHub.current()
-        if (target.hasPulse && pulse != null) {
-            val side = target.pulseSide(pulse)
-            when (pulseHighNudge.check(if (side > 0) 1 else 0, now)) {
-                Nudge.Say.OUT -> voice.speak(t("הדופק $pulse, גבוה מהתוכנית. כדאי להאט.", "Heart rate $pulse, higher than planned. Slow down."))
-                Nudge.Say.BACK -> voice.speak(t("הדופק חזר לטווח.", "Heart rate is back in range."))
-                Nudge.Say.NOTHING -> Unit
-            }
-            if (elapsedMs() >= PULSE_WARMUP_MS && pulseLowNudge.check(if (side < 0) -1 else 0, now) == Nudge.Say.OUT) {
-                voice.speak(t("הדופק $pulse, נמוך מהתוכנית. אפשר להגביר קצת.", "Heart rate $pulse, lower than planned. You can go a bit faster."))
-            }
-        }
+        if (!phaseSettled()) return
+        // A few seconds before the next phase there is no time to change anything.
+        if (intervals?.at(programMs())?.remainingMs?.let { it < PHASE_ENDING_MS } == true) return
+        val pulse = HeartRateHub.current()?.takeIf { elapsedMs() >= PULSE_WARMUP_MS || target.pulseSide(it) > 0 }
+        liveGuide.check(target, recentPaceSecPerKm()?.takeIf { it <= 3600 }, pulse, SystemClock.elapsedRealtime())?.let { voice.speak(it) }
     }
 
     /** Spoken when the recent pace is outside the range in the settings. A plan with its own pace has its own check. */
@@ -1044,7 +1029,7 @@ class TrackingService : LifecycleService(), SensorEventListener {
             intervalPhase = p.index
             intervalPhaseWork = p.work
             phaseSince = SystemClock.elapsedRealtime()
-            paceNudge.restart()
+            liveGuide.restart()
             // The pace of the plan for this part, for example "בקצב של 6 דקות ו-30 שניות".
             val at = aiDay?.takeIf { aiGuide }?.let { if (p.work) it.paceSec else it.slowSec }
                 ?.let { t(" בקצב של ${Format.paceSpeech(it.toDouble())} לקילומטר.", " At ${Format.paceSpeech(it.toDouble())} per kilometer.") }.orEmpty()
@@ -1054,12 +1039,12 @@ class TrackingService : LifecycleService(), SensorEventListener {
             val restMs = iv.restMs
             voice.speak(
                 when {
-                    p.warmup -> t("מתחילים בחימום. הליכה של ${Format.durationSpeech(p.remainingMs ?: 0)}.", "Warm-up: walk ${Format.durationSpeech(p.remainingMs ?: 0)}.")
+                    p.warmup -> t("מתחילים בחימום. הליכה של ${Format.durationSpeech(iv.warmupMs)}.", "Warm-up: walk ${Format.durationSpeech(iv.warmupMs)}.")
                     p.cooldown -> t(
                         "סיימת את כל הסבבים. כל הכבוד! " +
-                            "עכשיו הליכת שחרור של ${Format.durationSpeech(p.remainingMs ?: 0)}.",
+                            "עכשיו הליכת שחרור של ${Format.durationSpeech(iv.cooldownMs)}.",
                         "You finished all ${iv.repeats} rounds. Well done! " +
-                            "Now ${Format.durationSpeech(p.remainingMs ?: 0)} cool-down walk."
+                            "Now ${Format.durationSpeech(iv.cooldownMs)} cool-down walk."
                     )
                     p.remainingMs == null && iv.cooldownMs > 0 -> t("השחרור הסתיים. סיימת את האימון.", "Cool-down finished. Workout complete.")
                     p.remainingMs == null -> t("סיימת את כל הסבבים. כל הכבוד!", "You finished all ${iv.repeats} rounds. Well done!") +
@@ -1180,7 +1165,7 @@ class TrackingService : LifecycleService(), SensorEventListener {
         // Slower than 60 minutes per km is treated as standing.
         val current = recentPaceSecPerKm()?.takeIf { it <= 3600 }
         if (current != null) {
-            val side = liveTargets()?.takeIf { it.hasPace }?.paceSide(current)
+            val side = liveTargets()?.takeIf { it.hasPace && phaseSettled() }?.paceSide(current)
             val against = when (side) {
                 null -> ""
                 0 -> t(", לפי התוכנית", ", as planned")
