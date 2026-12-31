@@ -52,9 +52,9 @@ import kotlinx.coroutines.withContext
 /** The terms of the Gemini API. */
 internal const val GEMINI_MIN_AGE = 18
 
-/** The recommendation inside the app: one tap when there is a key, and a short setup when there is none. */
+/** The recommendation inside the app: one tap when there is a key, and a short setup when there is none. [onUpdate]: null = no plan to go on with. */
 @Composable
-internal fun GeminiCard(connected: Boolean, adult: Boolean, state: GeminiCoach.State, onAsk: () -> Unit, onSetup: () -> Unit, onCancel: () -> Unit) {
+internal fun GeminiCard(connected: Boolean, adult: Boolean, state: GeminiCoach.State, onUpdate: (() -> Unit)?, onAsk: () -> Unit, onSetup: () -> Unit, onCancel: () -> Unit) {
     val context = LocalContext.current
     val dark = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color(0xFF0D47A1))
     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color(0xFF0D47A1), contentColor = Color.White)) {
@@ -70,7 +70,10 @@ internal fun GeminiCard(connected: Boolean, adult: Boolean, state: GeminiCoach.S
                 connected -> {
                     Text(t("הערכה ותוכנית לשבוע, בלי העתקה והדבקה. לפני השליחה רואים בדיוק מה נשלח, והתוכנית מתעדכנת רק אחרי אישור.",
                         "An assessment and a plan for the week, with nothing to copy or paste. You see exactly what is sent first, and the plan changes only after you approve."))
-                    Button(onClick = onAsk, modifier = Modifier.fillMaxWidth().height(48.dp), colors = dark) { Text(t("קבלת המלצה", "Get advice"), fontWeight = FontWeight.Bold) }
+                    if (onUpdate != null) {
+                        Button(onClick = onUpdate, modifier = Modifier.fillMaxWidth().height(48.dp), colors = dark) { Text(t("עדכון התוכנית לפי מה שהיה", "Update the plan by what I did"), fontWeight = FontWeight.Bold) }
+                        TextButton(onClick = onAsk, colors = ButtonDefaults.textButtonColors(contentColor = Color.White)) { Text(t("תוכנית חדשה מההתחלה", "A new plan from the start")) }
+                    } else Button(onClick = onAsk, modifier = Modifier.fillMaxWidth().height(48.dp), colors = dark) { Text(t("קבלת המלצה", "Get advice"), fontWeight = FontWeight.Bold) }
                     TextButton(onClick = onSetup, colors = ButtonDefaults.textButtonColors(contentColor = Color.White)) { Text(t("המפתח שלי", "My key")) }
                 }
                 else -> {

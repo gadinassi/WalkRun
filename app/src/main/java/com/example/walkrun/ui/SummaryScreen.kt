@@ -62,7 +62,7 @@ private const val MAX_TITLE = 40
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SummaryScreen(app: WalkRunApp, id: Long, onBack: () -> Unit, onRecording: () -> Unit) {
+fun SummaryScreen(app: WalkRunApp, id: Long, onBack: () -> Unit, onRecording: () -> Unit, onPlan: (gemini: Boolean) -> Unit = {}) {
     var workout by remember { mutableStateOf<WorkoutEntity?>(null) }
     var segments by remember { mutableStateOf<List<List<LatLon>>>(emptyList()) }
     var points by remember { mutableStateOf<List<TrackPointEntity>>(emptyList()) }
@@ -173,6 +173,8 @@ fun SummaryScreen(app: WalkRunApp, id: Long, onBack: () -> Unit, onRecording: ()
                 ) + listOfNotNull(com.example.walkrun.data.Training.cadence(w)?.let { t("צעדים לדקה", "Steps/min") to it.toString() })
             )
             WorkoutLoadLine(app, w)
+
+            PlanAfterWorkoutCard(app, w, onPlan)
 
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {

@@ -149,6 +149,73 @@ class AiPlanTest {
     }
 
     @Test
+    fun anUpdateGoesOnFromThePlanOfNow() {
+        val old = found("""
+            2026-12-31 | WALK | 5 km | 9:00-10:00 | 101-118 | 1 km | בוקר
+            2027-01-01 | REST | - | - | - | - | -
+            2027-01-02 | RUN | 6x1:00/2:00 | 6:30/10:30 | 118-152 | 1 km | לא למהר
+            2027-01-03 | WALK | 40 min | 10:00 | - | - | קל
+            2027-01-05 | WALK | 6 km | 9:30 | - | - | ארוך
+        """.trimIndent())
+        val from = LocalDate.parse("2027-01-01")
+        // The answer: the run comes back with zones and another tip, the walk of the 3rd is shorter, the 5th was left out, and two days are new.
+        val answer = (AiPlan.parse("""
+            2026-12-31 | WALK | 9 km | 9:00 | - | - | כבר היה
+            2027-01-01 | REST | - | - | - | - | -
+            2027-01-02 | RUN | 6x1:00/2:00 | 6:30/10:30 | Z3-Z4 | 1 km | עדיף בצהריים
+            2027-01-03 | WALK | 25 min | 10:00 | - | - | להתאושש
+            2027-01-06 | REST | - | - | - | - | -
+            2027-01-07 | WALK | 5 km | 9:15 | Z2 | 1 km | -
+        """.trimIndent(), today, maxHr = 169) as Parsed.Found).plan
+        val new = answer.onto(old, 169, from)
+        assertEquals(listOf("2027-01-01", "2027-01-02", "2027-01-03", "2027-01-05", "2027-01-06", "2027-01-07"), new.days.map { "${it.date}" })
+        // The run did not change: its heart rate is as it was, with the new tip.
+        assertEquals(old.days[2].copy(note = "עדיף בצהריים"), new.on(LocalDate.parse("2027-01-02")))
+        assertEquals(old.days[4], new.on(LocalDate.parse("2027-01-05")))
+        val changes = new.changesFrom(old)
+        assertEquals(listOf("2027-01-03", "2027-01-06", "2027-01-07"), changes.map { "${it.after.date}" })
+        assertEquals(-15, changes[0].minutes)
+        assertNull(changes[1].before)
+        // After the approval, what was done this week stays.
+        val saved = new.withPast(old)
+        assertEquals(old.days[0], saved.days.first())
+        assertEquals(7, saved.days.size)
+        assertEquals(saved, AiPlan.decode(saved.encode()))
+        // A new plan does not take days from the old one, and more than a week back is not kept.
+        assertEquals(answer.days.map { it.date }, answer.onto(old, 169).days.map { it.date })
+        val later = found("2027-01-08 | WALK | 5 km | - | -")
+        assertEquals(listOf("2027-01-01", "2027-01-08"), later.withPast(old).days.map { "${it.date}" }.let { listOf(it.first(), it.last()) })
+        assertEquals(later, later.withPast(null))
+        assertTrue(old.active(LocalDate.parse("2027-01-05")) && !old.active(LocalDate.parse("2027-01-06")))
+    }
+
+    @Test
+    fun theUpdateRequestTellsWhatWasDone() {
+        val plan = found("""
+            2026-12-31 | WALK | 5 km | 9:00-10:00 | 101-118 | 1 km | להיזהר על הברך
+            2027-01-01 | RUN | 6x1:00/2:00 | 6:30/10:30 | 118-152 | - | -
+            2027-01-02 | REST | - | - | - | - | -
+            2027-01-03 | WALK | 40 min | 10:00 | - | - | קל
+        """.trimIndent())
+        fun at(date: String) = LocalDate.parse(date).atTime(8, 0).atZone(ZoneOffset.UTC).toInstant().toEpochMilli()
+        val done = listOf(
+            TestData.workout(id = 1, distanceM = 5200.0, durationMs = 50 * 60_000L, startTime = at("2026-12-31")),
+            TestData.workout(id = 2, distanceM = 2000.0, durationMs = 20 * 60_000L, startTime = at("2027-01-02"))
+        )
+        val text = AiPlan.progress(plan, done, LocalDate.parse("2027-01-02"), 169, notes = false, zone = ZoneOffset.UTC)
+        assertEquals(listOf(
+            "2026-12-31 | WALK | 5 km | 9:00-10:00 | Z2 | 1 km ← 5.20 ק\"מ, 50:00",
+            "2027-01-01 | RUN | 6x1:00/2:00 | 6:30/10:30 | Z3-Z4 | - ← לא בוצע",
+            "2027-01-02 | REST | - | - | - | - ← 2.00 ק\"מ, 20:00 (לא תוכנן)",
+            "2027-01-03 | WALK | 40 min | 10:00 | - | - ← עוד לא"
+        ), text.lines().drop(1))
+        assertTrue("להיזהר על הברך" in AiPlan.progress(plan, done, today, 169, notes = true, zone = ZoneOffset.UTC))
+        val request = AiPlan.request(LocalDate.parse("2027-01-03"), block = false, update = true)
+        assertTrue("השאר כל יום שעדיין מתאים" in request)
+        assertFalse("השאר כל יום שעדיין מתאים" in AiPlan.request(LocalDate.parse("2027-01-03"), block = false))
+    }
+
+    @Test
     fun aPlanOfTheLastVersionIsStillRead() {
         val d = AiPlan.decode("2026-12-31 | WALK | 5 km | 9:30 | הליכה קלה, דופק עד 125\n2027-01-02 | RUN | 6x1:00/2:00 | - | 5 סבבים מספיקים")!!.days
         assertEquals("הליכה קלה, דופק עד 125", d[0].note)

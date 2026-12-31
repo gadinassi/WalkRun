@@ -166,7 +166,8 @@ fun AppNav(app: WalkRunApp) {
                 app = app,
                 id = entry.arguments?.getLong("id") ?: 0L,
                 onBack = { nav.popBackStack() },
-                onRecording = { nav.navigate("record") { popUpTo("home") } }
+                onRecording = { nav.navigate("record") { popUpTo("home") } },
+                onPlan = { gemini -> nav.navigate("ai_plan?ask=${if (gemini) "gemini" else "share"}") }
             )
         }
         composable("settings") {
@@ -212,8 +213,8 @@ fun AppNav(app: WalkRunApp) {
         composable("year?y={y}", arguments = listOf(navArgument("y") { type = NavType.IntType; defaultValue = 0 })) { entry ->
             YearScreen(app, startYear = entry.arguments?.getInt("y")?.takeIf { it > 0 }, onBack = { nav.popBackStack() })
         }
-        composable("ai_plan") {
-            AiPlanScreen(app, sharedText = sharedPlan, onSharedTextUsed = { sharedPlan = null }, onBack = { nav.popBackStack() },
+        composable("ai_plan?ask={ask}", arguments = listOf(navArgument("ask") { type = NavType.StringType; nullable = true; defaultValue = null })) { entry ->
+            AiPlanScreen(app, ask = entry.arguments?.getString("ask"), sharedText = sharedPlan, onSharedTextUsed = { sharedPlan = null }, onBack = { nav.popBackStack() },
                 onRecording = { nav.navigate("record") { launchSingleTop = true } })
         }
         composable("plan") {

@@ -138,6 +138,19 @@ class GoalsIntervalsAiTest {
         assertEquals(hidden(null), hidden(165))
         // The answer comes back in fields: no block to copy.
         assertTrue(!hidden(null).contains("```") && hidden(null).contains("days"))
+        // An update after this workout: the workout, the plan of now with what was done, and what may not be sent stays out.
+        val date = java.time.Instant.ofEpochMilli(w.startTime).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+        val plan = com.example.walkrun.data.AiPlan(listOf(
+            com.example.walkrun.data.AiDay(date, com.example.walkrun.data.WorkoutType.WALK, km = 5.0, note = "SECRET", pulse = com.example.walkrun.data.AiDay.Pulse(101, 118)),
+            com.example.walkrun.data.AiDay(date.plusDays(2), com.example.walkrun.data.WorkoutType.WALK, minutes = 40)
+        ))
+        fun update(note: Boolean) = com.example.walkrun.report.AiCoach.prompt(listOf(w), p, com.example.walkrun.data.ReportSettings(), com.example.walkrun.data.TrainingSettings(),
+            com.example.walkrun.report.AiCoach.Options(false, false, note = note, direct = true), now = w.startTime + 3_600_000,
+            update = com.example.walkrun.report.AiCoach.Update(plan, w))
+        val text = update(false)
+        listOf("סיימתי אימון", "## האימון שסיימתי", "$date | WALK | 5 km", "${date.plusDays(2)} | WALK | 40 min", "עוד לא", "איך לעדכן את התוכנית").forEach { assertTrue(it, text.contains(it)) }
+        listOf("SECRET", "101-118", "התוכנית הקודמת", "```").forEach { assertTrue(it, !text.contains(it)) }
+        assertTrue(update(true).contains("SECRET"))
     }
 }
 

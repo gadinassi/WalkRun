@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -16,6 +17,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
@@ -55,6 +57,9 @@ import com.example.walkrun.report.AiCoach
 import com.example.walkrun.report.PlanWeather
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 
 /** Statistics → "Recommendations from AI": a preview of what will be sent, then the share sheet. */
 @Composable
@@ -85,9 +90,13 @@ fun AiCoachCard(app: WalkRunApp, workouts: List<WorkoutEntity>, onPlan: () -> Un
 /**
  * The request for an assessment and a plan, with what was done of the last plan.
  * [gemini]: the key, when the request goes to Gemini from the app itself ([onAsk]). Null = through the share sheet.
+ * [update]: go on with the plan of now after what was done, instead of a new plan.
  */
 @Composable
-fun AiPromptDialog(app: WalkRunApp, workouts: List<WorkoutEntity>, gemini: GeminiKey.Saved? = null, onAsk: (String, UserProfile) -> Unit = { _, _ -> }, onClose: () -> Unit) {
+fun AiPromptDialog(
+    app: WalkRunApp, workouts: List<WorkoutEntity>, gemini: GeminiKey.Saved? = null, update: Boolean = false,
+    onAsk: (String, UserProfile) -> Unit = { _, _ -> }, onClose: () -> Unit
+) {
     val goals by app.settings.reports.collectAsStateWithLifecycle(initialValue = ReportSettings())
     val training by app.settings.training.collectAsStateWithLifecycle(initialValue = TrainingSettings())
     val lastPlan by app.settings.aiPlan.collectAsStateWithLifecycle(initialValue = null)
@@ -103,13 +112,58 @@ fun AiPromptDialog(app: WalkRunApp, workouts: List<WorkoutEntity>, gemini: Gemin
         forecast = PlanWeather.forecast(app)
         forecastState = if (forecast != null) ForecastState.READY else ForecastState.NONE
     }
+    val last = if (update) latest(workouts) else null
+    val splits by produceState(emptyList<Split>(), last?.id) { value = last?.let { app.workouts.splits(it.id, SplitUnit.KM) }.orEmpty() }
     AiCoachDialog(
         app, onClose = onClose, forecast = forecastState, gemini = gemini, onAsk = onAsk, hasNote = wishes?.note?.isNotBlank() == true,
         text = { profile, options ->
-            AiCoach.prompt(workouts, profile, goals, training, options, lastPlan = lastPlan, wishes = (wishes ?: AiWishes()).suiting(profile), weights = weights, forecast = forecast)
+            AiCoach.prompt(workouts, profile, goals, training, options, lastPlan = lastPlan, wishes = (wishes ?: AiWishes()).suiting(profile), weights = weights, forecast = forecast,
+                update = lastPlan?.takeIf { update }?.let { AiCoach.Update(it, last, splits) })
         }
     ) {
         wishes?.let { w -> AiWishesEditor(w, AiWishes.offered(profile)) { wishes = it; scope.launch { app.settings.setAiWishes(it) } } }
+    }
+}
+
+/** The last workout, when it is from today or yesterday: an update of the plan is about it. */
+internal fun latest(workouts: List<WorkoutEntity>): WorkoutEntity? = workouts.maxByOrNull { it.startTime }
+    ?.takeIf { Instant.ofEpochMilli(it.startTime).atZone(ZoneId.systemDefault()).toLocalDate() >= LocalDate.now().minusDays(1) }
+
+/**
+ * Workout summary, right after the workout: send it to the AI and get the weekly plan updated by how it went, by what is left
+ * of the week and by the forecast. [onAsk]: true = Gemini inside the app, false = another AI app. Only for the last workout.
+ */
+@Composable
+fun PlanAfterWorkoutCard(app: WalkRunApp, w: WorkoutEntity, onAsk: (gemini: Boolean) -> Unit) {
+    val all by app.workouts.all.collectAsStateWithLifecycle(initialValue = emptyList())
+    val plan by app.settings.aiPlan.collectAsStateWithLifecycle(initialValue = null)
+    val profile by app.settings.profile.collectAsStateWithLifecycle(initialValue = UserProfile())
+    if (latest(all)?.id != w.id) return
+    val today = LocalDate.now()
+    val now = plan?.takeIf { it.active(today) }
+    val day = Instant.ofEpochMilli(w.startTime).atZone(ZoneId.systemDefault()).toLocalDate()
+    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color(0xFF0D47A1), contentColor = Color.White)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                if (now != null) t("✨ עדכון התוכנית לפי האימון", "✨ Update the plan by this workout") else t("✨ תוכנית לשבוע לפי האימון", "✨ A plan for the week by this workout"),
+                style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold
+            )
+            now?.on(day)?.takeIf { !it.rest }?.let { d ->
+                val done = now.done(d, all)
+                Text(t("בתוכנית: ${d.summary}", "Planned: ${d.summary}") + if (done?.complete == true) t(" ✓ בוצע", " ✓ done") else t(" · בוצע חלקית", " · partly done"))
+            }
+            Text(
+                if (now != null) t("ה-AI מקבל את האימון, מה שנשאר לשבוע והתחזית, ומתאים את הימים הבאים. רואים מה השתנה לפני שמאשרים.",
+                    "The AI gets the workout, what is left of the week and the forecast, and adjusts the next days. You see what changed before you approve.")
+                else t("ה-AI מקבל את האימון, ההיסטוריה והתחזית, ובונה תוכנית ל-7 הימים הבאים.", "The AI gets the workout, your history and the forecast, and builds a plan for the next 7 days."),
+                style = MaterialTheme.typography.bodyMedium
+            )
+            if (profile.age >= GEMINI_MIN_AGE) Button(
+                onClick = { onAsk(true) }, modifier = Modifier.fillMaxWidth().height(48.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color(0xFF0D47A1))
+            ) { Text(if (now != null) t("עדכון עם Gemini", "Update with Gemini") else t("תוכנית מ-Gemini", "Plan from Gemini"), fontWeight = FontWeight.Bold) }
+            TextButton(onClick = { onAsk(false) }, colors = ButtonDefaults.textButtonColors(contentColor = Color.White)) { Text(t("דרך אפליקציית AI אחרת", "Through another AI app")) }
+        }
     }
 }
 
@@ -148,6 +202,16 @@ private fun AiCoachDialog(
     var heart by rememberSaveable { mutableStateOf(open) }
     var note by rememberSaveable { mutableStateOf(open) }
     var weather by rememberSaveable { mutableStateOf(true) }
+    // To Gemini: the choices of the last time, so an update after each workout does not ask for them again.
+    val scope = rememberCoroutineScope()
+    var ready by rememberSaveable { mutableStateOf(gemini == null) }
+    LaunchedEffect(Unit) {
+        if (!ready) {
+            app.settings.geminiSend.first()?.let { personal = "personal" in it; heart = "heart" in it; note = "note" in it }
+            ready = true
+        }
+    }
+    if (!ready) return
     val message = text(profile, AiCoach.Options(personal, heart, weather, note, direct = gemini != null))
 
     AlertDialog(
@@ -201,7 +265,14 @@ private fun AiCoachDialog(
             }
         },
         confirmButton = {
-            if (gemini != null) TextButton(onClick = { onAsk(message, profile); onClose() }) { Text(t("שליחה ל-Gemini", "Send to Gemini")) }
+            if (gemini != null) TextButton(onClick = {
+                val chosen = listOfNotNull("personal".takeIf { personal }, "heart".takeIf { heart }, "note".takeIf { note }).toSet()
+                scope.launch {
+                    app.settings.setGeminiSend(chosen)
+                    onAsk(message, profile)
+                    onClose()
+                }
+            }) { Text(t("שליחה ל-Gemini", "Send to Gemini")) }
             else TextButton(onClick = { AiCoach.share(context, message); onClose() }) { Text(t("שליחה לאפליקציית AI", "Send to an AI app")) }
         },
         dismissButton = {

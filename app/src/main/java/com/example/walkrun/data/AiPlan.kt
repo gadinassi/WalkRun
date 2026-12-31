@@ -42,7 +42,14 @@ data class AiDay(
         val totalSec: Int get() = warmupMin * 60 + repeats * workSec + (repeats - 1) * restSec + cooldownMin * 60
     }
 
-    data class Pulse(val min: Int, val max: Int)
+    data class Pulse(val min: Int, val max: Int) {
+        /** The nearest heart rate zones, for example "Z2" or "Z2-Z3" (the opposite of [AiPlan.zones]). They do not tell the age. */
+        fun zones(maxHr: Int): String {
+            val a = ((min * 100.0 / maxHr - 40) / 10).roundToInt().coerceIn(1, 5)
+            val b = ((max * 100.0 / maxHr - 50) / 10).roundToInt().coerceIn(a, 5)
+            return if (a == b) "Z$a" else "Z$a-Z$b"
+        }
+    }
 
     /** One of the two: every [km], or every [minutes]. */
     data class Voice(val km: Double? = null, val minutes: Int? = null) {
@@ -115,12 +122,18 @@ data class AiDay(
         get() = if (type == null) 0 else rounds?.let { it.totalSec / 60 } ?: minutes ?: ((km ?: 0.0) * typicalSec / 60).roundToInt()
 
     /** One line of the plan, in the format the AI is asked for. It is also how the plan is saved. */
-    fun encode(): String = listOf(
+    fun encode(): String = line(pulse?.let { "${it.min}-${it.max}" })
+
+    /** The same line with the heart rate as [pulse]. */
+    internal fun line(pulse: String?): String = listOf(
         date.toString(), type?.name ?: "REST",
         rounds?.encode() ?: km?.let { "${num(it)} km" } ?: minutes?.let { "$it min" } ?: "-",
         paceSec?.let { TimeText.mmss(it) + (slowSec?.let { s -> (if (rounds != null) "/" else "-") + TimeText.mmss(s) } ?: "") } ?: "-",
-        pulse?.let { "${it.min}-${it.max}" } ?: "-", voice?.encode() ?: "-", note
+        pulse ?: "-", voice?.encode() ?: "-", note
     ).joinToString(" | ")
+
+    /** The same training as [o], also when the heart rate was written as a zone. */
+    fun sameWorkout(o: AiDay, maxHr: Int): Boolean = copy(note = "", pulse = null) == o.copy(note = "", pulse = null) && pulse?.zones(maxHr) == o.pulse?.zones(maxHr)
 
     /** What the workout service gets when this workout starts. */
     val key: String get() = PREFIX + encode()
@@ -142,6 +155,41 @@ data class AiPlan(val days: List<AiDay>) {
     fun on(date: LocalDate): AiDay? = days.firstOrNull { it.date == date }
 
     fun encode(): String = days.joinToString("\n") { it.encode() }
+
+    /** Are there days of the plan from [today] on? Then it can be updated. */
+    fun active(today: LocalDate): Boolean = last >= today
+
+    /**
+     * This plan as the next part of [old], for the user to check. A workout that did not really change stays as it was: the AI
+     * writes the heart rate as a zone, so it comes back a little different. [from]: this is an update of [old] from that date on,
+     * and a day that the answer left out stays in the plan. Null = a new plan, and the days of the old one do not count.
+     */
+    fun onto(old: AiPlan?, maxHr: Int, from: LocalDate? = null): AiPlan {
+        if (old == null) return this
+        val new = (if (from == null) days else days.filter { it.date >= from }).map { d ->
+            old.on(d.date)?.takeIf { it.sameWorkout(d, maxHr) }?.let { it.copy(note = d.note.ifEmpty { it.note }) } ?: d
+        }
+        val left = if (from == null) emptyList() else old.days.filter { o -> o.date >= from && new.none { it.date == o.date } }
+        return AiPlan((new + left).sortedBy { it.date })
+    }
+
+    /** With the last days of [old] before this plan, so what was done this week stays in sight and in the next request. */
+    fun withPast(old: AiPlan?): AiPlan {
+        val first = days.first().date
+        return AiPlan(old?.days.orEmpty().filter { it.date < first && it.date >= first.minusDays(DAYS.toLong()) } + days)
+    }
+
+    /** A day that is not as it was in the last plan. [before] null = the last plan had no such day. */
+    data class Change(val before: AiDay?, val after: AiDay) {
+        /** Minutes more or less than before, about. */
+        val minutes: Int get() = after.estimatedMinutes - (before?.estimatedMinutes ?: 0)
+    }
+
+    /** Only the workouts count: another tip for the day is not a change. */
+    fun changesFrom(old: AiPlan): List<Change> = days.mapNotNull { d ->
+        val b = old.on(d.date)
+        if (b != null && b.copy(note = "") == d.copy(note = "")) null else Change(b, d)
+    }
 
     /** What was done on the date of [day], against its goal. */
     data class Done(val meters: Double, val ms: Long, val complete: Boolean)
@@ -221,9 +269,22 @@ data class AiPlan(val days: List<AiDay>) {
 
         /**
          * The part of the request that asks for the plan in a format the app can read. [preferred]: train only on these days; empty = any day.
-         * [block]: ask for a block of lines to copy. False when the answer comes back to the app by itself, in fields ([AiAnswer.SCHEMA]).
+         * [block]: ask for a block of lines to copy. False when the answer comes back to the app by itself, in fields ([AiAnswer.schema]).
+         * [update]: the plan of now goes on, and only what needs to change does ([progress] is in the request too).
          */
-        fun request(first: LocalDate, preferred: Set<DayOfWeek> = emptySet(), forecast: Forecast? = null, block: Boolean = true): String = buildString {
+        fun request(first: LocalDate, preferred: Set<DayOfWeek> = emptySet(), forecast: Forecast? = null, block: Boolean = true, update: Boolean = false): String = buildString {
+            if (update) {
+                appendLine(t("## איך לעדכן את התוכנית", "## How to update the plan"))
+                appendLine(t(
+                    "השאר כל יום שעדיין מתאים בדיוק כמו שהוא, עם אותם ערכים. שנה רק מה שצריך בגלל האימון שהיה, אימון שלא בוצע או התחזית.\n" +
+                        "אחרי אימון קשה או ארוך מהמתוכנן, היום שאחריו קל או מנוחה. אימון שלא בוצע: העבר ליום מתאים או ותר עליו, ואל תוסיף אותו מעל אימון אחר.\n" +
+                        "השלם את הימים שעדיין אין להם תוכנית, כך שיהיו 7 ימים מלאים.",
+                    "Keep each day that still fits exactly as it is, with the same values. Change only what is needed because of the workout I did, a workout I missed or the forecast.\n" +
+                        "After a workout that was hard or longer than planned, the next day is easy or a rest day. A missed workout: move it to a day that fits or drop it, and do not add it on top of another one.\n" +
+                        "Fill in the days that have no plan yet, so there are 7 full days."
+                ))
+                appendLine()
+            }
             val weather = (0L until DAYS).mapNotNull { forecast?.get(first.plusDays(it)) }
             if (weather.isNotEmpty()) {
                 appendLine(t("## תחזית מזג האוויר (טמפרטורה מורגשת)", "## Weather forecast (felt temperature)"))
@@ -280,6 +341,25 @@ data class AiPlan(val days: List<AiDay>) {
             )
             append(t("השאר לפחות יום מנוחה אחד, ואל תוסיף יותר מכ-10% לעומת השבוע הרגיל שלי.",
                 "Keep at least one rest day, and do not add more than about 10% to my usual week."))
+        }
+
+        /**
+         * The plan of now for an update: each day as it is in the plan, and what was done of it. The heart rate is written as zones,
+         * and the tips of the days are left out when [notes] is false, because they can tell what the user wrote about himself.
+         */
+        fun progress(plan: AiPlan, workouts: List<WorkoutEntity>, today: LocalDate, maxHr: Int, notes: Boolean, zone: ZoneId = ZoneId.systemDefault()): String {
+            val lines = plan.days.filter { it.date >= today.minusDays(DAYS.toLong()) }.map { d ->
+                val done = plan.done(d, workouts, zone)
+                val result = when {
+                    done != null -> "${Format.km(done.meters)} ${t("ק\"מ", "km")}, ${Format.duration(done.ms)}" + if (d.rest) t(" (לא תוכנן)", " (not planned)") else ""
+                    d.date >= today -> t("עוד לא", "not yet")
+                    d.rest -> t("מנוחה", "rested")
+                    else -> t("לא בוצע", "not done")
+                }
+                "${d.copy(note = if (notes) d.note else "").line(d.pulse?.zones(maxHr)).trimEnd(' ', '|')} ← $result"
+            }
+            return (listOf(t("## התוכנית שלי עכשיו, ומה ביצעתי (תאריך | סוג | כמות | קצב | דופק | דיווח | הערה ← ביצוע)",
+                "## My plan now, and what I did (date | type | amount | pace | heart rate | voice | note ← done)")) + lines).joinToString("\n")
         }
 
         /** How the last plan went, for the next request. Empty when none of its workout days has passed yet. */
