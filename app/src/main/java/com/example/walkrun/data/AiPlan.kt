@@ -72,7 +72,7 @@ data class AiDay(
         get() = if (type == null) t("מנוחה", "Rest") else listOfNotNull(
             type.label.takeIf { rounds == null || type == WorkoutType.WALK },
             amount.takeIf { it.isNotEmpty() },
-            paceText?.let { if (rounds != null && slowSec != null) it else t("קצב $it", "pace $it") }
+            paceText?.takeIf { rounds == null || slowSec == null }?.let { t("קצב $it", "pace $it") }
         ).joinToString(" · ")
 
     /** For example "9:30", "9:00-10:00", or "מהר 6:30, קל 11:00" in a day with rounds. Null = the plan gave no pace. */
@@ -84,9 +84,10 @@ data class AiDay(
             else -> "${TimeText.mmss(paceSec)}-${TimeText.mmss(slowSec)}"
         }
 
-    /** What the voice follows besides the pace, for example "דופק 110-130 · דיווח כל ק"מ". Empty = nothing. */
+    /** What else the voice follows, for example "דופק 110-130 · דיווח כל ק"מ". The two paces of the rounds are here too. Empty = nothing. */
     val guide: String
         get() = listOfNotNull(
+            paceText?.takeIf { rounds != null && slowSec != null },
             pulse?.let { t("דופק ${it.min}-${it.max}", "heart rate ${it.min}-${it.max}") },
             voice?.let { t("דיווח ${it.label}", "voice ${it.label}") }
         ).joinToString(" · ")

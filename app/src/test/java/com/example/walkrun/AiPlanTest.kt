@@ -124,7 +124,8 @@ class AiPlanTest {
         assertEquals("הליכה · 5 ק\"מ · קצב 9:00-10:00", walk.summary)
         assertEquals("דופק 110-130 · דיווח כל ק\"מ", walk.guide)
         assertEquals(AiDay.Rounds(6, 60, 120, 7, 4), rounds.rounds)
-        assertEquals("6 × ריצה 1:00 / הליכה 2:00 · מהר 6:30, קל 11:00", rounds.summary)
+        assertEquals("6 × ריצה 1:00 / הליכה 2:00", rounds.summary)
+        assertEquals("מהר 6:30, קל 11:00 · דופק 119-153 · דיווח כל 5 דקות", rounds.guide)
         // Zones 3 and 4 of a maximum of 170: 70% to 90%.
         assertEquals(AiDay.Pulse(119, 153), rounds.pulse)
         assertEquals(AiDay.Voice(minutes = 5), rounds.voice)
