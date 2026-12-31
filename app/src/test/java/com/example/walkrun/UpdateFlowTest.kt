@@ -170,7 +170,15 @@ class UpdateFlowTest {
             val reply = "הנה העדכון:\n```\nAI-WALKING-PLAN\n${today.plusDays(1)} | WALK | 30 min | 10:00-11:30 | Z1-Z2 | 10 min | להתאושש\n${today.plusDays(2)} | REST | - | - | - | - | -\n${today.plusDays(3)} | WALK | 5 km | 9:00-10:00 | Z2 | 1 km | -\nEND\n```"
             AiPlanRequest.pending.value = AiPlanRequest.Open(reply)
             wait("מה משתנה"); rule.waitForIdle(); step("upd_share")
-            assertTrue(has("קצר ב-")); assertFalse(has("יום חדש"))
+assertTrue(has("קצר ב-")); assertFalse(has("יום חדש"))
+            // The zone was turned into the heart rate of this user, not of the default age.
+            assertTrue(has("דופק 84-118"))
+            rule.onNodeWithText("אישור התוכנית").performScrollTo().performClick()
+            rule.waitUntil(20_000) { runBlocking { app.settings.aiPlan.first() }!!.on(today.plusDays(1))!!.minutes == 30 }
+            // A new screen with a shared text, from another place in the app.
+            it.onActivity { a -> a.onBackPressedDispatcher.onBackPressed() }; rule.waitForIdle()
+            AiPlanRequest.pending.value = AiPlanRequest.Open(reply.replace("30 min", "20 min"))
+            wait("20 דקות"); assertTrue(has("דופק 84-118"))
         }
     }
 }
