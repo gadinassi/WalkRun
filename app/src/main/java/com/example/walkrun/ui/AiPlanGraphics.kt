@@ -88,8 +88,8 @@ private fun Points(mark: String, color: Color, title: String, items: List<String
  */
 @Composable
 internal fun WeekChart(plan: AiPlan, forecast: Forecast?, today: LocalDate, before: AiPlan? = null, isDone: (AiDay) -> Boolean = { false }) {
-    // More than a week does not fit: the days that are still ahead come first.
-    val days = plan.days.let { l -> if (l.size <= AiPlan.DAYS) l else l.dropWhile { it.date < today }.take(AiPlan.DAYS).ifEmpty { l.takeLast(AiPlan.DAYS) } }
+    // More does not fit: then today and the 7 days ahead, as after an update.
+    val days = plan.days.let { l -> if (l.size <= AiPlan.DAYS) l else l.dropWhile { it.date < today }.take(AiPlan.DAYS + 1).ifEmpty { l.takeLast(AiPlan.DAYS) } }
     /** How long the day was before, when it is not about the same now. */
     fun was(d: AiDay): Int? = before?.on(d.date)?.estimatedMinutes?.takeIf { kotlin.math.abs(it - d.estimatedMinutes) >= 3 }
     val most = days.maxOf { maxOf(it.estimatedMinutes, was(it) ?: 0) }.coerceAtLeast(1)
