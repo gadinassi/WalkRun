@@ -178,7 +178,7 @@ assertTrue(has("קצר ב-")); assertFalse(has("יום חדש"))
             // A new screen with a shared text, from another place in the app.
             rule.onNodeWithText("חזרה").performClick(); wait("סיכום פעילות"); rule.waitUntil(20_000) { !has("השבוע במבט אחד") }
             AiPlanRequest.pending.value = AiPlanRequest.Open(reply.replace("30 min", "20 min"))
-            println("SHOTLOG-NAV set ${AiPlanRequest.pending.value?.text?.length}"); rule.waitForIdle(); println("SHOTLOG-NAV idle ${AiPlanRequest.pending.value?.text?.length}")
+            println("SHOTLOG-NAV set ${AiPlanRequest.pending.value?.text?.length}")
             wait("20 דקות"); assertTrue(has("דופק 84-118"))
         }
     }
