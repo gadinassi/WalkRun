@@ -91,15 +91,17 @@ class CoachFlowTest {
     }
     private fun has(s: String) = runCatching { rule.onAllNodes(hasText(s, substring = true)).fetchSemanticsNodes().isNotEmpty() }.getOrDefault(false)
     private fun wait(s: String) = try { rule.waitUntil(20_000) { has(s) } } catch (e: Throwable) { runCatching { captureScreenRoboImage("shots/debug.png") }; throw AssertionError("no: $s", e) }
+    /** Dialogs with a text field have a blinking cursor, so the time is moved by hand. */
+    private fun waitTicking(s: String) { rule.mainClock.autoAdvance = false; val end = System.currentTimeMillis() + 20_000; while (!has(s)) { if (System.currentTimeMillis() > end) { runCatching { captureScreenRoboImage("shots/debug.png") }; throw AssertionError("no: $s") }; tick(1) }; tick(10) }
     private fun tick(n: Int = 15) = repeat(n) { rule.mainClock.advanceTimeBy(100); Thread.sleep(20) }
 
     @Test fun connectHe() {
         prepare(Lang.HE)
         ActivityScenario.launch<MainActivity>(Intent(app, MainActivity::class.java).putExtra(MainActivity.EXTRA_AI_PLAN, true)).use {
             wait("חיבור ל-Gemini"); rule.waitForIdle(); captureScreenRoboImage("shots/coach_1start.png")
-            rule.onNodeWithText("חיבור ל-Gemini").performScrollTo().performClick()
-            rule.waitForIdle(); captureScreenRoboImage("shots/coach_2key.png")
             rule.mainClock.autoAdvance = false
+            rule.onNodeWithText("חיבור ל-Gemini").performScrollTo().performClick()
+            waitTicking("בדיקה ושמירה"); captureScreenRoboImage("shots/coach_2key.png")
             rule.onNode(hasSetTextAction()).performTextInput("a-wrong-key-that-is-long-enough")
             tick()
             rule.onNode(hasText("אני בן 18", substring = true)).performScrollTo().performClick(); tick()
@@ -108,7 +110,7 @@ class CoachFlowTest {
             assertTrue(has("Google לא קיבלה את המפתח"))
             assertNull(GeminiKey.load(app))
             rule.onNodeWithText("ביטול").performClick(); tick()
-            rule.onNodeWithText("חיבור ל-Gemini").performClick(); tick()
+            rule.onNodeWithText("חיבור ל-Gemini").performScrollTo().performClick(); waitTicking("בדיקה ושמירה")
             rule.onNode(hasSetTextAction()).performTextInput(key); tick()
             rule.onNode(hasText("אני בן 18", substring = true)).performScrollTo().performClick(); tick()
             rule.onNodeWithText("בדיקה ושמירה").performClick(); tick(40)
@@ -119,12 +121,12 @@ class CoachFlowTest {
             // The key is nowhere in the settings, which are in the backup.
             assertTrue(File(app.filesDir, "datastore").walk().filter { it.isFile }.none { key in it.readBytes().decodeToString() })
             rule.waitForIdle(); captureScreenRoboImage("shots/coach_4ready.png")
+            rule.mainClock.autoAdvance = false
             rule.onNodeWithText("קבלת המלצה").performClick()
-            wait("שליחה ל-Gemini"); rule.waitForIdle()
-            rule.onNode(hasText("גיל, מין, גובה", substring = true)).performScrollTo(); rule.waitForIdle()
+            waitTicking("שליחה ל-Gemini")
+            rule.onNode(hasText("זה כל מה שיישלח", substring = true)).performScrollTo(); tick()
             captureScreenRoboImage("shots/coach_5send.png")
-            rule.onNodeWithText("שליחה ל-Gemini").performClick()
-            rule.mainClock.autoAdvance = false; tick(5)
+            rule.onNodeWithText("שליחה ל-Gemini").performClick(); tick(5)
             captureScreenRoboImage("shots/coach_6wait.png")
             rule.mainClock.autoAdvance = true
             wait("ההערכה שלך"); rule.waitForIdle(); captureScreenRoboImage("shots/coach_7answer.png")
@@ -140,8 +142,9 @@ class CoachFlowTest {
         runBlocking { app.settings.saveDisplay(DisplaySettings(theme = if (dark) ThemeMode.DARK else ThemeMode.LIGHT)) }
         GeminiKey.save(app, GeminiKey.Saved(key, true))
         ActivityScenario.launch<MainActivity>(Intent(app, MainActivity::class.java).putExtra(MainActivity.EXTRA_AI_PLAN, true)).use {
-            wait(get); rule.onNodeWithText(get).performScrollTo().performClick()
-            wait(send); rule.onNodeWithText(send).performClick()
+            wait(get); rule.mainClock.autoAdvance = false; rule.onNodeWithText(get).performScrollTo().performClick()
+            waitTicking(send); rule.onNodeWithText(send).performClick(); tick()
+            rule.mainClock.autoAdvance = true
             wait(title); rule.waitForIdle(); captureScreenRoboImage("shots/${name}_answer.png")
             rule.onNodeWithText(approve).performScrollTo().performClick()
             rule.waitUntil(20_000) { runBlocking { app.settings.aiPlan.first() } != null }
