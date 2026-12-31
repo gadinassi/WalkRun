@@ -105,7 +105,7 @@ class UpdateFlowTest {
         androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().setInTouchMode(true)
     }
     private fun has(s: String) = runCatching { rule.onAllNodes(hasText(s, substring = true)).fetchSemanticsNodes().isNotEmpty() }
-        .onFailure { if (!rule.mainClock.autoAdvance) println("SHOTLOG-HAS $s ${System.currentTimeMillis()} ${it.toString().take(1500)}") }.getOrDefault(false)
+        .onFailure { println("SHOTLOG-HAS $s ${System.currentTimeMillis()} ${it.toString().take(1500)}") }.getOrDefault(false)
     private fun wait(s: String) = try { rule.waitUntil(20_000) { has(s) } } catch (e: Throwable) { runCatching { captureScreenRoboImage("shots/debug.png") }; throw AssertionError("no: $s", e) }
     /** Dialogs with a text field have a blinking cursor, so the time is moved by hand. */
     private fun waitTicking(s: String) { rule.mainClock.autoAdvance = false; tick(20); captureScreenRoboImage("shots/tmp.png"); val end = System.currentTimeMillis() + 20_000; while (!has(s)) { if (System.currentTimeMillis() > end) { runCatching { captureScreenRoboImage("shots/debug.png") }; throw AssertionError("no: $s") }; tick(10) }; tick(10) }
@@ -179,7 +179,7 @@ assertTrue(has("קצר ב-")); assertFalse(has("יום חדש"))
             rule.onNodeWithText("חזרה").performClick(); wait("סיכום פעילות"); rule.waitUntil(20_000) { !has("השבוע במבט אחד") }
             AiPlanRequest.pending.value = AiPlanRequest.Open(reply.replace("30 min", "20 min"))
             println("SHOTLOG-NAV set ${AiPlanRequest.pending.value?.text?.length}")
-            wait("20 דקות"); assertTrue(has("דופק 84-118"))
+            val t0 = System.currentTimeMillis(); try { wait("20 דקות") } finally { println("SHOTLOG-NAV waited ${System.currentTimeMillis() - t0} at clock ${rule.mainClock.currentTime}") }; assertTrue(has("דופק 84-118"))
         }
     }
 }
