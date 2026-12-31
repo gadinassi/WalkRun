@@ -171,5 +171,5 @@ class CoachFlowTest {
     @Test @Config(qualifiers = "en-rUS-w392dp-h790dp-xhdpi") fun siteEn() = site(Lang.EN, "gem_en", "Get advice", "Send to Gemini", "Your assessment")
 
     @Test @Config(qualifiers = "iw-rIL-w392dp-h2700dp-xhdpi") fun resultHe() = result(Lang.HE, "res_he", "קבלת המלצה", "שליחה ל-Gemini", "ההערכה שלך", "אישור התוכנית", "השבוע במבט אחד", false)
-    @Test @Config(qualifiers = "en-rUS-w392dp-h2700dp-xhdpi") fun resultEn() = result(Lang.EN, "res_en", "Get advice", "Send to Gemini", "Your assessment", "Approve the plan", "The week at a glance", true)
+    @Test @Config(qualifiers = "en-rUS-w392dp-h2700dp-xhdpi") fun resultEn() = result(Lang.EN, "res_en", "Get advice", "Send to Gemini", "Your assessment", "Approve the plan", "The week at a glance", false)
 }
