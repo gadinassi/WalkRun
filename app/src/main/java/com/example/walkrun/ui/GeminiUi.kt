@@ -1,5 +1,6 @@
 package com.example.walkrun.ui
 
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
@@ -38,6 +39,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.example.walkrun.data.GeminiKey
 import com.example.walkrun.report.Gemini
@@ -53,6 +55,7 @@ internal const val GEMINI_MIN_AGE = 18
 /** The recommendation inside the app: one tap when there is a key, and a short setup when there is none. */
 @Composable
 internal fun GeminiCard(connected: Boolean, adult: Boolean, state: GeminiCoach.State, onAsk: () -> Unit, onSetup: () -> Unit, onCancel: () -> Unit) {
+    val context = LocalContext.current
     val dark = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color(0xFF0D47A1))
     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color(0xFF0D47A1), contentColor = Color.White)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -73,11 +76,19 @@ internal fun GeminiCard(connected: Boolean, adult: Boolean, state: GeminiCoach.S
                 else -> {
                     Text(t("הערכה ותוכנית לשבוע, בלי לצאת מהאפליקציה ובלי העתקה והדבקה. החיבור נעשה פעם אחת, עם מפתח אישי של Gemini.",
                         "An assessment and a plan for the week, without leaving the app and with nothing to copy or paste. You connect once, with your own Gemini key."))
-                    Button(onClick = onSetup, modifier = Modifier.fillMaxWidth().height(48.dp), colors = dark) { Text(t("חיבור ל-Gemini", "Connect to Gemini"), fontWeight = FontWeight.Bold) }
+                    Button(onClick = onSetup, modifier = Modifier.fillMaxWidth().height(48.dp), colors = dark) { Text(t("הזנת מפתח וחיבור", "Enter a key and connect"), fontWeight = FontWeight.Bold) }
+                    // Only until there is a key.
+                    TextButton(onClick = { openPage(context, Gemini.KEY_PAGE) }, colors = ButtonDefaults.textButtonColors(contentColor = Color.White)) {
+                        Text(t("אין לך מפתח? קבלת מפתח מ-Google ↗", "No key yet? Get one from Google ↗"), fontWeight = FontWeight.Bold, textDecoration = TextDecoration.Underline)
+                    }
                 }
             }
         }
     }
+}
+
+private fun openPage(context: Context, page: String) {
+    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(page))) }
 }
 
 /** What Google does with what is sent, by the kind of the key. */
@@ -98,7 +109,7 @@ internal fun GeminiKeyDialog(saved: GeminiKey.Saved?, onChange: (GeminiKey.Saved
     var agreed by remember { mutableStateOf(false) }
     var checking by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf<String?>(null) }
-    fun open(page: String) { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(page))) } }
+    fun open(page: String) = openPage(context, page)
 
     AlertDialog(
         onDismissRequest = { if (!checking) onClose() },
@@ -108,7 +119,7 @@ internal fun GeminiKeyDialog(saved: GeminiKey.Saved?, onChange: (GeminiKey.Saved
                 if (saved != null) Text(t("✓ מפתח שמור בטלפון הזה. אפשר להחליף אותו או למחוק.", "✓ A key is saved on this phone. You can replace or delete it."), fontWeight = FontWeight.Bold)
                 Text(t("1. ב-Google AI Studio נכנסים עם חשבון Google, יוצרים מפתח (Create API key) ומעתיקים אותו. יש מסלול חינמי.",
                     "1. In Google AI Studio, sign in with a Google account, make a key (Create API key) and copy it. There is a free plan."))
-                OutlinedButton(onClick = { open(Gemini.KEY_PAGE) }, modifier = Modifier.fillMaxWidth()) { Text(t("פתיחת Google AI Studio", "Open Google AI Studio")) }
+                OutlinedButton(onClick = { open(Gemini.KEY_PAGE) }, modifier = Modifier.fillMaxWidth()) { Text(t("קבלת מפתח מ-Google ↗", "Get a key from Google ↗")) }
                 Text(t("2. מדביקים את המפתח כאן. הוא נשמר מוצפן בטלפון הזה בלבד, ולא נכלל בגיבוי.", "2. Paste the key here. It is kept encrypted, only on this phone, and is not in the backup."))
                 OutlinedTextField(
                     key, { key = it.filterNot { c -> c.isWhitespace() }.take(200); problem = null }, modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !checking,
