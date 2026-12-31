@@ -42,7 +42,7 @@ object AiCoach {
     private val day = DateTimeFormatter.ofPattern("dd/MM")
 
     fun prompt(
-        workouts: List<WorkoutEntity>,
+        history: List<WorkoutEntity>,
         profile: UserProfile,
         goals: ReportSettings,
         training: TrainingSettings,
@@ -55,6 +55,8 @@ object AiCoach {
         forecast: Forecast? = null
     ): String = buildString {
         val maxHr = HrZones.maxHr(profile.age)
+        // Without the heart rate, also the load is not calculated from it.
+        val workouts = if (options.heartRate) history else history.map { it.withoutPulse() }
         val sorted = workouts.sortedByDescending { it.startTime }
         appendLine(t("אתה מאמן הליכה וריצה. הנה הנתונים שלי מאפליקציית AI Walking.",
             "You are a walking and running coach. Here is my data from the AI Walking app."))
@@ -83,7 +85,8 @@ object AiCoach {
             appendLine()
         }
 
-        appendLine(t("## יעדים והגדרות", "## Goals and settings"))
+        val settings = goals.weeklyGoalKm > 0 || goals.monthlyGoalKm > 0 || training.intervals
+        if (settings) appendLine(t("## יעדים והגדרות", "## Goals and settings"))
         val week = Week.currentRange()
         val weekKm = workouts.filter { it.startTime in week.first until week.second }.sumOf { it.distanceM } / 1000
         val month = Week.monthRange()
@@ -100,15 +103,16 @@ object AiCoach {
                     "Intervals: ${training.repeats} × run ${training.workSec} s / walk ${training.restSec} s, after a 5-minute warm-up.")
             )
         }
-        appendLine()
+        if (settings) appendLine()
 
         val st = Training.status(workouts, maxHr, now)
         appendLine(t("## עומס אימונים", "## Training load"))
         appendLine(t("עומס 7 ימים אחרונים ${st.week.roundToInt()}, שבוע רגיל ${st.usualWeek.roundToInt()}",
             "Load in the last 7 days ${st.week.roundToInt()}, usual week ${st.usualWeek.roundToInt()}") +
             (st.ratio?.let { t(" (${(it * 100).roundToInt()}% מהרגיל)", " (${(it * 100).roundToInt()}% of usual)") } ?: "") + ".")
-        appendLine(t("עומס = דקות × עוצמה 1–5 (לפי דופק, או הערכה לפי מהירות).",
-            "Load = minutes × intensity 1–5 (from heart rate, or estimated from speed)."))
+        appendLine(if (options.heartRate) t("עומס = דקות × עוצמה 1–5 (לפי דופק, או הערכה לפי מהירות).",
+            "Load = minutes × intensity 1–5 (from heart rate, or estimated from speed).")
+            else t("עומס = דקות × עוצמה 1–5 (הערכה לפי מהירות).", "Load = minutes × intensity 1–5 (estimated from speed)."))
         appendLine()
 
         appendLine(t("## שיאים וזמן צפוי", "## Records and predicted times"))
@@ -169,6 +173,8 @@ object AiCoach {
         append(AiPlan.request(AiPlan.firstDay(local, workoutToday), wishes.days, forecast.takeIf { options.weather }, block = !options.direct))
     }
 
+    private fun WorkoutEntity.withoutPulse() = copy(avgHr = null, maxHr = null)
+
     /** The goals come right after the request, because everything else is read in their light. Nothing when none were chosen. */
     private fun StringBuilder.appendWishes(w: AiWishes, withDays: Boolean) {
         val lines = w.lines(withDays)
@@ -184,7 +190,7 @@ object AiCoach {
      * Feedback on one workout: its details, the pace of each km ([splits]), and the workouts of the same type before it.
      */
     fun workoutPrompt(
-        w: WorkoutEntity,
+        workout: WorkoutEntity,
         splits: List<Split>,
         all: List<WorkoutEntity>,
         profile: UserProfile,
@@ -193,6 +199,7 @@ object AiCoach {
         wishes: AiWishes = AiWishes()
     ): String = buildString {
         val maxHr = HrZones.maxHr(profile.age)
+        val w = if (options.heartRate) workout else workout.withoutPulse()
         fun line(x: WorkoutEntity): String {
             val pace = Format.pace(Format.avgPace(x.durationMs, x.distanceM))
             val parts = mutableListOf(

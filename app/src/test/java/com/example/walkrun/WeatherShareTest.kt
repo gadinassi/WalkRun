@@ -132,6 +132,12 @@ class GoalsIntervalsAiTest {
         val none = com.example.walkrun.report.AiCoach.prompt(listOf(w), p, com.example.walkrun.data.ReportSettings(),
             com.example.walkrun.data.TrainingSettings(), com.example.walkrun.report.AiCoach.Options(false, false))
         assertTrue(!none.contains("גובה") && !none.contains("דופק ממוצע"))
+        // Without the heart rate the load says nothing about it either.
+        fun hidden(hr: Int?) = com.example.walkrun.report.AiCoach.prompt(listOf(w.copy(avgHr = hr)), p, com.example.walkrun.data.ReportSettings(),
+            com.example.walkrun.data.TrainingSettings(), com.example.walkrun.report.AiCoach.Options(false, false, direct = true), now = w.startTime + 3_600_000)
+        assertEquals(hidden(null), hidden(165))
+        // The answer comes back in fields: no block to copy.
+        assertTrue(!hidden(null).contains("```") && hidden(null).contains("days"))
     }
 }
 
