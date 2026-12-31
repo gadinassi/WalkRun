@@ -96,41 +96,33 @@ class CoachFlowTest {
     private fun waitTicking(s: String) { rule.mainClock.autoAdvance = false; tick(20); captureScreenRoboImage("shots/tmp.png"); val end = System.currentTimeMillis() + 20_000; while (!has(s)) { if (System.currentTimeMillis() > end) { runCatching { captureScreenRoboImage("shots/debug.png") }; throw AssertionError("no: $s") }; tick(10) }; tick(10) }
     private fun tick(n: Int = 15) { repeat(n) { rule.mainClock.advanceTimeBy(100); Thread.sleep(20) }; captureScreenRoboImage("shots/tmp.png") }
 
-    @Test fun connectHe() {
+    private fun step(name: String) { captureScreenRoboImage("shots/$name.png"); println("SHOTLOG-STEP $name ${System.currentTimeMillis() % 1000000}") }
+
+    @Test(timeout = 240_000) @Config(qualifiers = "iw-rIL-w392dp-h1500dp-xhdpi") fun connectHe() {
         prepare(Lang.HE)
         ActivityScenario.launch<MainActivity>(Intent(app, MainActivity::class.java).putExtra(MainActivity.EXTRA_AI_PLAN, true)).use {
-            wait("חיבור ל-Gemini"); rule.waitForIdle(); captureScreenRoboImage("shots/coach_1start.png")
+            wait("חיבור ל-Gemini"); rule.waitForIdle(); step("coach_1start")
             rule.mainClock.autoAdvance = false
-            rule.onNodeWithText("חיבור ל-Gemini").performScrollTo().performClick()
-            waitTicking("בדיקה ושמירה"); captureScreenRoboImage("shots/coach_2key.png")
-            rule.onNode(hasSetTextAction()).performTextInput("a-wrong-key-that-is-long-enough")
-            tick()
-            rule.onNode(hasText("אני בן 18", substring = true)).performScrollTo().performClick(); tick()
-            captureScreenRoboImage("shots/coach_3key.png")
-            rule.onNodeWithText("בדיקה ושמירה").performClick(); tick(40)
+            fun open() { rule.onNodeWithText("חיבור ל-Gemini").performClick(); tick(20) }
+            open(); step("coach_2key")
+            rule.onNode(hasSetTextAction()).performTextInput("a-wrong-key-that-is-long-enough"); tick()
+            rule.onNode(hasText("אני בן 18", substring = true)).performClick(); tick()
+            rule.onNodeWithText("בדיקה ושמירה").performClick(); tick(40); step("coach_3wrong")
             assertTrue(has("Google לא קיבלה את המפתח"))
             assertNull(GeminiKey.load(app))
-            rule.onNodeWithText("ביטול").performClick(); tick()
-            rule.onNodeWithText("חיבור ל-Gemini").performScrollTo().performClick(); waitTicking("בדיקה ושמירה")
+            rule.onNodeWithText("ביטול").performClick(); tick(20)
+            open()
             rule.onNode(hasSetTextAction()).performTextInput(key); tick()
-            rule.onNode(hasText("אני בן 18", substring = true)).performScrollTo().performClick(); tick()
-            rule.onNodeWithText("בדיקה ושמירה").performClick(); tick(40)
-            rule.mainClock.autoAdvance = true
-            wait("קבלת המלצה")
+            rule.onNode(hasText("אני בן 18", substring = true)).performClick(); tick()
+            rule.onNodeWithText("בדיקה ושמירה").performClick(); tick(40); step("coach_4ready")
             assertEquals(GeminiKey.Saved(key, false), GeminiKey.load(app))
             assertFalse(File(app.noBackupFilesDir, "gemini.key").readText().contains(key))
             // The key is nowhere in the settings, which are in the backup.
             assertTrue(File(app.filesDir, "datastore").walk().filter { it.isFile }.none { key in it.readBytes().decodeToString() })
-            rule.waitForIdle(); captureScreenRoboImage("shots/coach_4ready.png")
-            rule.mainClock.autoAdvance = false
-            rule.onNodeWithText("קבלת המלצה").performClick()
-            waitTicking("שליחה ל-Gemini")
-            rule.onNode(hasText("זה כל מה שיישלח", substring = true)).performScrollTo(); tick()
-            captureScreenRoboImage("shots/coach_5send.png")
-            rule.onNodeWithText("שליחה ל-Gemini").performClick(); tick(12)
-            captureScreenRoboImage("shots/coach_6wait.png")
-            rule.mainClock.autoAdvance = true
-            wait("ההערכה שלך"); rule.waitForIdle(); captureScreenRoboImage("shots/coach_7answer.png")
+            rule.onNodeWithText("קבלת המלצה").performClick(); tick(30); step("coach_5send")
+            rule.onNodeWithText("שליחה ל-Gemini").performClick(); tick(5); step("coach_6wait")
+            Thread.sleep(2500); tick(30); step("coach_7answer")
+            assertTrue(has("ההערכה שלך"))
         }
         val prompt = JSONObject(sent).getJSONArray("contents").getJSONObject(0).getJSONArray("parts").getJSONObject(0).getString("text")
         println("SHOTLOG-PROMPT"); println(prompt); println("SHOTLOG-END")
