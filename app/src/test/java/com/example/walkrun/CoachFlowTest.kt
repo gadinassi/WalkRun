@@ -93,7 +93,7 @@ class CoachFlowTest {
         .onFailure { if (!rule.mainClock.autoAdvance) println("SHOTLOG-HAS $s ${System.currentTimeMillis()} ${it.toString().take(1500)}") }.getOrDefault(false)
     private fun wait(s: String) = try { rule.waitUntil(20_000) { has(s) } } catch (e: Throwable) { runCatching { captureScreenRoboImage("shots/debug.png") }; throw AssertionError("no: $s", e) }
     /** Dialogs with a text field have a blinking cursor, so the time is moved by hand. */
-    private fun waitTicking(s: String) { rule.mainClock.autoAdvance = false; tick(20); val end = System.currentTimeMillis() + 20_000; while (!has(s)) { if (System.currentTimeMillis() > end) { runCatching { captureScreenRoboImage("shots/debug.png") }; throw AssertionError("no: $s") }; tick(10) }; tick(10) }
+    private fun waitTicking(s: String) { rule.mainClock.autoAdvance = false; tick(20); captureScreenRoboImage("shots/tmp.png"); val end = System.currentTimeMillis() + 20_000; while (!has(s)) { if (System.currentTimeMillis() > end) { runCatching { captureScreenRoboImage("shots/debug.png") }; throw AssertionError("no: $s") }; tick(10) }; tick(10) }
     private fun tick(n: Int = 15) = repeat(n) { rule.mainClock.advanceTimeBy(100); org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(100)); Thread.sleep(20) }
 
     @Test fun connectHe() {
