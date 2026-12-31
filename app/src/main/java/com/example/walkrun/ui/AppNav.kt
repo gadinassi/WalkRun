@@ -89,7 +89,8 @@ fun AppNav(app: WalkRunApp) {
         if (app.settings.account.first() == null) return@LaunchedEffect
         AiPlanRequest.pending.value = null
         sharedPlan = r.text
-        nav.navigate("ai_plan") { popUpTo("home"); launchSingleTop = true }
+        // Already there, for example after the request was sent from it: the open screen reads the text. A second one would lose it.
+        if (nav.currentBackStackEntry?.destination?.route?.startsWith("ai_plan") != true) nav.navigate("ai_plan") { popUpTo("home"); launchSingleTop = true }
     }
     LaunchedEffect(Unit) {
         WalkRunWidget.refresh(context)

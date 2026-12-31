@@ -144,11 +144,15 @@ fun AiPlanScreen(app: WalkRunApp, sharedText: String?, onSharedTextUsed: () -> U
     val scroll = rememberScrollState()
     val today = LocalDate.now()
 
-    fun read(text: String) {
-        val maxHr = HrZones.maxHr(profile.age)
+    // The saved values are read here, because the screen can open with a text before they are on it.
+    suspend fun read(text: String) {
+        val maxHr = HrZones.maxHr(app.settings.profile.first().age)
+        val now = app.settings.aiPlan.first()
+        asking = false
+        askingGemini = false
         when (val r = AiPlan.parse(text, LocalDate.now(), maxHr)) {
             // It is not known here whether it was asked for as an update, so the plan of now is only for comparison.
-            is AiPlan.Companion.Parsed.Found -> { draftText = r.plan.onto(plan, maxHr).encode(); draftAdvice = null; draftUpdate = false; tune = true; problem = null }
+            is AiPlan.Companion.Parsed.Found -> { draftText = r.plan.onto(now, maxHr).encode(); draftAdvice = null; draftUpdate = false; tune = true; problem = null }
             AiPlan.Companion.Parsed.Past -> problem = t("התאריכים בתוכנית הזו כבר עברו. בקש מה-AI תוכנית חדשה.", "The dates of this plan have passed. Ask the AI for a new plan.")
             AiPlan.Companion.Parsed.Nothing -> problem = t(
                 "לא נמצאה תוכנית בטקסט. העתק את הבלוק הנפרד בסוף התשובה של ה-AI, עם השורות שמתחילות בתאריך, ונסה שוב.",
@@ -268,7 +272,7 @@ fun AiPlanScreen(app: WalkRunApp, sharedText: String?, onSharedTextUsed: () -> U
                 onAsk = { updating = false; asking = true }, onPaste = {
                 val text = clipboardText(context)
                 if (text.isNullOrBlank()) problem = t("אין טקסט מועתק. העתק קודם את התוכנית מהתשובה של ה-AI.", "Nothing was copied. Copy the plan from the AI's answer first.")
-                else read(text)
+                else scope.launch { read(text) }
             })
             if (saved != null) TextButton(onClick = { confirmDelete = true }, modifier = Modifier.fillMaxWidth()) { Text(t("מחיקת התוכנית", "Delete the plan")) }
         }

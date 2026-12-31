@@ -112,7 +112,10 @@ internal fun WeekChart(plan: AiPlan, forecast: Forecast?, today: LocalDate, befo
                     Column(Modifier.weight(1f).clearAndSetSemantics { contentDescription = spoken }, horizontalAlignment = Alignment.CenterHorizontally) {
                         val high = if (d.rest) 3 else (100 * d.estimatedMinutes / most).coerceAtLeast(6)
                         val line = was(d)?.let { 100 * it / most }
-                        Text(if (d.rest) "" else "${d.estimatedMinutes}", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                        // The number belongs to the bar: below the line of before, when there is room.
+                        val under = line != null && line - high >= 22
+                        val number: @Composable (Modifier) -> Unit = { Text(if (d.rest) "" else "${d.estimatedMinutes}", it, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold) }
+                        if (!under) number(Modifier)
                         Box(Modifier.width(32.dp).height(maxOf(high, line ?: 0).dp + 1.dp), contentAlignment = Alignment.BottomCenter) {
                             Box(
                                 Modifier.width(22.dp).height(high.dp)
@@ -121,6 +124,7 @@ internal fun WeekChart(plan: AiPlan, forecast: Forecast?, today: LocalDate, befo
                                         if (d.rest) RoundedCornerShape(0.dp) else RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp)
                                     )
                             )
+                            if (under) number(Modifier.align(Alignment.BottomCenter).padding(bottom = high.dp))
                             // How long the day was before the update.
                             if (line != null) Box(Modifier.align(Alignment.BottomCenter).padding(bottom = line.dp).width(32.dp).height(2.dp).background(ink))
                         }
@@ -132,7 +136,7 @@ internal fun WeekChart(plan: AiPlan, forecast: Forecast?, today: LocalDate, befo
                     }
                 }
             }
-            Text(t("דקות בכל יום, בערך.", "Minutes on each day, about.") + if (days.any { was(it) != null }) t(" הקו השחור: לפני העדכון.", " The line: before the update.") else "", style = MaterialTheme.typography.bodySmall, color = muted)
+            Text(t("דקות בכל יום, בערך.", "Minutes on each day, about.") + if (days.any { was(it) != null }) t(" הקו: לפני העדכון.", " The line: before the update.") else "", style = MaterialTheme.typography.bodySmall, color = muted)
         }
     }
 }
