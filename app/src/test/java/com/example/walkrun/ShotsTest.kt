@@ -77,16 +77,16 @@ class ShotsTest {
     @Test fun trendDark() = shot("trend_dark", ThemeMode.DARK) { Trends() }
     @Test fun challenge() = shot("challenge") { Challenges() }
     @Test fun challengeEn() = shot("challenge_en_dark", ThemeMode.DARK, Lang.EN) { Challenges() }
-    @Test fun planDraft() = shot("plan_draft") { PlanDraft(plan, history, PlanReminder(), AiWishes(), null, {}, {}, null, emptyList(), true, {}, true, {}, {}, {}) }
+    @Test fun planDraft() = shot("plan_draft") { PlanDraft(plan, history, PlanReminder(), AiWishes(), null, {}, {}, null, false, null, emptyList(), true, {}, true, {}, {}, {}) }
     @Test fun planActive() = shot("plan_active") {
         PlanToday(plan, history, today, true) {}
         PlanToday(plan, history, today.plusDays(1), true) {}
         ReminderCard(PlanReminder(), false) {}
-        HowTo(true, {}, {})
+        HowTo(true, {}, {}, {})
     }
     @Test fun planActiveDark() = shot("plan_active_dark", ThemeMode.DARK, Lang.EN) {
         PlanToday(plan, history, today, true) {}
         ReminderCard(PlanReminder(), true) {}
-        HowTo(false, {}, {})
+        HowTo(false, null, {}, {})
     }
 }
