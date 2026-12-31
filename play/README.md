@@ -65,7 +65,7 @@ AI Walking מקליטה את ההליכה או הריצה שלך, בונה לך 
 • עומס אימונים והמלצת התאוששות
 • יעדים שבועיים וחודשיים, יעד צעדים יומי, לוח שנה ורצף ימים
 • 21 הישגים, וסיכום שנה לשיתוף
-• המלצה ותוכנית שבועית מ-Gemini בתוך האפליקציה (עם מפתח אישי), או דרך עוזר AI לבחירתך, עם הנחיה בקול לפי הקצב, הסבבים והדופק שבתוכנית
+• המלצה ותוכנית שבועית מ-Gemini בתוך האפליקציה (עם מפתח אישי), או דרך עוזר AI לבחירתך, עם הנחיה בקול לפי הקצב, הסבבים והדופק שבתוכנית, ועדכון התוכנית אחרי כל אימון לפי מה שהיה והתחזית
 
 עוד
 • מזג אוויר ואזהרת חום, שיתוף ב-WhatsApp, ייצוא GPX ל-Strava
@@ -107,7 +107,7 @@ PROGRESS
 • Training load and recovery advice
 • Weekly and monthly goals, a daily step goal, calendar and streaks
 • 21 achievements and a shareable year in review
-• Advice and a weekly plan from Gemini inside the app (with your own key), or through the AI assistant of your choice, with voice guidance by the pace, rounds and heart rate of the plan
+• Advice and a weekly plan from Gemini inside the app (with your own key), or through the AI assistant of your choice, with voice guidance by the pace, rounds and heart rate of the plan, and an update of the plan after each workout by how it went and by the forecast
 
 MORE
 • Weather and heat warnings, WhatsApp sharing, GPX export for Strava
