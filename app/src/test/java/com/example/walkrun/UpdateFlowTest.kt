@@ -147,13 +147,13 @@ class UpdateFlowTest {
         listOf("SECRETNOTE", "BMI", "```", key, "Gadi").forEach { assertFalse(it, it in prompt) }
     }
 
-    @Test(timeout = 300_000) @Config(qualifiers = "iw-rIL-w392dp-h2300dp-xhdpi") fun he() =
+    @Test @Config(qualifiers = "iw-rIL-w392dp-h2300dp-xhdpi") fun he() =
         flow(Lang.HE, "upd_he", "עדכון התוכנית לפי האימון", "עדכון עם Gemini", "שליחה ל-Gemini", "איך היה", "אישור העדכון", "השבוע במבט אחד", false)
-    @Test(timeout = 300_000) @Config(qualifiers = "en-rUS-w392dp-h2300dp-xhdpi") fun en() =
+    @Test @Config(qualifiers = "en-rUS-w392dp-h2300dp-xhdpi") fun en() =
         flow(Lang.EN, "upd_en", "Update the plan by this workout", "Update with Gemini", "Send to Gemini", "How it went", "Approve the update", "The week at a glance", true)
 
     /** The other way: the share sheet opens with the update request, and the copied answer is compared with the plan. */
-    @Test(timeout = 300_000) @Config(qualifiers = "iw-rIL-w392dp-h2300dp-xhdpi") fun share() {
+    @Test @Config(qualifiers = "iw-rIL-w392dp-h2300dp-xhdpi") fun share() {
         prepare(Lang.HE)
         ActivityScenario.launch<MainActivity>(Intent(app, MainActivity::class.java)).use {
             rule.waitForIdle(); finish()

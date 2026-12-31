@@ -86,12 +86,10 @@ fun AppNav(app: WalkRunApp) {
     var sharedPlan by remember { mutableStateOf<String?>(null) }
     val planRequest by AiPlanRequest.pending.collectAsStateWithLifecycle()
     LaunchedEffect(planRequest) {
-        println("SHOTLOG-NAV request=${planRequest?.text?.length} at=${nav.currentBackStackEntry?.destination?.route}")
         val r = planRequest ?: return@LaunchedEffect
         if (app.settings.account.first() == null) return@LaunchedEffect
         AiPlanRequest.pending.value = null
         sharedPlan = r.text
-        println("SHOTLOG-NAV go from=${nav.currentBackStackEntry?.destination?.route}")
         // Already there, for example after the request was sent from it: the open screen reads the text. A second one would lose it.
         if (nav.currentBackStackEntry?.destination?.route?.startsWith("ai_plan") != true) nav.navigate("ai_plan") { popUpTo("home"); launchSingleTop = true }
     }
