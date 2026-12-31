@@ -170,6 +170,8 @@ class SettingsRepository(private val context: Context) {
         val AI_GUIDE = booleanPreferencesKey("ai_guide")
         /** The assessment that came with the plan (AiAdvice.encode). */
         val AI_ADVICE = stringPreferencesKey("ai_advice")
+        /** What the user chose to send to Gemini the last time. Not set = by the kind of the key. */
+        val GEMINI_SEND = stringSetPreferencesKey("gemini_send")
         /** Daily step goal. 0 = off. */
         val DAILY_STEPS = intPreferencesKey("daily_steps_goal")
         /** Route planner start points (SavedPlace.encode). */
@@ -411,6 +413,13 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setAiGuide(on: Boolean) {
         context.dataStore.edit { it[Keys.AI_GUIDE] = on }
+    }
+
+    /** The choices of the last request to Gemini, so an update after each workout does not ask again. Null = none yet. */
+    val geminiSend: Flow<Set<String>?> = context.dataStore.data.map { it[Keys.GEMINI_SEND] }
+
+    suspend fun setGeminiSend(s: Set<String>?) {
+        context.dataStore.edit { if (s == null) it.remove(Keys.GEMINI_SEND) else it[Keys.GEMINI_SEND] = s }
     }
 
     /** The assessment that came with the plan. Null for a plan that was pasted. */

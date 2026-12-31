@@ -24,6 +24,7 @@ import com.example.walkrun.tracking.HrZones
 import com.example.walkrun.util.Format
 import com.example.walkrun.util.t
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlin.math.roundToInt
@@ -39,6 +40,9 @@ object AiCoach {
         val personal: Boolean = true, val heartRate: Boolean = true, val weather: Boolean = true, val note: Boolean = true, val direct: Boolean = false
     )
 
+    /** An update of the plan of now: after [workout], or when null, by what was done until now. */
+    data class Update(val plan: AiPlan, val workout: WorkoutEntity? = null, val splits: List<Split> = emptyList())
+
     private val day = DateTimeFormatter.ofPattern("dd/MM")
 
     fun prompt(
@@ -52,7 +56,8 @@ object AiCoach {
         lastPlan: AiPlan? = null,
         wishes: AiWishes = AiWishes(),
         weights: List<WeightEntity> = emptyList(),
-        forecast: Forecast? = null
+        forecast: Forecast? = null,
+        update: Update? = null
     ): String = buildString {
         val maxHr = HrZones.maxHr(profile.age)
         // Without the heart rate, also the load is not calculated from it.
@@ -60,7 +65,14 @@ object AiCoach {
         val sorted = workouts.sortedByDescending { it.startTime }
         appendLine(t("אתה מאמן הליכה וריצה. הנה הנתונים שלי מאפליקציית AI Walking.",
             "You are a walking and running coach. Here is my data from the AI Walking app."))
-        if (options.direct) appendLine(t("כתוב לי בעברית, בקצרה: הערכה של המצב שלי, מה טוב ומה כדאי לשפר, תוכנית ל-7 הימים הבאים, ודגשים לבריאות ולמניעת פציעות.",
+        if (update != null) {
+            appendLine(if (update.workout != null) t("סיימתי אימון. עדכן את התוכנית השבועית שלי לפי מה שהיה באימון, מה שנשאר לשבוע והתחזית.",
+                "I finished a workout. Update my weekly plan by how the workout went, what is left of the week and the forecast.")
+                else t("עדכן את התוכנית השבועית שלי לפי מה שביצעתי עד עכשיו, מה שנשאר לשבוע והתחזית.",
+                    "Update my weekly plan by what I did until now, what is left of the week and the forecast."))
+            appendLine(t("כתוב לי בעברית, בקצרה: איך היה לעומת התוכנית, מה טוב ומה כדאי לשפר, מה שינית בתוכנית ולמה, ודגשים לבריאות ולמניעת פציעות.",
+                "Write in English, briefly: how it went against the plan, what is good and what to improve, what you changed in the plan and why, and tips for health and injury prevention."))
+        } else if (options.direct) appendLine(t("כתוב לי בעברית, בקצרה: הערכה של המצב שלי, מה טוב ומה כדאי לשפר, תוכנית ל-7 הימים הבאים, ודגשים לבריאות ולמניעת פציעות.",
             "Write in English, briefly: an assessment of where I stand, what is good and what to improve, a plan for the next 7 days, and tips for health and injury prevention."))
         else appendLine(t("תן לי בעברית, בקצרה ובנקודות: 1) הערכה של המצב שלי, 2) מה טוב ומה כדאי לשפר, " +
             "3) תוכנית ל-7 הימים הבאים (ימים, סוג אימון, מרחק או זמן, קצב), 4) דגשים לבריאות ולמניעת פציעות.",
@@ -82,6 +94,13 @@ object AiCoach {
                 }
             }
             if (options.heartRate) appendLine(t("דופק מרבי משוער: $maxHr.", "Estimated max heart rate: $maxHr bpm."))
+            appendLine()
+        }
+
+        update?.workout?.let { done ->
+            val w = if (options.heartRate) done else done.withoutPulse()
+            appendLine(t("## האימון שסיימתי", "## The workout I finished"))
+            appendWorkout(w, update.splits, maxHr, options, zone)
             appendLine()
         }
 
@@ -165,12 +184,20 @@ object AiCoach {
 
         val local = Instant.ofEpochMilli(now).atZone(zone).toLocalDateTime()
         val today = local.toLocalDate()
-        lastPlan?.let { AiPlan.report(it, workouts, today, zone) }?.takeIf { it.isNotEmpty() }?.let {
+        if (update != null) {
+            appendLine(AiPlan.progress(update.plan, workouts, today, maxHr, options.note, zone))
+            appendLine()
+        } else lastPlan?.let { AiPlan.report(it, workouts, today, zone) }?.takeIf { it.isNotEmpty() }?.let {
             appendLine(it)
             appendLine()
         }
-        val workoutToday = workouts.any { Instant.ofEpochMilli(it.startTime).atZone(zone).toLocalDate() == today }
-        append(AiPlan.request(AiPlan.firstDay(local, workoutToday), wishes.days, forecast.takeIf { options.weather }, block = !options.direct))
+        append(AiPlan.request(firstDay(workouts, now, zone), wishes.days, forecast.takeIf { options.weather }, block = !options.direct, update = update != null))
+    }
+
+    /** The first date of the plan that is asked for now. */
+    fun firstDay(workouts: List<WorkoutEntity>, now: Long = System.currentTimeMillis(), zone: ZoneId = ZoneId.systemDefault()): LocalDate {
+        val local = Instant.ofEpochMilli(now).atZone(zone).toLocalDateTime()
+        return AiPlan.firstDay(local, workouts.any { Instant.ofEpochMilli(it.startTime).atZone(zone).toLocalDate() == local.toLocalDate() })
     }
 
     private fun WorkoutEntity.withoutPulse() = copy(avgHr = null, maxHr = null)
@@ -184,6 +211,37 @@ object AiCoach {
         lines.forEach { appendLine(it) }
         appendLine(if (withDays) t("התאם את ההערכה ואת התוכנית לכך.", "Fit the assessment and the plan to this.")
             else t("התאם את הפידבק לכך.", "Fit the feedback to this."))
+    }
+
+    /** One workout in one line, without its type. */
+    private fun line(x: WorkoutEntity, options: Options, zone: ZoneId): String {
+        val pace = Format.pace(Format.avgPace(x.durationMs, x.distanceM))
+        val parts = mutableListOf(
+            Instant.ofEpochMilli(x.startTime).atZone(zone).toLocalDate().format(day),
+            "${Format.km(x.distanceM)} ${t("ק\"מ", "km")}",
+            Format.duration(x.durationMs),
+            t("קצב $pace", "pace $pace")
+        )
+        if (options.heartRate) x.avgHr?.let { parts += t("דופק ממוצע $it", "avg HR $it bpm") + (x.maxHr?.let { m -> t(" (מרבי $m)", " (max $m)") } ?: "") }
+        Training.cadence(x)?.let { parts += t("$it צעדים לדקה", "$it steps/min") }
+        if (x.elevationGainM >= 5) parts += t("טיפוס ${x.elevationGainM.roundToInt()} מ'", "climb ${x.elevationGainM.roundToInt()} m")
+        return parts.joinToString(" · ")
+    }
+
+    /** One workout with its weather, its load and the pace of each km. */
+    private fun StringBuilder.appendWorkout(w: WorkoutEntity, splits: List<Split>, maxHr: Int, options: Options, zone: ZoneId) {
+        appendLine("${WorkoutType.from(w.type).label} · ${line(w, options, zone)}")
+        w.feelsC?.let { appendLine(t("מזג אוויר: מורגש ${it.roundToInt()}°", "Weather: feels like ${it.roundToInt()}°") + (w.humidity?.let { h -> t(", לחות $h%", ", humidity $h%") } ?: "") + ".") }
+        appendLine(t("עומס האימון: ${Training.load(w, maxHr).value.roundToInt()} (דקות × עוצמה 1–5).",
+            "Workout load: ${Training.load(w, maxHr).value.roundToInt()} (minutes × intensity 1–5)."))
+        if (splits.isNotEmpty()) {
+            appendLine()
+            appendLine(t("## קצב לכל ק\"מ", "## Pace per km"))
+            splits.forEach {
+                val partial = if (it.fraction < 0.995) t(" (חלקי, ${fmt1(it.fraction)} ק\"מ)", " (partial, ${fmt1(it.fraction)} km)") else ""
+                appendLine("${it.index}: ${Format.pace(it.pace)}$partial")
+            }
+        }
     }
 
     /**
@@ -200,19 +258,6 @@ object AiCoach {
     ): String = buildString {
         val maxHr = HrZones.maxHr(profile.age)
         val w = if (options.heartRate) workout else workout.withoutPulse()
-        fun line(x: WorkoutEntity): String {
-            val pace = Format.pace(Format.avgPace(x.durationMs, x.distanceM))
-            val parts = mutableListOf(
-                Instant.ofEpochMilli(x.startTime).atZone(zone).toLocalDate().format(day),
-                "${Format.km(x.distanceM)} ${t("ק\"מ", "km")}",
-                Format.duration(x.durationMs),
-                t("קצב $pace", "pace $pace")
-            )
-            if (options.heartRate) x.avgHr?.let { parts += t("דופק ממוצע $it", "avg HR $it bpm") + (x.maxHr?.let { m -> t(" (מרבי $m)", " (max $m)") } ?: "") }
-            Training.cadence(x)?.let { parts += t("$it צעדים לדקה", "$it steps/min") }
-            if (x.elevationGainM >= 5) parts += t("טיפוס ${x.elevationGainM.roundToInt()} מ'", "climb ${x.elevationGainM.roundToInt()} m")
-            return parts.joinToString(" · ")
-        }
         appendLine(t("אתה מאמן הליכה וריצה. הנה אימון שעשיתי, מאפליקציית AI Walking.",
             "You are a walking and running coach. Here is a workout I did, from the AI Walking app."))
         appendLine(t("תן לי בעברית, בקצרה ובנקודות: 1) פידבק על האימון, 2) מה היה טוב ומה כדאי לשפר, " +
@@ -222,22 +267,11 @@ object AiCoach {
         appendWishes(wishes, withDays = false)
         appendLine()
         appendLine(t("## האימון", "## The workout"))
-        appendLine("${WorkoutType.from(w.type).label} · ${line(w)}")
-        w.feelsC?.let { appendLine(t("מזג אוויר: מורגש ${it.roundToInt()}°", "Weather: feels like ${it.roundToInt()}°") + (w.humidity?.let { h -> t(", לחות $h%", ", humidity $h%") } ?: "") + ".") }
-        appendLine(t("עומס האימון: ${Training.load(w, maxHr).value.roundToInt()} (דקות × עוצמה 1–5).",
-            "Workout load: ${Training.load(w, maxHr).value.roundToInt()} (minutes × intensity 1–5)."))
-        if (splits.isNotEmpty()) {
-            appendLine()
-            appendLine(t("## קצב לכל ק\"מ", "## Pace per km"))
-            splits.forEach {
-                val partial = if (it.fraction < 0.995) t(" (חלקי, ${fmt1(it.fraction)} ק\"מ)", " (partial, ${fmt1(it.fraction)} km)") else ""
-                appendLine("${it.index}: ${Format.pace(it.pace)}$partial")
-            }
-        }
+        appendWorkout(w, splits, maxHr, options, zone)
         val before = all.filter { it.id != w.id && it.type == w.type && it.startTime < w.startTime }.sortedByDescending { it.startTime }.take(5)
         appendLine()
         appendLine(t("## האימונים הקודמים מאותו סוג", "## Earlier workouts of the same type"))
-        if (before.isEmpty()) appendLine(t("אין. זה הראשון.", "None. This is the first.")) else before.forEach { appendLine(line(it)) }
+        if (before.isEmpty()) appendLine(t("אין. זה הראשון.", "None. This is the first.")) else before.forEach { appendLine(line(it, options, zone)) }
         if (options.personal) {
             appendLine()
             appendLine(t("## פרטים אישיים", "## Personal details"))

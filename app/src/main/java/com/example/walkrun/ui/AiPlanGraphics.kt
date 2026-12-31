@@ -29,6 +29,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.example.walkrun.data.AiAdvice
@@ -60,6 +61,7 @@ internal fun AdviceCard(a: AiAdvice) {
             if (a.summary.isNotEmpty()) Text(a.summary, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Points("✓", Color(0xFF1B5E20), t("מה טוב", "What is good"), a.good)
             Points("↑", Color(0xFF9A3D00), t("מה לשפר", "What to improve"), a.improve)
+            Points("↻", Color(0xFF0D47A1), t("מה השתנה בתוכנית", "What changed in the plan"), a.changes)
             Points("♥", Color(0xFFA3123A), t("בריאות ומניעת פציעות", "Health and injury prevention"), a.care)
             Text(t("נכתב על ידי Gemini. AI יכול לטעות, וזה לא ייעוץ רפואי.", "Written by Gemini. AI can make mistakes, and this is not medical advice."), style = MaterialTheme.typography.bodySmall)
         }
@@ -80,12 +82,18 @@ private fun Points(mark: String, color: Color, title: String, items: List<String
     }
 }
 
-/** The week at a glance: how long each day is, and whether it is a walk or a run. The first day comes first in the reading direction. */
+/**
+ * The week at a glance: how long each day is, and whether it is a walk or a run. The first day comes first in the reading direction.
+ * [before]: the plan before an update; a line marks how long the day was in it, when that changed.
+ */
 @Composable
-internal fun WeekChart(plan: AiPlan, forecast: Forecast?, today: LocalDate, isDone: (AiDay) -> Boolean = { false }) {
+internal fun WeekChart(plan: AiPlan, forecast: Forecast?, today: LocalDate, before: AiPlan? = null, isDone: (AiDay) -> Boolean = { false }) {
     // More than a week does not fit: the days that are still ahead come first.
     val days = plan.days.let { l -> if (l.size <= AiPlan.DAYS) l else l.dropWhile { it.date < today }.take(AiPlan.DAYS).ifEmpty { l.takeLast(AiPlan.DAYS) } }
-    val most = days.maxOf { it.estimatedMinutes }.coerceAtLeast(1)
+    /** How long the day was before, when it is not about the same now. */
+    fun was(d: AiDay): Int? = before?.on(d.date)?.estimatedMinutes?.takeIf { kotlin.math.abs(it - d.estimatedMinutes) >= 3 }
+    val most = days.maxOf { maxOf(it.estimatedMinutes, was(it) ?: 0) }.coerceAtLeast(1)
+    val ink = MaterialTheme.colorScheme.onSurface
     val walk = walkColor()
     val run = runColor()
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
@@ -99,16 +107,23 @@ internal fun WeekChart(plan: AiPlan, forecast: Forecast?, today: LocalDate, isDo
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
                 days.forEach { d ->
                     val name = YearReview.DAYS.getValue(d.date.dayOfWeek)
-                    val spoken = "$name: ${d.summary}" + if (d.rest) "" else t(", כ-${d.estimatedMinutes} דקות", ", about ${d.estimatedMinutes} minutes")
+                    val spoken = "$name: ${d.summary}" + if (d.rest) "" else t(", כ-${d.estimatedMinutes} דקות", ", about ${d.estimatedMinutes} minutes") +
+                        (was(d)?.let { t(", לפני העדכון $it", ", $it before the update") } ?: "")
                     Column(Modifier.weight(1f).clearAndSetSemantics { contentDescription = spoken }, horizontalAlignment = Alignment.CenterHorizontally) {
+                        val high = if (d.rest) 3 else (100 * d.estimatedMinutes / most).coerceAtLeast(6)
+                        val line = was(d)?.let { 100 * it / most }
                         Text(if (d.rest) "" else "${d.estimatedMinutes}", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                        Box(
-                            Modifier.width(22.dp).height(if (d.rest) 3.dp else (100 * d.estimatedMinutes / most).coerceAtLeast(6).dp)
-                                .background(
-                                    when (d.type) { null -> MaterialTheme.colorScheme.outlineVariant; WorkoutType.WALK -> walk; WorkoutType.RUN -> run },
-                                    if (d.rest) RoundedCornerShape(0.dp) else RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp)
-                                )
-                        )
+                        Box(Modifier.width(32.dp).height(maxOf(high, line ?: 0).dp + 1.dp), contentAlignment = Alignment.BottomCenter) {
+                            Box(
+                                Modifier.width(22.dp).height(high.dp)
+                                    .background(
+                                        when (d.type) { null -> MaterialTheme.colorScheme.outlineVariant; WorkoutType.WALK -> walk; WorkoutType.RUN -> run },
+                                        if (d.rest) RoundedCornerShape(0.dp) else RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp)
+                                    )
+                            )
+                            // How long the day was before the update.
+                            if (line != null) Box(Modifier.align(Alignment.BottomCenter).padding(bottom = line.dp).width(32.dp).height(2.dp).background(ink))
+                        }
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                         // The full names of the days are too long in English.
                         Text(if (Lang.isHebrew) name else name.take(3), Modifier.padding(top = 4.dp), style = MaterialTheme.typography.labelMedium, fontWeight = if (d.date == today) FontWeight.Bold else FontWeight.Normal, maxLines = 1)
@@ -117,7 +132,7 @@ internal fun WeekChart(plan: AiPlan, forecast: Forecast?, today: LocalDate, isDo
                     }
                 }
             }
-            Text(t("דקות בכל יום, בערך.", "Minutes on each day, about."), style = MaterialTheme.typography.bodySmall, color = muted)
+            Text(t("דקות בכל יום, בערך.", "Minutes on each day, about.") + if (days.any { was(it) != null }) t(" הקו השחור: לפני העדכון.", " The line: before the update.") else "", style = MaterialTheme.typography.bodySmall, color = muted)
         }
     }
 }
@@ -127,6 +142,42 @@ private fun Key(color: Color, name: String) {
     Row(Modifier.padding(start = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(10.dp).background(color, RoundedCornerShape(2.dp)))
         Text(name, Modifier.padding(start = 4.dp), style = MaterialTheme.typography.labelMedium)
+    }
+}
+
+/** What an update does to the plan: each day that is not as it was, before and after. */
+@Composable
+internal fun ChangesCard(changes: List<AiPlan.Change>) {
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(if (changes.isEmpty()) t("↻ אין שינוי", "↻ No change") else t("↻ מה משתנה", "↻ What changes"), fontWeight = FontWeight.Bold)
+            if (changes.isEmpty()) Text(t("הימים הבאים נשארים כמו שהיו.", "The next days stay as they were."))
+            changes.forEach { c ->
+                Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(dayName(c.after.date), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        val m = c.minutes
+                        Text(
+                            when {
+                                c.before == null -> t("יום חדש", "New day")
+                                c.after.rest -> t("במקום אימון", "Instead of a workout")
+                                m <= -3 -> t("▼ קצר ב-${-m} דק'", "▼ ${-m} min shorter")
+                                m >= 3 -> t("▲ ארוך ב-$m דק'", "▲ $m min longer")
+                                else -> t("אותו אורך", "Same length")
+                            },
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                    }
+                    c.before?.let { b ->
+                        Text(b.summary, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textDecoration = TextDecoration.LineThrough)
+                        // The same workout with other values for the voice.
+                        if (b.summary == c.after.summary && b.guide.isNotEmpty()) Text(b.guide, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textDecoration = TextDecoration.LineThrough)
+                    }
+                    Text(c.after.summary, fontWeight = FontWeight.Bold)
+                    if (c.after.guide.isNotEmpty() && c.before?.guide != c.after.guide) Text(c.after.guide, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
     }
 }
 

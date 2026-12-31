@@ -64,7 +64,7 @@ class GeminiTest {
             calls += path
             if (body == null) 200 to models else { sent = body; 200 to answer(plan) }
         }
-        val r = Gemini.ask(key, "שלום", AiAnswer.SCHEMA) as Gemini.Reply.Text
+        val r = Gemini.ask(key, "שלום", AiAnswer.schema(false)) as Gemini.Reply.Text
         assertEquals("gemini-3.8-flash", r.model)
         assertEquals(listOf("models?pageSize=1000", "models/gemini-3.8-flash:generateContent"), calls)
         val body = JSONObject(sent)
@@ -80,6 +80,21 @@ class GeminiTest {
     }
 
     @Test
+    fun anUpdateAsksWhatChanged() {
+        val names = { update: Boolean -> AiAnswer.schema(update).getJSONArray("required").let { a -> (0 until a.length()).map { a.getString(it) } } }
+        assertTrue("changes" in names(true) && "days" in names(true))
+        assertFalse("changes" in names(false))
+        val o = JSONObject(plan).put("changes", JSONArray(listOf("קיצרתי את יום ראשון כי הדופק היה גבוה")))
+        // Days before the update are left out.
+        val a = AiAnswer.parse(o.toString(), LocalDate.parse("2027-01-01"), 170)!!
+        assertEquals(listOf("קיצרתי את יום ראשון כי הדופק היה גבוה"), a.advice!!.changes)
+        assertEquals(a.advice, AiAdvice.decode(a.advice!!.encode()))
+        assertEquals(LocalDate.parse("2027-01-01"), a.plan.days.first().date)
+        // An assessment that was saved before there were updates.
+        assertEquals(emptyList<String>(), AiAdvice.decode("""{"summary":"a","good":["b"],"improve":[],"care":[]}""")!!.changes)
+    }
+
+    @Test
     fun anotherModelIsTriedWhenOneIsNotAvailable() = runBlocking {
         val asked = mutableListOf<String>()
         Gemini.http = Gemini.Http { path, _, body ->
@@ -88,9 +103,9 @@ class GeminiTest {
                 if (asked.size == 1) 429 to """{"error":{"code":429,"status":"RESOURCE_EXHAUSTED","message":"quota"}}""" else 200 to answer(plan)
             }
         }
-        assertEquals("gemini-3.6-flash", (Gemini.ask(key, "x", AiAnswer.SCHEMA) as Gemini.Reply.Text).model)
+        assertEquals("gemini-3.6-flash", (Gemini.ask(key, "x", AiAnswer.schema(false)) as Gemini.Reply.Text).model)
         Gemini.http = Gemini.Http { _, _, body -> if (body == null) 200 to models else 503 to "" }
-        assertEquals(Gemini.Reply.Failed(Problem.BUSY), Gemini.ask(key, "x", AiAnswer.SCHEMA))
+        assertEquals(Gemini.Reply.Failed(Problem.BUSY), Gemini.ask(key, "x", AiAnswer.schema(false)))
     }
 
     @Test
@@ -111,7 +126,7 @@ class GeminiTest {
 
     @Test
     fun anAnswerThatCannotBeUsed() = runBlocking {
-        suspend fun ask(reply: String): Gemini.Reply { Gemini.http = Gemini.Http { _, _, body -> 200 to if (body == null) models else reply }; return Gemini.ask(key, "x", AiAnswer.SCHEMA) }
+        suspend fun ask(reply: String): Gemini.Reply { Gemini.http = Gemini.Http { _, _, body -> 200 to if (body == null) models else reply }; return Gemini.ask(key, "x", AiAnswer.schema(false)) }
         assertEquals(Gemini.Reply.Failed(Problem.UNREADABLE), ask(answer(plan.take(200), finish = "MAX_TOKENS")))
         assertEquals(Gemini.Reply.Failed(Problem.REFUSED), ask("""{"promptFeedback":{"blockReason":"SAFETY"}}"""))
         assertNull(AiAnswer.parse("{}", today, 170))

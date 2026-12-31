@@ -16,8 +16,8 @@ object GeminiCoach {
     sealed interface State {
         data object Idle : State
         data object Asking : State
-        /** Not approved yet: nothing in the app has changed. */
-        data class Ready(val answer: AiAnswer) : State
+        /** Not approved yet: nothing in the app has changed. [from]: an update of the plan from that date on. Null = a new plan. */
+        data class Ready(val answer: AiAnswer, val from: LocalDate? = null) : State
         data class Failed(val problem: Gemini.Problem) : State
     }
 
@@ -26,13 +26,13 @@ object GeminiCoach {
     private val _state = MutableStateFlow<State>(State.Idle)
     val state: StateFlow<State> = _state.asStateFlow()
 
-    fun ask(key: String, prompt: String, maxHr: Int, today: LocalDate = LocalDate.now()) {
+    fun ask(key: String, prompt: String, maxHr: Int, from: LocalDate? = null, today: LocalDate = LocalDate.now()) {
         if (_state.value == State.Asking) return
         _state.value = State.Asking
         job = scope.launch {
-            _state.value = when (val r = Gemini.ask(key, prompt, AiAnswer.SCHEMA)) {
+            _state.value = when (val r = Gemini.ask(key, prompt, AiAnswer.schema(update = from != null))) {
                 is Gemini.Reply.Failed -> State.Failed(r.problem)
-                is Gemini.Reply.Text -> AiAnswer.parse(r.text, today, maxHr)?.let { State.Ready(it) } ?: State.Failed(Gemini.Problem.UNREADABLE)
+                is Gemini.Reply.Text -> AiAnswer.parse(r.text, from ?: today, maxHr)?.let { State.Ready(it, from) } ?: State.Failed(Gemini.Problem.UNREADABLE)
             }
         }
     }

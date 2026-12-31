@@ -73,6 +73,7 @@ import com.example.walkrun.data.UserProfile
 import com.example.walkrun.data.WorkoutEntity
 import com.example.walkrun.data.WorkoutType
 import com.example.walkrun.data.YearReview
+import com.example.walkrun.report.AiCoach
 import com.example.walkrun.report.GeminiCoach
 import com.example.walkrun.report.PlanReminders
 import com.example.walkrun.report.PlanWeather
@@ -92,10 +93,11 @@ import java.util.Locale
 /**
  * The plan from an AI app: ask for it, paste the answer, check and fix it, approve it, and then follow it with a reminder
  * on each workout day. [sharedText]: an answer that was shared to the app.
+ * [ask]: open the request at once, after a workout: "gemini" or "share". With a plan it is an update of it.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AiPlanScreen(app: WalkRunApp, sharedText: String?, onSharedTextUsed: () -> Unit, onBack: () -> Unit, onRecording: () -> Unit) {
+fun AiPlanScreen(app: WalkRunApp, sharedText: String?, onSharedTextUsed: () -> Unit, onBack: () -> Unit, onRecording: () -> Unit, ask: String? = null) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val plan by app.settings.aiPlan.collectAsStateWithLifecycle(initialValue = null)
@@ -108,12 +110,17 @@ fun AiPlanScreen(app: WalkRunApp, sharedText: String?, onSharedTextUsed: () -> U
     var draftText by rememberSaveable { mutableStateOf<String?>(null) }
     // The words that came with it (AiAdvice.encode). Null for a plan that was pasted.
     var draftAdvice by rememberSaveable { mutableStateOf<String?>(null) }
+    // It came as an update of the plan of now.
+    var draftUpdate by rememberSaveable { mutableStateOf(false) }
     var tune by rememberSaveable { mutableStateOf(true) }
     var problem by rememberSaveable { mutableStateOf<String?>(null) }
     var asking by rememberSaveable { mutableStateOf(false) }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     var askingGemini by rememberSaveable { mutableStateOf(false) }
     var settingKey by rememberSaveable { mutableStateOf(false) }
+    /** The request that is open is for an update of the plan of now, and not for a new plan. */
+    var updating by rememberSaveable { mutableStateOf(false) }
+    var askDone by rememberSaveable { mutableStateOf(false) }
     val profile by app.settings.profile.collectAsStateWithLifecycle(initialValue = UserProfile())
     val advice by app.settings.aiAdvice.collectAsStateWithLifecycle(initialValue = null)
     val guide by app.settings.aiGuide.collectAsStateWithLifecycle(initialValue = true)
@@ -121,13 +128,27 @@ fun AiPlanScreen(app: WalkRunApp, sharedText: String?, onSharedTextUsed: () -> U
     val announce by app.settings.announce.collectAsStateWithLifecycle(initialValue = AnnounceSettings())
     val gemini by GeminiCoach.state.collectAsStateWithLifecycle()
     var key by remember { mutableStateOf<GeminiKey.Saved?>(null) }
-    LaunchedEffect(Unit) { key = withContext(Dispatchers.IO) { GeminiKey.load(context) } }
+    LaunchedEffect(Unit) {
+        key = withContext(Dispatchers.IO) { GeminiKey.load(context) }
+        if (ask != null && !askDone) {
+            askDone = true
+            updating = app.settings.aiPlan.first()?.active(LocalDate.now()) == true
+            when {
+                ask != "gemini" -> asking = true
+                key != null -> askingGemini = true
+                // The request opens after the key is saved.
+                else -> settingKey = true
+            }
+        }
+    }
     val scroll = rememberScrollState()
     val today = LocalDate.now()
 
     fun read(text: String) {
-        when (val r = AiPlan.parse(text, LocalDate.now(), HrZones.maxHr(profile.age))) {
-            is AiPlan.Companion.Parsed.Found -> { draftText = r.plan.encode(); draftAdvice = null; tune = true; problem = null }
+        val maxHr = HrZones.maxHr(profile.age)
+        when (val r = AiPlan.parse(text, LocalDate.now(), maxHr)) {
+            // It is not known here whether it was asked for as an update, so the plan of now is only for comparison.
+            is AiPlan.Companion.Parsed.Found -> { draftText = r.plan.onto(plan, maxHr).encode(); draftAdvice = null; draftUpdate = false; tune = true; problem = null }
             AiPlan.Companion.Parsed.Past -> problem = t("התאריכים בתוכנית הזו כבר עברו. בקש מה-AI תוכנית חדשה.", "The dates of this plan have passed. Ask the AI for a new plan.")
             AiPlan.Companion.Parsed.Nothing -> problem = t(
                 "לא נמצאה תוכנית בטקסט. העתק את הבלוק הנפרד בסוף התשובה של ה-AI, עם השורות שמתחילות בתאריך, ונסה שוב.",
@@ -142,7 +163,13 @@ fun AiPlanScreen(app: WalkRunApp, sharedText: String?, onSharedTextUsed: () -> U
     // The answer of Gemini waits for the approval, like a plan that was pasted.
     LaunchedEffect(gemini) {
         when (val g = gemini) {
-            is GeminiCoach.State.Ready -> { draftText = g.answer.plan.encode(); draftAdvice = g.answer.advice?.encode(); tune = true; problem = null; scroll.scrollTo(0); GeminiCoach.clear() }
+            is GeminiCoach.State.Ready -> {
+                val maxHr = HrZones.maxHr(app.settings.profile.first().age)
+                draftText = g.answer.plan.onto(app.settings.aiPlan.first(), maxHr, g.from).encode()
+                draftAdvice = g.answer.advice?.encode(); draftUpdate = g.from != null; tune = true; problem = null
+                scroll.scrollTo(0)
+                GeminiCoach.clear()
+            }
             is GeminiCoach.State.Failed -> { problem = g.problem.text; GeminiCoach.clear() }
             else -> Unit
         }
@@ -175,15 +202,17 @@ fun AiPlanScreen(app: WalkRunApp, sharedText: String?, onSharedTextUsed: () -> U
             val saved = plan
             if (draft != null) {
                 val tuning = AiTuning.of(draft)
+                // Compared with the days of the plan of now that are still ahead, when there are any.
+                val old = saved?.takeIf { it.last >= draft.days.first().date }
                 PlanDraft(
                     draft, workouts, reminder, wishes, forecast, onChange = { draftText = it.encode() }, onReminder = ::setReminder,
-                    advice = AiAdvice.decode(draftAdvice), changes = tuning.changes(training, announce), tune = tune, onTune = { tune = it },
+                    old = old, update = draftUpdate, advice = AiAdvice.decode(draftAdvice), changes = tuning.changes(training, announce), tune = tune, onTune = { tune = it },
                     guide = guide, onGuide = { scope.launch { app.settings.setAiGuide(it) } },
                     onApprove = {
                         val words = AiAdvice.decode(draftAdvice)
                         val withSettings = tune
                         scope.launch {
-                            app.settings.setAiPlan(draft)
+                            app.settings.setAiPlan(draft.withPast(app.settings.aiPlan.first()))
                             app.settings.setAiAdvice(words)
                             if (withSettings) {
                                 app.settings.saveTraining(tuning.apply(app.settings.training.first()))
@@ -204,6 +233,16 @@ fun AiPlanScreen(app: WalkRunApp, sharedText: String?, onSharedTextUsed: () -> U
                     Text(it, Modifier.padding(12.dp))
                 }
             }
+            // While it works, it is the first thing to see.
+            val waiting = gemini == GeminiCoach.State.Asking
+            val geminiCard: @Composable () -> Unit = {
+                GeminiCard(
+                    connected = key != null, adult = profile.age >= GEMINI_MIN_AGE, state = gemini,
+                    onUpdate = if (saved?.active(today) == true) { { updating = true; askingGemini = true } } else null,
+                    onAsk = { updating = false; askingGemini = true }, onSetup = { settingKey = true }, onCancel = { GeminiCoach.clear() }
+                )
+            }
+            if (waiting) geminiCard()
             if (saved != null) {
                 PlanToday(saved, workouts, today, idle = tracking.status == TrackingStatus.IDLE) { d -> start(d.type ?: WorkoutType.WALK, null, d.key) }
                 WeekChart(saved, forecast, today) { saved.done(it, workouts)?.complete == true }
@@ -224,11 +263,9 @@ fun AiPlanScreen(app: WalkRunApp, sharedText: String?, onSharedTextUsed: () -> U
                 GuideCard(guide) { scope.launch { app.settings.setAiGuide(it) } }
                 ReminderCard(reminder, allowed, ::setReminder)
             }
-            GeminiCard(
-                connected = key != null, adult = profile.age >= GEMINI_MIN_AGE, state = gemini,
-                onAsk = { askingGemini = true }, onSetup = { settingKey = true }, onCancel = { GeminiCoach.clear() }
-            )
-            HowTo(hasPlan = saved != null, onAsk = { asking = true }, onPaste = {
+            if (!waiting) geminiCard()
+            HowTo(hasPlan = saved != null, onUpdate = if (saved?.active(today) == true) { { updating = true; asking = true } } else null,
+                onAsk = { updating = false; asking = true }, onPaste = {
                 val text = clipboardText(context)
                 if (text.isNullOrBlank()) problem = t("אין טקסט מועתק. העתק קודם את התוכנית מהתשובה של ה-AI.", "Nothing was copied. Copy the plan from the AI's answer first.")
                 else read(text)
@@ -237,12 +274,18 @@ fun AiPlanScreen(app: WalkRunApp, sharedText: String?, onSharedTextUsed: () -> U
         }
     }
 
-    if (asking) AiPromptDialog(app, workouts) { asking = false }
-    if (settingKey) GeminiKeyDialog(key, onChange = { key = it }, onClose = { settingKey = false })
+    if (asking) AiPromptDialog(app, workouts, update = updating) { asking = false }
+    if (settingKey) GeminiKeyDialog(key, onChange = {
+        key = it
+        // Another key can be a free one, so what may be sent is chosen again.
+        scope.launch { app.settings.setGeminiSend(null) }
+        if (it != null && ask == "gemini") askingGemini = true
+    }, onClose = { settingKey = false })
     key?.takeIf { askingGemini }?.let { k ->
-        AiPromptDialog(app, workouts, gemini = k, onAsk = { text, p ->
+        AiPromptDialog(app, workouts, gemini = k, update = updating, onAsk = { text, p ->
             problem = null
-            GeminiCoach.ask(k.key, text, HrZones.maxHr(p.age))
+            GeminiCoach.ask(k.key, text, HrZones.maxHr(p.age), from = if (updating) AiCoach.firstDay(workouts) else null)
+            scope.launch { scroll.scrollTo(0) }
         }) { askingGemini = false }
     }
     if (confirmDelete) AlertDialog(
@@ -278,14 +321,15 @@ private fun status(plan: AiPlan, d: AiDay, workouts: List<WorkoutEntity>, today:
 }
 
 @Composable
-internal fun HowTo(hasPlan: Boolean, onAsk: () -> Unit, onPaste: () -> Unit) {
+internal fun HowTo(hasPlan: Boolean, onUpdate: (() -> Unit)?, onAsk: () -> Unit, onPaste: () -> Unit) {
     // The card is light in the dark theme too, so its buttons do not follow the theme.
     val onLavender = ButtonDefaults.buttonColors(containerColor = Color(0xFF4527A0), contentColor = Color.White)
     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color(0xFFEDE7F6), contentColor = Color(0xFF2A1B4D))) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(if (hasPlan) t("תוכנית חדשה מאפליקציית AI אחרת", "A new plan from another AI app") else t("או דרך אפליקציית AI אחרת", "Or through another AI app"), fontWeight = FontWeight.Bold)
+            Text(if (hasPlan) t("עדכון או תוכנית חדשה מאפליקציית AI אחרת", "An update or a new plan from another AI app") else t("או דרך אפליקציית AI אחרת", "Or through another AI app"), fontWeight = FontWeight.Bold)
             Text(t("1. בוחרים מטרות וימים מועדפים, ושולחים את הנתונים לאפליקציית AI, כמו ChatGPT, Gemini או Claude.", "1. Choose your goals and preferred days, and send your data to an AI app, like ChatGPT, Gemini or Claude."))
-            Button(onClick = onAsk, modifier = Modifier.fillMaxWidth(), colors = onLavender) { Text(t("הכנת הנתונים ל-AI", "Prepare data for AI")) }
+            if (onUpdate != null) Button(onClick = onUpdate, modifier = Modifier.fillMaxWidth(), colors = onLavender) { Text(t("עדכון התוכנית לפי מה שהיה", "Update the plan by what I did")) }
+            Button(onClick = onAsk, modifier = Modifier.fillMaxWidth(), colors = onLavender) { Text(if (onUpdate != null) t("תוכנית חדשה מההתחלה", "A new plan from the start") else t("הכנת הנתונים ל-AI", "Prepare data for AI")) }
             Text(t("2. התוכנית מופיעה בסוף התשובה בבלוק נפרד. לוחצים שם על \"העתקה\" וחוזרים לכאן. אפשר גם לשתף את כל התשובה אל AI Walking.", "2. The plan is in a separate block at the end of the answer. Tap \"Copy\" there and come back here. You can also share the whole answer to AI Walking."))
             Button(onClick = onPaste, modifier = Modifier.fillMaxWidth(), colors = onLavender) { Text(t("הדבקת התוכנית", "Paste the plan")) }
             Text(t("3. בודקים את הימים ומאשרים. בכל יום אימון תגיע תזכורת.", "3. Check the days and approve. A reminder comes on each workout day."))
@@ -332,20 +376,21 @@ internal fun WeatherAdvice(
     }
 }
 
-/** What was read from the answer. A tap on a day opens it for a change. */
+/** What was read from the answer. A tap on a day opens it for a change. [old]: the plan of now, to show what changes. [update]: it was asked for as an update of it. */
 @Composable
 internal fun PlanDraft(
     plan: AiPlan, workouts: List<WorkoutEntity>, reminder: PlanReminder, wishes: AiWishes, forecast: Forecast?, onChange: (AiPlan) -> Unit,
-    onReminder: (PlanReminder) -> Unit, advice: AiAdvice?, changes: List<AiTuning.Change>, tune: Boolean, onTune: (Boolean) -> Unit,
+    onReminder: (PlanReminder) -> Unit, old: AiPlan?, update: Boolean, advice: AiAdvice?, changes: List<AiTuning.Change>, tune: Boolean, onTune: (Boolean) -> Unit,
     guide: Boolean, onGuide: (Boolean) -> Unit, onApprove: () -> Unit, onCancel: () -> Unit
 ) {
     var editing by remember { mutableStateOf<AiDay?>(null) }
     advice?.let {
-        Text(t("ההערכה שלך", "Your assessment"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Text(if (update) t("איך היה", "How it went") else t("ההערכה שלך", "Your assessment"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         AdviceCard(it)
     }
+    if (old != null) ChangesCard(plan.changesFrom(old))
     Text(if (advice != null) t("התוכנית לשבוע", "The plan for the week") else t("זו התוכנית שנמצאה", "This is the plan that was found"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-    WeekChart(plan, forecast, LocalDate.now())
+    WeekChart(plan, forecast, LocalDate.now(), before = old)
     Text(t("AI יכול לטעות. בדוק שהתוכנית מתאימה לך, ולחץ על יום כדי לתקן אותו.", "AI can make mistakes. Check that the plan suits you, and tap a day to change it."))
     plan.againstUsual(workouts, LocalDate.now())?.takeIf { it > AiPlan.MUCH_MORE }?.let {
         Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
@@ -370,7 +415,7 @@ internal fun PlanDraft(
     GuideCard(guide, onGuide)
     TuningCard(changes, tune, onTune)
     ReminderCard(reminder, allowed = true, onReminder)
-    Button(onClick = onApprove, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text(t("אישור התוכנית", "Approve the plan")) }
+    Button(onClick = onApprove, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text(if (update) t("אישור העדכון", "Approve the update") else t("אישור התוכנית", "Approve the plan")) }
     OutlinedButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) { Text(t("ביטול", "Cancel")) }
     editing?.let { d ->
         EditDay(d, onClose = { editing = null }) { changed ->
