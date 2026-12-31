@@ -18,6 +18,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.example.walkrun.WalkRunApp
@@ -217,7 +218,9 @@ fun AppNav(app: WalkRunApp) {
             YearScreen(app, startYear = entry.arguments?.getInt("y")?.takeIf { it > 0 }, onBack = { nav.popBackStack() })
         }
         composable("ai_plan?ask={ask}", arguments = listOf(navArgument("ask") { type = NavType.StringType; nullable = true; defaultValue = null })) { entry ->
-            AiPlanScreen(app, ask = entry.arguments?.getString("ask"), sharedText = sharedPlan, onSharedTextUsed = { sharedPlan = null }, onBack = { nav.popBackStack() },
+            // Only the screen on top reads the text: one that is just closing would take it and lose it.
+            val top by nav.currentBackStackEntryAsState()
+            AiPlanScreen(app, ask = entry.arguments?.getString("ask"), sharedText = sharedPlan.takeIf { top?.id == entry.id }, onSharedTextUsed = { sharedPlan = null }, onBack = { nav.popBackStack() },
                 onRecording = { nav.navigate("record") { launchSingleTop = true } })
         }
         composable("plan") {
