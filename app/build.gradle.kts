@@ -19,8 +19,8 @@ android {
         targetSdk = 36
         // Raise both for every version (and the watch, in wear/build.gradle.kts).
         // GitHub publishes a release for a new versionName, and the installed app offers it.
-        versionCode = 10
-        versionName = "1.8"
+        versionCode = 11
+        versionName = "1.9"
 
         // OAuth 2.0 *Web application* client ID from Google Cloud Console.
         // An Android client with this package name and the signing SHA-1 must exist in the same project.

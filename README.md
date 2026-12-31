@@ -41,6 +41,7 @@
 | `data/*` | Room (אימונים ונקודות), DataStore (הגדרות), חישוב מגמה |
 | `data/FitnessAge.kt` | גיל הכושר (VO₂max משוער מהאימון הטוב) |
 | `data/AiPlan.kt`, `ui/AiPlanScreen.kt`, `report/PlanReminders.kt` | תוכנית מ-AI: קריאת התשובה שהודבקה, בדיקה ואישור, תזכורת בכל יום אימון |
+| `tracking/Halfway.kt` | הודעה קולית אחת במחצית היעד של האימון: מרחק, זמן, סבבים או מסלול |
 | `tracking/LiveTargets.kt`, `data/AiTuning.kt` | הנחיה קולית לפי הקצב והדופק של התוכנית, ועדכון הגדרות האימון לפיה |
 | `report/Gemini.kt`, `report/GeminiCoach.kt`, `data/AiAnswer.kt`, `data/GeminiKey.kt`, `ui/GeminiUi.kt` | המלצה מ-Gemini בתוך האפליקציה, עם מפתח אישי של המשתמש. המפתח מוצפן בטלפון, לא בגיבוי ולא במאגר |
 | `ui/AiPlanGraphics.kt` | גרף השבוע, מבנה הסבבים, כרטיס ההערכה, מה משתנה בעדכון ומדי היעד בזמן האימון |
