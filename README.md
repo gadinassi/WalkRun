@@ -42,6 +42,7 @@
 | `data/FitnessAge.kt` | גיל הכושר (VO₂max משוער מהאימון הטוב) |
 | `data/AiPlan.kt`, `ui/AiPlanScreen.kt`, `report/PlanReminders.kt` | תוכנית מ-AI: קריאת התשובה שהודבקה, בדיקה ואישור, תזכורת בכל יום אימון |
 | `data/AiWishes.kt`, `ui/AiWishesUi.kt` | מטרות, ימים מועדפים והערה בבקשה ל-AI |
+| `data/Forecast.kt`, `report/PlanWeather.kt` | תחזית לשבוע לפי בוקר, צהריים וערב: בבקשה ל-AI, במסך התוכנית ובתזכורת |
 | `data/Weight.kt`, `data/WeightRepository.kt`, `ui/WeightScreen.kt` | מעקב משקל, BMI, ושקילות מ-Health Connect |
 | `data/MonthlyChallenge.kt` | אתגר חודשי: סוג מתחלף, יעד של כ-10% מעל הממוצע. לא נשמר, מחושב מהאימונים |
 | `data/Perspective.kt` | "בפרספקטיבה": ירח, כדור הארץ, ערים, אייפל, פיצה |

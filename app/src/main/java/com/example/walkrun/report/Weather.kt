@@ -1,13 +1,21 @@
 package com.example.walkrun.report
 
 import android.util.Log
+import com.example.walkrun.data.Forecast
+import com.example.walkrun.data.ForecastHour
 import com.example.walkrun.data.WorkoutEntity
 import com.example.walkrun.util.t
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import java.time.Duration
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -47,6 +55,84 @@ object Weather {
                 c.disconnect()
             }
         }.onFailure { Log.w(TAG, "Weather failed", it) }.getOrNull()
+    }
+
+    /** A place rounded to about 1 km, as it is sent. */
+    data class Place(val lat: String, val lon: String) {
+        companion object {
+            fun of(lat: Double, lon: Double) = Place(String.format(Locale.US, "%.2f", lat), String.format(Locale.US, "%.2f", lon))
+        }
+    }
+
+    /**
+     * The forecast of about the next 9 days. The answer is kept until the time the service gives (Expires), as MET asks.
+     * Without internet, an answer of the last 12 hours is used. Null when there is none. Never throws.
+     */
+    suspend fun forecast(place: Place, cache: File, now: LocalDateTime = LocalDateTime.now()): Forecast? = withContext(Dispatchers.IO) {
+        val ms = System.currentTimeMillis()
+        // The file: place, valid until, read at, last modified, and then the answer.
+        val old = runCatching { cache.readText().split('\n', limit = 5) }.getOrNull()?.takeIf { it.size == 5 && it[0] == "$place" }
+        fun read(json: String) = Forecast.of(hours(json, ZoneId.systemDefault()), now).takeIf { it.days.isNotEmpty() }
+        fun save(until: Long, modified: String, json: String) = cache.writeText(listOf("$place", until, ms, modified, json).joinToString("\n"))
+        runCatching {
+            if (old != null && ms < old[1].toLong()) return@runCatching read(old[4])
+            val c = URL("https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=${place.lat}&lon=${place.lon}").openConnection() as HttpURLConnection
+            c.setRequestProperty("User-Agent", USER_AGENT)
+            if (old != null && old[3].isNotEmpty()) c.setRequestProperty("If-Modified-Since", old[3])
+            c.connectTimeout = 6000
+            c.readTimeout = 6000
+            try {
+                val until = c.getHeaderFieldDate("Expires", 0L).takeIf { it > ms } ?: (ms + 3_600_000L)
+                when (c.responseCode) {
+                    200 -> {
+                        val json = c.inputStream.bufferedReader().readText()
+                        read(json).also { if (it != null) save(until, c.getHeaderField("Last-Modified").orEmpty(), json) }
+                    }
+                    304 -> old?.let { save(until, it[3], it[4]); read(it[4]) }
+                    else -> error("HTTP ${c.responseCode}")
+                }
+            } finally {
+                c.disconnect()
+            }
+        }.onFailure { Log.w(TAG, "Forecast failed", it) }.getOrElse {
+            runCatching { old?.takeIf { ms - it[2].toLong() < 12 * 3_600_000L }?.let { read(it[4]) } }.getOrNull()
+        }
+    }
+
+    /**
+     * The forecast hour by hour. The service gives each hour for about two days, and then every 6 hours: there the
+     * temperature and the wind are filled between the two readings, and the rain is spread evenly.
+     */
+    fun hours(json: String, zone: ZoneId): List<ForecastHour> {
+        val series = JSONObject(json).optJSONObject("properties")?.optJSONArray("timeseries") ?: return emptyList()
+        class Entry(val at: Instant, val feels: Double, val wind: Double, val next1: Pair<Double, Int>?, val next6: Pair<Double, Int>?)
+        fun period(data: JSONObject, name: String): Pair<Double, Int>? = data.optJSONObject(name)?.let { p ->
+            (p.optJSONObject("details")?.optDouble("precipitation_amount", 0.0) ?: 0.0) to
+                (p.optJSONObject("summary")?.optString("symbol_code")?.let { wmoCode(it) } ?: -1)
+        }
+        val entries = (0 until series.length()).map { i ->
+            val e = series.getJSONObject(i)
+            val data = e.getJSONObject("data")
+            val d = data.getJSONObject("instant").getJSONObject("details")
+            val wind = d.optDouble("wind_speed", 0.0)
+            Entry(Instant.parse(e.getString("time")), apparent(d.getDouble("air_temperature"), d.optDouble("relative_humidity", 50.0), wind),
+                wind * 3.6, period(data, "next_1_hours"), period(data, "next_6_hours"))
+        }
+        val out = mutableListOf<ForecastHour>()
+        for ((a, b) in entries.zipWithNext()) {
+            val steps = Duration.between(a.at, b.at).toHours().toInt().coerceIn(1, 12)
+            for (h in 0 until steps) {
+                val (rain, code) = when {
+                    h == 0 && a.next1 != null -> a.next1
+                    a.next6 != null && h < 6 -> a.next6.first / 6 to a.next6.second
+                    else -> continue
+                }
+                val f = h.toDouble() / steps
+                out += ForecastHour(a.at.plusSeconds(h * 3600L).atZone(zone).toLocalDateTime().truncatedTo(ChronoUnit.HOURS),
+                    a.feels + (b.feels - a.feels) * f, a.wind + (b.wind - a.wind) * f, rain, code)
+            }
+        }
+        return out
     }
 
     /** The timeseries entry nearest to [timeMs], when it is within 90 minutes. */

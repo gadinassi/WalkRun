@@ -121,6 +121,19 @@ data class AiPlan(val days: List<AiDay>) {
         else -> on(date)?.takeIf { !it.rest }?.let { Reminder.Workout(it) }
     }
 
+    /**
+     * A better day for the workout of [day], when the weather is not fit all day: a rest day of the plan with better
+     * weather, one of the [preferred] days if there is one, and the nearest. Null = none.
+     */
+    fun betterDay(day: AiDay, forecast: Forecast, preferred: Set<DayOfWeek>, today: LocalDate): AiDay? = days
+        .filter { it.rest && it.date >= today && (forecast[it.date]?.level ?: Outdoor.BAD) != Outdoor.BAD }
+        .sortedWith(compareBy({ it.date.dayOfWeek !in preferred }, { forecast[it.date]!!.level }, { kotlin.math.abs(ChronoUnit.DAYS.between(day.date, it.date)) }))
+        .firstOrNull()
+
+    /** The plan after the days [a] and [b] changed places. */
+    fun swap(a: AiDay, b: AiDay): AiPlan =
+        AiPlan(days.map { when (it.date) { a.date -> b.copy(date = a.date); b.date -> a.copy(date = b.date); else -> it } })
+
     /** The next reminder after [now]: a workout day, or the day after the plan. Null = there are no more. */
     fun nextReminder(now: LocalDateTime, minuteOfDay: Int): LocalDateTime? {
         val time = LocalTime.of(minuteOfDay / 60, minuteOfDay % 60)
@@ -156,7 +169,19 @@ data class AiPlan(val days: List<AiDay>) {
             if (workoutToday || now.hour >= 17) now.toLocalDate().plusDays(1) else now.toLocalDate()
 
         /** The part of the request that asks for the plan in a format the app can read. [preferred]: train only on these days; empty = any day. */
-        fun request(first: LocalDate, preferred: Set<DayOfWeek> = emptySet()): String = buildString {
+        fun request(first: LocalDate, preferred: Set<DayOfWeek> = emptySet(), forecast: Forecast? = null): String = buildString {
+            val weather = (0L until DAYS).mapNotNull { forecast?.get(first.plusDays(it)) }
+            if (weather.isNotEmpty()) {
+                appendLine(t("## תחזית מזג האוויר (טמפרטורה מורגשת)", "## Weather forecast (felt temperature)"))
+                weather.forEach { appendLine("${it.date} (${YearReview.DAYS[it.date.dayOfWeek]}): ${it.line}.") }
+                appendLine(t(
+                    "התחשב בתחזית: אל תתכנן אימון בחוץ בזמן שמסומן \"לא מתאים\". אם כל היום לא מתאים, העבר את האימון ליום אחר וכתוב REST. " +
+                        "ביום חם, גשום או עם רוח חזקה, קצר או הקל את האימון. בהערה של כל יום אימון כתוב באיזה חלק של היום עדיף לצאת.",
+                    "Take the forecast into account: do not plan a workout outside at a time marked \"not fit\". If the whole day is not fit, move the workout to another day and write REST. " +
+                        "On a hot, rainy or very windy day, make the workout shorter or easier. In the note of each workout day, write which part of the day is better."
+                ))
+                appendLine()
+            }
             appendLine(t("## פורמט התוכנית", "## Plan format"))
             appendLine(t(
                 "בסוף התשובה כתוב את התוכנית שוב, לבדה, בתוך בלוק קוד נפרד (```), כדי שאוכל להעתיק רק אותה בלחיצה אחת ולהדביק באפליקציה. " +
@@ -177,8 +202,11 @@ data class AiPlan(val days: List<AiDay>) {
                 val d = first.plusDays(it)
                 "$d (${YearReview.DAYS[d.dayOfWeek]}${if (d.dayOfWeek in preferred) t(", יום אימון", ", training day") else ""})"
             } + ".")
-            if (preferred.isNotEmpty()) appendLine(t("תכנן אימונים רק בימים שמסומנים \"יום אימון\". בשאר הימים כתוב REST.",
-                "Plan workouts only on the dates marked \"training day\". Write REST for the other dates."))
+            if (preferred.isNotEmpty()) appendLine(
+                t("תכנן אימונים רק בימים שמסומנים \"יום אימון\". בשאר הימים כתוב REST.", "Plan workouts only on the dates marked \"training day\". Write REST for the other dates.") +
+                    if (weather.isEmpty()) "" else t(" רק אם מזג האוויר ביום כזה לא מתאים, מותר להעביר את האימון ליום סמוך.",
+                        " Only when the weather of such a day is not fit, the workout may move to a nearby day.")
+            )
             append(t("השאר לפחות יום מנוחה אחד, ואל תוסיף יותר מכ-10% לעומת השבוע הרגיל שלי.",
                 "Keep at least one rest day, and do not add more than about 10% to my usual week."))
         }

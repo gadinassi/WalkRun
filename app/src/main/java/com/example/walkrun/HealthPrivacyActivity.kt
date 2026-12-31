@@ -50,7 +50,7 @@ class HealthPrivacyActivity : ComponentActivity() {
                                     "ואת מספר הצעדים של היום. האפליקציה לא קוראת נתוני בריאות אחרים.\n\n" +
                                     "נתוני הבריאות נשארים בטלפון. הם יוצאים ממנו רק אם אתה בוחר בכך: גיבוי ל-Google Drive שלך, " +
                                     "או דוח, קובץ או בקשה ל-AI שאתה שולח בעצמך.\n\n" +
-                                    "מיקום: לשירות מזג האוויר MET Norway נשלח רק מיקום מעוגל (כקילומטר). " +
+                                    "מיקום: לשירות מזג האוויר MET Norway נשלח רק מיקום מעוגל (כקילומטר), באימון ולתחזית של התוכנית מה-AI. " +
                                     "בתכנון מסלול לפי רחובות, וכשסוטים ממסלול כזה בזמן אימון, המיקום המדויק והיעד נשלחים לשרת המסלולים " +
                                     "של OpenStreetMap בגרמניה (FOSSGIS), בלי שם ובלי נתוני בריאות.\n\n" +
                                     "בכניסה לאפליקציה מוצגת פרסומת של Google AdMob. מערכת הפרסום לא מקבלת מהאפליקציה שום נתון בריאות או אימון.",
@@ -61,7 +61,7 @@ class HealthPrivacyActivity : ComponentActivity() {
                                     "and today's step count. The app does not read any other health data.\n\n" +
                                     "Health data stays on the phone. It leaves the phone only if you choose to: a backup to your own Google Drive, " +
                                     "or a report, a file or an AI request that you send yourself.\n\n" +
-                                    "Location: the MET Norway weather service receives only a rounded location (about 1 km). " +
+                                    "Location: the MET Norway weather service receives only a rounded location (about 1 km), in a workout and for the forecast of the AI plan. " +
                                     "When you plan a route along streets, and when you leave such a route during a workout, the precise location and the destination are sent " +
                                     "to the OpenStreetMap routing server in Germany (FOSSGIS), with no name and no health data.\n\n" +
                                     "A Google AdMob ad is shown when the app opens. The ad system receives no health or workout data from the app."

@@ -58,11 +58,14 @@ import com.example.walkrun.WalkRunApp
 import com.example.walkrun.data.AiDay
 import com.example.walkrun.data.AiPlan
 import com.example.walkrun.data.AiWishes
+import com.example.walkrun.data.Forecast
+import com.example.walkrun.data.Outdoor
 import com.example.walkrun.data.PlanReminder
 import com.example.walkrun.data.WorkoutEntity
 import com.example.walkrun.data.WorkoutType
 import com.example.walkrun.data.YearReview
 import com.example.walkrun.report.PlanReminders
+import com.example.walkrun.report.PlanWeather
 import com.example.walkrun.tracking.TrackingStatus
 import com.example.walkrun.tracking.TrackingStore
 import com.example.walkrun.util.Format
@@ -108,6 +111,9 @@ fun AiPlanScreen(app: WalkRunApp, sharedText: String?, onSharedTextUsed: () -> U
         if (sharedText != null) { read(sharedText); onSharedTextUsed() }
     }
 
+    var forecast by remember { mutableStateOf<Forecast?>(null) }
+    LaunchedEffect(Unit) { forecast = PlanWeather.forecast(app) }
+
     // Can the phone show the reminders? Checked again after a visit to the phone settings.
     var allowed by remember { mutableStateOf(true) }
     val owner = LocalLifecycleOwner.current
@@ -132,7 +138,7 @@ fun AiPlanScreen(app: WalkRunApp, sharedText: String?, onSharedTextUsed: () -> U
             val saved = plan
             if (draft != null) {
                 PlanDraft(
-                    draft, workouts, reminder, wishes, onChange = { draftText = it.encode() }, onReminder = ::setReminder,
+                    draft, workouts, reminder, wishes, forecast, onChange = { draftText = it.encode() }, onReminder = ::setReminder,
                     onApprove = {
                         scope.launch { app.settings.setAiPlan(draft); PlanReminders.schedule(app) }
                         if (reminder.on && !allowed && Build.VERSION.SDK_INT >= 33) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -149,9 +155,13 @@ fun AiPlanScreen(app: WalkRunApp, sharedText: String?, onSharedTextUsed: () -> U
             }
             if (saved != null) {
                 PlanToday(saved, workouts, today, idle = tracking.status == TrackingStatus.IDLE) { d -> start(d.type ?: WorkoutType.WALK, null, d.key) }
+                WeatherAdvice(saved, forecast, wishes.days, today, isDone = { saved.done(it, workouts)?.complete == true }) { changed ->
+                    scope.launch { app.settings.setAiPlan(changed); PlanReminders.schedule(app) }
+                }
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) {
-                        saved.days.forEach { d -> DayRow(d, status(saved, d, workouts, today)) }
+                        saved.days.forEach { d -> DayRow(d, status(saved, d, workouts, today), weather = weatherOf(d, forecast, today)) }
+                        ForecastCredit(saved, forecast)
                     }
                 }
                 ReminderCard(reminder, allowed, ::setReminder)
@@ -214,10 +224,49 @@ internal fun HowTo(hasPlan: Boolean, onAsk: () -> Unit, onPaste: () -> Unit) {
     }
 }
 
+/** The weather under a workout that is still ahead. A rest day has no need for it. */
+private fun weatherOf(d: AiDay, forecast: Forecast?, today: LocalDate): String? = if (d.rest || d.date < today) null else forecast?.get(d.date)?.short
+
+/** MET Norway asks for a credit next to its data. */
+@Composable
+private fun ForecastCredit(plan: AiPlan, forecast: Forecast?) {
+    if (forecast != null && plan.days.any { forecast[it.date] != null }) Text(
+        t("טמפרטורה מורגשת. תחזית: MET Norway", "Felt temperature. Forecast: MET Norway"),
+        style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline, modifier = Modifier.padding(vertical = 4.dp)
+    )
+}
+
+/** Workouts on days when the weather is not fit all day, each with a better day to move it to. */
+@Composable
+internal fun WeatherAdvice(
+    plan: AiPlan, forecast: Forecast?, preferred: Set<java.time.DayOfWeek>, today: LocalDate, isDone: (AiDay) -> Boolean, onChange: (AiPlan) -> Unit
+) {
+    forecast ?: return
+    plan.days.filter { !it.rest && it.date >= today && forecast[it.date]?.level == Outdoor.BAD && !isDone(it) }.forEach { d ->
+        val better = plan.betterDay(d, forecast, preferred, today)
+        Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color(0xFFFFE9C7), contentColor = Color(0xFF3D2800))) {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                val reason = forecast[d.date]?.reason
+                Text(t("⚠️ ${dayName(d.date)}: $reason", "⚠️ ${dayName(d.date)}: $reason"), fontWeight = FontWeight.Bold)
+                Text(
+                    if (better != null) t("לא מתאים לאימון בחוץ. ביום ${dayName(better.date)} יש מנוחה, ומזג האוויר טוב יותר.",
+                        "Not fit for a workout outside. ${dayName(better.date)} is a rest day with better weather.")
+                    else t("לא מתאים לאימון בחוץ, ואין בתוכנית יום מנוחה מתאים יותר. עדיף לדלג, או להתאמן בפנים.",
+                        "Not fit for a workout outside, and the plan has no better rest day. Better to skip it, or train indoors.")
+                )
+                if (better != null) Button(
+                    onClick = { onChange(plan.swap(d, better)) }, modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF7A4B00), contentColor = Color.White)
+                ) { Text(t("העברה ליום ${dayName(better.date)}", "Move to ${dayName(better.date)}")) }
+            }
+        }
+    }
+}
+
 /** What was read from the answer. A tap on a day opens it for a change. */
 @Composable
 internal fun PlanDraft(
-    plan: AiPlan, workouts: List<WorkoutEntity>, reminder: PlanReminder, wishes: AiWishes, onChange: (AiPlan) -> Unit,
+    plan: AiPlan, workouts: List<WorkoutEntity>, reminder: PlanReminder, wishes: AiWishes, forecast: Forecast?, onChange: (AiPlan) -> Unit,
     onReminder: (PlanReminder) -> Unit, onApprove: () -> Unit, onCancel: () -> Unit
 ) {
     var editing by remember { mutableStateOf<AiDay?>(null) }
@@ -232,13 +281,15 @@ internal fun PlanDraft(
             )
         }
     }
+    WeatherAdvice(plan, forecast, wishes.days, LocalDate.now(), isDone = { false }, onChange)
     wishes.otherDays(plan).takeIf { it.isNotEmpty() }?.let {
         Text(t("📅 יש אימון בימים שלא בחרת: ${AiWishes.names(it)}. אפשר לשנות אותם למנוחה.",
             "📅 There are workouts on days you did not choose: ${AiWishes.names(it)}. You can change them to rest."))
     }
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) {
-            plan.days.forEach { d -> DayRow(d, "✎", onClick = { editing = d }) }
+            plan.days.forEach { d -> DayRow(d, "✎", weather = weatherOf(d, forecast, LocalDate.now()), onClick = { editing = d }) }
+            ForecastCredit(plan, forecast)
         }
     }
     ReminderCard(reminder, allowed = true, onReminder)
@@ -253,7 +304,7 @@ internal fun PlanDraft(
 }
 
 @Composable
-internal fun DayRow(d: AiDay, end: String, onClick: (() -> Unit)? = null) {
+internal fun DayRow(d: AiDay, end: String, weather: String? = null, onClick: (() -> Unit)? = null) {
     val row: @Composable () -> Unit = {
         Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(when (d.type) { null -> "😴"; WorkoutType.RUN -> "🏃"; WorkoutType.WALK -> "🚶" }, style = MaterialTheme.typography.titleMedium)
@@ -261,6 +312,7 @@ internal fun DayRow(d: AiDay, end: String, onClick: (() -> Unit)? = null) {
                 Text(dayName(d.date), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(d.summary, fontWeight = if (d.rest) FontWeight.Normal else FontWeight.Bold)
                 if (d.note.isNotEmpty()) Text(d.note, style = MaterialTheme.typography.bodySmall)
+                weather?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
             Text(end, style = MaterialTheme.typography.bodyMedium)
         }
