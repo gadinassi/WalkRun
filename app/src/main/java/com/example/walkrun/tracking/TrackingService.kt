@@ -211,6 +211,7 @@ class TrackingService : LifecycleService(), SensorEventListener {
     /** The voice follows the pace and the heart rate of [aiDay]. */
     private var aiGuide = false
     private var liveGuide = LiveGuide()
+    private var halfway = Halfway()
     /** When the interval phase now began (elapsedRealtime). */
     private var phaseSince = 0L
 
@@ -312,6 +313,7 @@ class TrackingService : LifecycleService(), SensorEventListener {
         intervalPhaseWork = false; intervalShiftMs = 0L; runExtendedMs = 0L; runExtending = false
         aiGuide = false; phaseSince = 0L
         liveGuide = LiveGuide()
+        halfway = Halfway()
         kmSplitter = KmSplitter()
         hrSum = 0; hrCount = 0; hrMax = 0
         HeartRateHub.clear()
@@ -773,6 +775,8 @@ class TrackingService : LifecycleService(), SensorEventListener {
 
         accept(loc, alt, elapsed, v)
         checkGhost(loc)
+        // Before the report of the distance: in the middle there is one report, and it comes after this message.
+        checkHalfway()
         checkDistanceAnnouncement()
         checkWeeklyGoal()
     }
@@ -924,6 +928,7 @@ class TrackingService : LifecycleService(), SensorEventListener {
                     if (SystemClock.elapsedRealtime() - lastAcceptRealtime > 6000) currentSpeed = 0f
                     // A new phase is told first: then a report belongs to it, and does not delay it.
                     checkIntervals()
+                    checkHalfway()
                     checkTimeAnnouncement()
                     checkAiDay()
                     checkTargets()
@@ -1114,6 +1119,50 @@ class TrackingService : LifecycleService(), SensorEventListener {
             if (!monthReached) parts += GoalReminder.text(t("החודשי", "monthly"), t("החודש", "this month"), month, monthGoalM)
         }
         if (parts.isNotEmpty()) voice.speak(parts.joinToString(" "))
+    }
+
+    /** One announcement in the middle of a workout with a goal, with the usual report after it. */
+    private fun checkHalfway() {
+        // In rounds the phases have their own messages, so there is no long report, and none just before the next phase.
+        val iv = intervals
+        if (iv != null && (runExtending || iv.at(programMs()).remainingMs?.let { it < PHASE_ENDING_MS } == true)) return
+        val report = announce.enabled && iv == null &&
+            (lastStatusAnnounce == 0L || SystemClock.elapsedRealtime() - lastStatusAnnounce >= MIN_ANNOUNCE_GAP_MS)
+        voice.speak(halfwayText(report) ?: return)
+        if (report) speakStatus()
+    }
+
+    /** What to say when the half of the goal of this workout was just passed. Null = not now. A free workout has no goal. */
+    private fun halfwayText(report: Boolean): String? {
+        val day = aiDay
+        val iv = intervals
+        val n = nav
+        val g = ghost
+        val dayM = day?.targetM
+        val dayMs = day?.targetMs
+        return when {
+            // Rounds of a plan or of the wizard: the whole program, with its warm-up and cool-down.
+            iv != null && (day != null || planSession != null || wizard != null) -> roundsHalfway(iv)
+            dayM != null -> if (halfway.passed(distanceM, dayM, Halfway.LEAST_M)) Halfway.distance(dayM - distanceM) else null
+            dayMs != null -> elapsedMs().let { e -> if (halfway.passed(e.toDouble(), dayMs.toDouble(), Halfway.LEAST_MS)) Halfway.time(dayMs - e) else null }
+            day != null -> null
+            n != null -> {
+                // The progress is not known off the route. The end of the route is a goal also when intervals are on.
+                val p = n.progress?.takeIf { !n.offRoute && n.lengthM >= Halfway.LEAST_M } ?: return null
+                if (halfway.passed(p.toDouble(), 1.0)) Halfway.route(n.leftM.takeIf { !report }) else null
+            }
+            g != null -> if (halfway.passed(distanceM, g.totalDistance, Halfway.LEAST_M)) Halfway.route((g.totalDistance - distanceM).takeIf { !report }) else null
+            iv != null -> roundsHalfway(iv)
+            else -> null
+        }
+    }
+
+    private fun roundsHalfway(iv: Intervals): String? {
+        val at = programMs()
+        // The beginners' plan has its cool-down after the program.
+        val total = iv.endMs + (planSession?.takeIf { iv.cooldownMs == 0L }?.let { it.cooldownSec * 1000L } ?: 0L)
+        if (!halfway.passed(at.toDouble(), total.toDouble(), Halfway.LEAST_MS)) return null
+        return Halfway.rounds(total - at, iv.repeats - iv.at(at).round)
     }
 
     /** One announcement when the distance or the time of today's plan is reached. The rounds have their own. */
