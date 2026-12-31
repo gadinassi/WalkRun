@@ -40,6 +40,7 @@ import com.example.walkrun.data.WorkoutType
 import com.example.walkrun.data.YearReview
 import com.example.walkrun.tracking.LiveTargets
 import com.example.walkrun.util.Format
+import com.example.walkrun.util.Lang
 import com.example.walkrun.util.TimeText
 import com.example.walkrun.util.t
 import java.time.LocalDate
@@ -109,7 +110,8 @@ internal fun WeekChart(plan: AiPlan, forecast: Forecast?, today: LocalDate, isDo
                                 )
                         )
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                        Text(name, Modifier.padding(top = 4.dp), style = MaterialTheme.typography.labelMedium, fontWeight = if (d.date == today) FontWeight.Bold else FontWeight.Normal, maxLines = 1)
+                        // The full names of the days are too long in English.
+                        Text(if (Lang.isHebrew) name else name.take(3), Modifier.padding(top = 4.dp), style = MaterialTheme.typography.labelMedium, fontWeight = if (d.date == today) FontWeight.Bold else FontWeight.Normal, maxLines = 1)
                         Text("${d.date.dayOfMonth}/${d.date.monthValue}", style = MaterialTheme.typography.labelSmall, color = muted, maxLines = 1)
                         Text(if (isDone(d)) "✓" else if (d.rest) " " else forecast?.get(d.date)?.icon ?: " ", style = MaterialTheme.typography.bodyMedium)
                     }
