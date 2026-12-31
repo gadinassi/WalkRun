@@ -60,6 +60,9 @@ data class DayForecast(val date: LocalDate, val parts: List<PartWeather>) {
     /** The main reason of a day that is not good. */
     val reason: String? get() = best.mapNotNull { it.reason }.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key
 
+    /** The better part of the day as one symbol, for the chart of the week. */
+    val icon: String get() = if (level == Outdoor.BAD) "⚠️" else Weather.icon(best.first().code)
+
     /** For the plan and the reminder, for example "🌧️ 9 עד 14°, עדיף בערב (גשם בבוקר)". */
     val short: String
         get() {

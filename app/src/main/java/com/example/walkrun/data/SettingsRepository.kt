@@ -166,6 +166,10 @@ class SettingsRepository(private val context: Context) {
         val FORECAST_PLACE = stringPreferencesKey("forecast_place")
         val AI_PLAN_REMIND = booleanPreferencesKey("ai_plan_remind")
         val AI_PLAN_MINUTE = intPreferencesKey("ai_plan_minute_of_day")
+        /** The voice follows the pace and the heart rate of the plan. */
+        val AI_GUIDE = booleanPreferencesKey("ai_guide")
+        /** The assessment that came with the plan (AiAdvice.encode). */
+        val AI_ADVICE = stringPreferencesKey("ai_advice")
         /** Daily step goal. 0 = off. */
         val DAILY_STEPS = intPreferencesKey("daily_steps_goal")
         /** Route planner start points (SavedPlace.encode). */
@@ -401,6 +405,20 @@ class SettingsRepository(private val context: Context) {
 
     /** The plan the user approved from an AI app. Null = none. */
     val aiPlan: Flow<AiPlan?> = context.dataStore.data.map { AiPlan.decode(it[Keys.AI_PLAN]) }
+
+    /** Voice guidance by the pace and the heart rate of the plan, in its workouts. */
+    val aiGuide: Flow<Boolean> = context.dataStore.data.map { it[Keys.AI_GUIDE] ?: true }
+
+    suspend fun setAiGuide(on: Boolean) {
+        context.dataStore.edit { it[Keys.AI_GUIDE] = on }
+    }
+
+    /** The assessment that came with the plan. Null for a plan that was pasted. */
+    val aiAdvice: Flow<AiAdvice?> = context.dataStore.data.map { AiAdvice.decode(it[Keys.AI_ADVICE]) }
+
+    suspend fun setAiAdvice(a: AiAdvice?) {
+        context.dataStore.edit { if (a == null) it.remove(Keys.AI_ADVICE) else it[Keys.AI_ADVICE] = a.encode() }
+    }
 
     suspend fun setAiPlan(p: AiPlan?) {
         context.dataStore.edit { if (p == null) it.remove(Keys.AI_PLAN) else it[Keys.AI_PLAN] = p.encode() }
