@@ -65,7 +65,7 @@ AI Walking מקליטה את ההליכה או הריצה שלך, בונה לך 
 • עומס אימונים והמלצת התאוששות
 • יעדים שבועיים וחודשיים, יעד צעדים יומי, לוח שנה ורצף ימים
 • 21 הישגים, וסיכום שנה לשיתוף
-• שיתוף הנתונים שלך עם עוזר AI לבחירתך לקבלת המלצות
+• המלצה ותוכנית שבועית מ-Gemini בתוך האפליקציה (עם מפתח אישי), או דרך עוזר AI לבחירתך, עם הנחיה בקול לפי הקצב, הסבבים והדופק שבתוכנית
 
 עוד
 • מזג אוויר ואזהרת חום, שיתוף ב-WhatsApp, ייצוא GPX ל-Strava
@@ -107,7 +107,7 @@ PROGRESS
 • Training load and recovery advice
 • Weekly and monthly goals, a daily step goal, calendar and streaks
 • 21 achievements and a shareable year in review
-• Share your stats with the AI assistant of your choice for personal tips
+• Advice and a weekly plan from Gemini inside the app (with your own key), or through the AI assistant of your choice, with voice guidance by the pace, rounds and heart rate of the plan
 
 MORE
 • Weather and heat warnings, WhatsApp sharing, GPX export for Strava
@@ -148,7 +148,7 @@ Encrypted in transit: **Yes** (all network calls are HTTPS). Users can request d
 | Location → Approximate | Yes | Yes (MET Norway weather, AdMob by IP) | No | App functionality; Advertising | Weather request is processed ephemerally |
 | Location → Precise | Yes | Yes (FOSSGIS routing server, when a route follows streets; the phone's address service) | Yes (a route that follows streets, address search, a workout) | App functionality | Routing: the points of a planned route, and the current location when the user leaves such a route during a workout. Sent over HTTPS with no name or id; the routing server keeps request logs, so not "ephemeral". Also in the user's own Drive backup |
 | Personal info → Name, Email | Yes | No | Yes | Account management; App functionality | Only when signing in / backup |
-| Health and fitness → Health info (weight), Fitness info (heart rate, steps, workouts) | Yes | No | Yes | App functionality | Only to the user's own Drive backup |
+| Health and fitness → Health info (weight), Fitness info (heart rate, steps, workouts) | Yes | Yes (Google Gemini API) | Yes | App functionality | The user's own Drive backup. Gemini: only with the user's own key and after a tap on "Send to Gemini", with the text shown first; with a free key Google may use it to improve its products, so weight, age and heart rate are off by default |
 | App activity → App interactions | Yes | Yes (AdMob) | No | Advertising; Analytics | Collected by the ads SDK |
 | App info and performance → Diagnostics | Yes | Yes (AdMob) | No | Advertising; Fraud prevention | Collected by the ads SDK |
 | Device or other IDs | Yes | Yes (AdMob) | No | Advertising; Fraud prevention | Advertising ID |
