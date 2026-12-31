@@ -6,6 +6,7 @@ import android.content.Intent
 import com.example.walkrun.data.AiPlan
 import com.example.walkrun.data.AiWishes
 import com.example.walkrun.data.Bmi
+import com.example.walkrun.data.Forecast
 import com.example.walkrun.data.RecordBook
 import com.example.walkrun.data.RecordKind
 import com.example.walkrun.data.ReportSettings
@@ -33,7 +34,7 @@ import kotlin.math.roundToInt
  * app and sends. The user chooses whether personal details and heart rate are included.
  */
 object AiCoach {
-    data class Options(val personal: Boolean = true, val heartRate: Boolean = true)
+    data class Options(val personal: Boolean = true, val heartRate: Boolean = true, val weather: Boolean = true)
 
     private val day = DateTimeFormatter.ofPattern("dd/MM")
 
@@ -47,7 +48,8 @@ object AiCoach {
         zone: ZoneId = ZoneId.systemDefault(),
         lastPlan: AiPlan? = null,
         wishes: AiWishes = AiWishes(),
-        weights: List<WeightEntity> = emptyList()
+        weights: List<WeightEntity> = emptyList(),
+        forecast: Forecast? = null
     ): String = buildString {
         val maxHr = HrZones.maxHr(profile.age)
         val sorted = workouts.sortedByDescending { it.startTime }
@@ -159,7 +161,7 @@ object AiCoach {
             appendLine()
         }
         val workoutToday = workouts.any { Instant.ofEpochMilli(it.startTime).atZone(zone).toLocalDate() == today }
-        append(AiPlan.request(AiPlan.firstDay(local, workoutToday), wishes.days))
+        append(AiPlan.request(AiPlan.firstDay(local, workoutToday), wishes.days, forecast.takeIf { options.weather }))
     }
 
     /** The goals come right after the request, because everything else is read in their light. Nothing when none were chosen. */

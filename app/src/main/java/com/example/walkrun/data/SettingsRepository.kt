@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.time.LocalDate
 import java.time.Period
+import com.example.walkrun.report.Weather
 import com.example.walkrun.tracking.VoiceChoice
 import com.example.walkrun.tracking.VoiceSpeed
 import com.example.walkrun.update.AppUpdate
@@ -162,6 +163,7 @@ class SettingsRepository(private val context: Context) {
         val AI_GOALS = stringSetPreferencesKey("ai_goals")
         val AI_DAYS = stringSetPreferencesKey("ai_days")
         val AI_NOTE = stringPreferencesKey("ai_note")
+        val FORECAST_PLACE = stringPreferencesKey("forecast_place")
         val AI_PLAN_REMIND = booleanPreferencesKey("ai_plan_remind")
         val AI_PLAN_MINUTE = intPreferencesKey("ai_plan_minute_of_day")
         /** Daily step goal. 0 = off. */
@@ -402,6 +404,15 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setAiPlan(p: AiPlan?) {
         context.dataStore.edit { if (p == null) it.remove(Keys.AI_PLAN) else it[Keys.AI_PLAN] = p.encode() }
+    }
+
+    /** The place of the last forecast, rounded to about 1 km. It is used for the reminder, when the app does not read the location. */
+    val forecastPlace: Flow<Weather.Place?> = context.dataStore.data.map { p ->
+        p[Keys.FORECAST_PLACE]?.split(',')?.takeIf { it.size == 2 }?.let { Weather.Place(it[0], it[1]) }
+    }
+
+    suspend fun setForecastPlace(p: Weather.Place) {
+        context.dataStore.edit { it[Keys.FORECAST_PLACE] = "${p.lat},${p.lon}" }
     }
 
     /** The goals and the preferred days for the AI plan. A name that this version does not know is skipped. */

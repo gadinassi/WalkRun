@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.walkrun.WalkRunApp
 import com.example.walkrun.data.AiWishes
+import com.example.walkrun.data.Forecast
 import com.example.walkrun.data.ReportSettings
 import com.example.walkrun.data.Split
 import com.example.walkrun.data.SplitUnit
@@ -49,6 +50,7 @@ import com.example.walkrun.data.TrainingSettings
 import com.example.walkrun.data.UserProfile
 import com.example.walkrun.data.WorkoutEntity
 import com.example.walkrun.report.AiCoach
+import com.example.walkrun.report.PlanWeather
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -90,9 +92,17 @@ fun AiPromptDialog(app: WalkRunApp, workouts: List<WorkoutEntity>, onClose: () -
     val scope = rememberCoroutineScope()
     var wishes by remember { mutableStateOf<AiWishes?>(null) }
     LaunchedEffect(Unit) { if (wishes == null) wishes = app.settings.aiWishes.first() }
+    var forecast by remember { mutableStateOf<Forecast?>(null) }
+    var forecastState by remember { mutableStateOf(ForecastState.LOADING) }
+    LaunchedEffect(Unit) {
+        forecast = PlanWeather.forecast(app)
+        forecastState = if (forecast != null) ForecastState.READY else ForecastState.NONE
+    }
     AiCoachDialog(
-        app, onClose = onClose,
-        text = { profile, options -> AiCoach.prompt(workouts, profile, goals, training, options, lastPlan = lastPlan, wishes = (wishes ?: AiWishes()).suiting(profile), weights = weights) }
+        app, onClose = onClose, forecast = forecastState,
+        text = { profile, options ->
+            AiCoach.prompt(workouts, profile, goals, training, options, lastPlan = lastPlan, wishes = (wishes ?: AiWishes()).suiting(profile), weights = weights, forecast = forecast)
+        }
     ) {
         wishes?.let { w -> AiWishesEditor(w, AiWishes.offered(profile)) { wishes = it; scope.launch { app.settings.setAiWishes(it) } } }
     }
@@ -113,14 +123,23 @@ fun AiWorkoutButton(app: WalkRunApp, w: WorkoutEntity) {
     }
 }
 
-/** What will be sent, with a choice of what to leave out, and then the share sheet. [top]: choices that change the text. */
+private enum class ForecastState { LOADING, READY, NONE }
+
+/**
+ * What will be sent, with a choice of what to leave out, and then the share sheet. [top]: choices that change the text.
+ * [forecast]: null when the text is not about a plan, so the weather has no place in it.
+ */
 @Composable
-private fun AiCoachDialog(app: WalkRunApp, text: (UserProfile, AiCoach.Options) -> String, onClose: () -> Unit, top: (@Composable () -> Unit)? = null) {
+private fun AiCoachDialog(
+    app: WalkRunApp, text: (UserProfile, AiCoach.Options) -> String, onClose: () -> Unit,
+    forecast: ForecastState? = null, top: (@Composable () -> Unit)? = null
+) {
     val context = LocalContext.current
     val profile by app.settings.profile.collectAsStateWithLifecycle(initialValue = UserProfile())
     var personal by rememberSaveable { mutableStateOf(true) }
     var heart by rememberSaveable { mutableStateOf(true) }
-    val message = text(profile, AiCoach.Options(personal, heart))
+    var weather by rememberSaveable { mutableStateOf(true) }
+    val message = text(profile, AiCoach.Options(personal, heart, weather))
 
     AlertDialog(
         onDismissRequest = onClose,
@@ -139,6 +158,18 @@ private fun AiCoachDialog(app: WalkRunApp, text: (UserProfile, AiCoach.Options) 
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = heart, onCheckedChange = { heart = it })
                     Text(t("דופק", "Heart rate"))
+                }
+                if (forecast != null) Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = weather && forecast == ForecastState.READY, enabled = forecast == ForecastState.READY, onCheckedChange = { weather = it })
+                    Column {
+                        Text(t("תחזית מזג האוויר לשבוע", "Weather forecast for the week"))
+                        val status = when (forecast) {
+                            ForecastState.LOADING -> t("טוען…", "Loading…")
+                            ForecastState.NONE -> t("אין תחזית כרגע. צריך אינטרנט ומיקום.", "No forecast now. It needs internet and a location.")
+                            ForecastState.READY -> null
+                        }
+                        status?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline) }
+                    }
                 }
                 Text(
                     t("בלי שם, מייל או מיקום. השליחה נעשית ממך, באפליקציה שתבחר.", "No name, email or location. You do the sending, in the app you choose."),

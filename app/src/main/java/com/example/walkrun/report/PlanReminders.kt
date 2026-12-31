@@ -12,9 +12,13 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.example.walkrun.MainActivity
 import com.example.walkrun.WalkRunApp
+import com.example.walkrun.data.AiDay
 import com.example.walkrun.data.AiPlan
+import com.example.walkrun.data.DayForecast
+import com.example.walkrun.data.Outdoor
 import com.example.walkrun.util.t
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -50,7 +54,10 @@ object PlanReminders {
             null -> return
             is AiPlan.Reminder.Workout -> {
                 if (plan.done(r.day, app.workouts.all.first())?.complete == true) return
-                show(app, t("היום: ${r.day.summary}", "Today: ${r.day.summary}"), r.day.note.ifEmpty { t("לחיצה פותחת את האימון.", "Tap to open the workout.") })
+                // The phone gives a job like this about 10 seconds. Without an answer by then, the reminder comes without the weather.
+                val weather = withTimeoutOrNull(7000) { PlanWeather.forecast(app, background = true) }?.get(LocalDate.now())
+                val (title, text) = text(r.day, weather)
+                show(app, title, text)
             }
             AiPlan.Reminder.Finished -> show(
                 app, t("התוכנית מה-AI הסתיימה", "The AI plan is finished"),
@@ -58,6 +65,13 @@ object PlanReminders {
             )
         }
     }
+
+    /** The title and the text of a workout day. When the weather is not fit all day, that comes first. */
+    internal fun text(day: AiDay, weather: DayForecast?): Pair<String, String> =
+        if (weather?.level == Outdoor.BAD) t("⚠️ ${weather.reason} היום, עדיף לדחות את האימון", "⚠️ ${weather.reason} today, better to postpone the workout") to
+            t("בתוכנית: ${day.summary}. לחיצה מציגה מתי מתאים יותר.", "In the plan: ${day.summary}. Tap to see when it suits better.")
+        else t("היום: ${day.summary}", "Today: ${day.summary}") to
+            listOfNotNull(day.note.ifEmpty { null }, weather?.short).joinToString("\n").ifEmpty { t("לחיצה פותחת את האימון.", "Tap to open the workout.") }
 
     /** False when the phone does not let the app show notifications. */
     fun allowed(context: Context): Boolean = NotificationManagerCompat.from(context).areNotificationsEnabled() &&
