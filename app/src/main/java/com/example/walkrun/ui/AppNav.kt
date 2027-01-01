@@ -23,6 +23,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.example.walkrun.WalkRunApp
 import com.example.walkrun.tracking.TrackingStore
+import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -81,8 +82,14 @@ fun AppNav(app: WalkRunApp) {
     val startRequested by StartRequest.pending.collectAsStateWithLifecycle()
     LaunchedEffect(startRequested) {
         if (!startRequested) return@LaunchedEffect
+        // Like the card on the home screen: the workout of today from the plan, and without one a free workout.
+        val today = LocalDate.now()
+        val next = app.nextWorkout(app.workouts.allOnce(), today)?.takeIf { it.isFor(today) }
+        // Only now: the change stops this effect at its next wait.
         StartRequest.pending.value = false
-        if (TrackingStore.state.value.status == TrackingStatus.IDLE) starter(WorkoutType.WALK, null, null)
+        if (TrackingStore.state.value.status == TrackingStatus.IDLE) {
+            starter(next?.type ?: WorkoutType.WALK, null, next?.key)
+        }
         else nav.navigate("record") { launchSingleTop = true }
     }
     // The reminder of the AI plan was tapped, or an answer was shared to the app: open the plan (after the first sign-in screen).
@@ -99,7 +106,7 @@ fun AppNav(app: WalkRunApp) {
     // The widget: now, and after every change of the plans or the workouts.
     LaunchedEffect(Unit) {
         val s = app.settings
-        combine(listOf<Flow<Any?>>(s.aiPlan, s.wizardProgram, s.wizardDone, s.planActive, s.planDone, app.workouts.all)) { it.toList() }
+        combine(listOf<Flow<Any?>>(s.aiPlan, s.wizardProgram, s.wizardDone, s.planActive, s.planDone, s.aiPlanReminder, app.workouts.all)) { it.toList() }
             .distinctUntilChanged().collect { WalkRunWidget.refresh(context) }
     }
     LaunchedEffect(Unit) {
