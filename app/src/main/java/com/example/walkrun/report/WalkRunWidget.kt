@@ -194,9 +194,9 @@ class WalkRunWidget : AppWidgetProvider() {
             val font = context.resources.configuration.fontScale
             val byHeight = listOf(
                 1f to if (next == null) views(R.layout.widget_walkrun, showLast = true) else views(R.layout.widget_next_low),
-                31f + 97f * font to views(R.layout.widget_next_tall),
-                65f + 97f * font to views(R.layout.widget_next_tall, strip = true),
-                67f + 114f * font to views(R.layout.widget_next_tall, strip = true, showLast = next != null)
+                32f + 97f * font to views(R.layout.widget_next_tall),
+                66f + 97f * font to views(R.layout.widget_next_tall, strip = true),
+                68f + 114f * font to views(R.layout.widget_next_tall, strip = true, showLast = next != null)
             )
             if (Build.VERSION.SDK_INT >= 31) {
                 // The phone picks by the size, also when the screen turns.
