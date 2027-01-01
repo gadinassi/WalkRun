@@ -14,7 +14,7 @@ jobs:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
-      - run: chmod +x gradlew; bad=0; for t in HalfwayFlowTest.distance; do ./gradlew :app:testDebugUnitTest --tests "*$t" || bad=1; done; exit $bad
+      - run: chmod +x gradlew; bad=0; for t in NextWorkoutTest WidgetFlowTest.sizes WidgetFlowTest.oldPhone WidgetFlowTest.changes; do ./gradlew :app:testDebugUnitTest --tests "*$t" || bad=1; done; exit $bad
       - if: always()
         run: |
           for f in app/shots/*.png; do echo "SHOT-START $(basename $f)"; base64 -w 4000 "$f"; echo "SHOT-END"; done
