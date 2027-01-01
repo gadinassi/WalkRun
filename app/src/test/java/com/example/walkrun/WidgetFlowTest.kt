@@ -1,10 +1,10 @@
 package com.example.walkrun
 
-import android.appwidget.AppWidgetHostView
 import android.appwidget.AppWidgetManager
 import android.graphics.Color
 import android.os.Bundle
 import android.os.Looper
+import android.util.SizeF
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
@@ -19,6 +19,7 @@ import com.example.walkrun.report.WalkRunWidget
 import com.example.walkrun.util.Lang
 import com.example.walkrun.util.t
 import com.github.takahirom.roborazzi.captureRoboImage
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Rule
@@ -77,14 +78,16 @@ class WidgetFlowTest {
         val activity = Robolectric.buildActivity(android.app.Activity::class.java).setup().get()
         val col = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.rgb(200, 206, 214)); setPadding(40, 30, 40, 30) }
         val hosts = heights.map { h ->
-            AppWidgetHostView(activity).also { host ->
+            FrameLayout(activity).also { host ->
                 col.addView(host, LinearLayout.LayoutParams((340 * dp).toInt(), (h * dp).toInt()).apply { bottomMargin = 30 })
             }
         }
         activity.setContentView(FrameLayout(activity).apply { addView(col, ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)) })
         val main = shadowOf(Looper.getMainLooper())
         main.idle()
-        hosts.forEach { it.updateAppWidget(views) }
+        // As the launcher does: the phone picks the views by the size of the place.
+        val apply = RemoteViews::class.java.declaredMethods.first { it.name == "apply" && it.parameterTypes.size == 4 && it.parameterTypes[3] == SizeF::class.java }
+        hosts.forEachIndexed { i, host -> host.addView(apply.invoke(views, activity, host, null, SizeF(340f, heights[i].toFloat())) as View) }
         repeat(5) { main.idle(); Thread.sleep(20) }
         hosts.forEachIndexed { i, host ->
             val root = host.findViewById<LinearLayout>(R.id.widget_root)
@@ -106,8 +109,8 @@ class WidgetFlowTest {
         for (lang in listOf(Lang.HE, Lang.EN)) {
             Lang.force(lang)
             val l = if (lang == Lang.HE) "he" else "en"
-            runBlocking { app.settings.setAiPlan(null); app.settings.setPlanActive(false) }
-            WalkRunWidget.refresh(app); waitNext(id) { it == null }
+            runBlocking { app.settings.setAiPlan(null); app.settings.setPlanActive(false); app.settings.saveReports(app.settings.reports.first().copy(weeklyGoalKm = 20.0)) }
+            WalkRunWidget.refresh(app); waitNext(id) { it == null && text(id, R.id.widget_week).orEmpty().contains(t("השבוע", "This week")) }
             shot("w_${l}_none", remote(id)!!, listOf(80, 110))
             runBlocking { app.settings.setAiPlan(shortPlan) }
             WalkRunWidget.refresh(app); waitNext(id) { it != null && t("מחר", "tomorrow") in it }
