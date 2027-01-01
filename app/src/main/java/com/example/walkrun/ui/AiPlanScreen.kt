@@ -66,13 +66,13 @@ import com.example.walkrun.data.AiWishes
 import com.example.walkrun.data.AnnounceSettings
 import com.example.walkrun.data.Forecast
 import com.example.walkrun.data.GeminiKey
+import com.example.walkrun.data.NextWorkout
 import com.example.walkrun.data.Outdoor
 import com.example.walkrun.data.PlanReminder
 import com.example.walkrun.data.TrainingSettings
 import com.example.walkrun.data.UserProfile
 import com.example.walkrun.data.WorkoutEntity
 import com.example.walkrun.data.WorkoutType
-import com.example.walkrun.data.YearReview
 import com.example.walkrun.report.AiCoach
 import com.example.walkrun.report.GeminiCoach
 import com.example.walkrun.report.PlanReminders
@@ -310,7 +310,7 @@ private fun clipboardText(context: Context): String? =
     context.getSystemService(ClipboardManager::class.java).primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString()
 
 /** For example "חמישי 31/12". */
-internal fun dayName(d: LocalDate): String = "${YearReview.DAYS[d.dayOfWeek]} ${d.dayOfMonth}/${d.monthValue}"
+internal fun dayName(d: LocalDate): String = NextWorkout.dayName(d)
 
 private fun status(plan: AiPlan, d: AiDay, workouts: List<WorkoutEntity>, today: LocalDate): String {
     val done = plan.done(d, workouts)

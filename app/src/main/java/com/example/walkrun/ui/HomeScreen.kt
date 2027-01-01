@@ -45,14 +45,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.walkrun.WalkRunApp
 import com.example.walkrun.data.Analysis
 import com.example.walkrun.data.ReportSettings
-import com.example.walkrun.data.TrainingPlan
 import com.example.walkrun.data.UserProfile
 import com.example.walkrun.data.MonthlyChallenges
+import com.example.walkrun.data.NextWorkout
 import com.example.walkrun.data.Week
 import com.example.walkrun.data.WorkoutEntity
 import com.example.walkrun.data.WorkoutType
-import com.example.walkrun.data.WorkoutWizard
-import com.example.walkrun.tracking.HrZones
 import com.example.walkrun.tracking.TrackingStatus
 import com.example.walkrun.tracking.TrackingStore
 import com.example.walkrun.util.Format
@@ -245,30 +243,20 @@ private fun NextWorkoutCard(
     val workouts by app.workouts.all.collectAsStateWithLifecycle(initialValue = emptyList())
     val profile by app.settings.profile.collectAsStateWithLifecycle(initialValue = UserProfile())
 
-    val p = program
-    val programNext = p?.next(wizDone)
-    val planNext = if (planActive) TrainingPlan.next(planDone) else null
     val aiPlan by app.settings.aiPlan.collectAsStateWithLifecycle(initialValue = null)
-    val today = java.time.LocalDate.now()
-    // The first workout from today on that was not done.
-    val aiNext = aiPlan?.let { a -> a.days.firstOrNull { !it.rest && it.date >= today && a.done(it, workouts)?.complete != true } }
-    val (title, line, onOpen, onGo) = when {
-        aiNext != null -> Quad(
-            if (aiNext.date == today) t("היום · תוכנית מ-AI", "Today · AI plan")
-            else t("${dayName(aiNext.date)} · תוכנית מ-AI", "${dayName(aiNext.date)} · AI plan"),
-            aiNext.summary, onAiPlan,
-            if (aiNext.date == today) ({ start(aiNext.type ?: WorkoutType.WALK, null, aiNext.key) }) else null
+    val today = LocalDate.now()
+    val next = NextWorkout.of(aiPlan, program, wizDone, planActive, planDone, workouts, profile, today)
+    val (title, line, onOpen, onGo) = when (next?.from) {
+        NextWorkout.From.AI -> Quad(
+            if (next.date == today) t("היום · תוכנית מ-AI", "Today · AI plan")
+            else t("${dayName(next.date!!)} · תוכנית מ-AI", "${dayName(next.date)} · AI plan"),
+            next.text, onAiPlan, if (next.date == today) ({ start(next.type, null, next.key) }) else null
         )
-        p != null && programNext != null -> {
-            val w = p.session(programNext, WorkoutWizard.level(workouts, HrZones.maxHr(profile.age)), profile)
-            Quad(t("האימון הבא · ${w.sessionTitle}, אימון ${programNext.substringAfter('-')}",
-                "Next workout · ${w.sessionTitle}, workout ${programNext.substringAfter('-')}"), w.main, onProgram) { start(w.type, null, w.key) }
-        }
-        planNext != null -> Quad(t("האימון הבא · שבוע ${planNext.week}, אימון ${planNext.day}",
-            "Next workout · week ${planNext.week}, workout ${planNext.day}"), planNext.description, onPlan) {
-            start(WorkoutType.RUN, null, planNext.key)
-        }
-        else -> Quad(t("אין תוכנית פעילה", "No active plan"), t("בנה אימון או תוכנית מותאמים אישית", "Build a personalized workout or plan"), onWizard, null)
+        NextWorkout.From.PROGRAM, NextWorkout.From.PLAN -> Quad(
+            t("האימון הבא · ${next.place}", "Next workout · ${next.place}"), next.text,
+            if (next.from == NextWorkout.From.PROGRAM) onProgram else onPlan
+        ) { start(next.type, null, next.key) }
+        null -> Quad(t("אין תוכנית פעילה", "No active plan"), t("בנה אימון או תוכנית מותאמים אישית", "Build a personalized workout or plan"), onWizard, null)
     }
     Card(onClick = onOpen, modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),

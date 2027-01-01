@@ -255,12 +255,17 @@ class ProgramBadgesYearLoopTest {
 
     @Test
     fun yearReview() {
-        val y = java.time.LocalDate.now().year
-        val ws = (1..4).map { TestData.workout(id = it.toLong(), distanceM = 6000.0, startTime = now - it * day) }
-        val r = com.example.walkrun.data.YearReview.of(ws, y)
+        // Fixed dates: with "the last 4 days" it failed in the first days of a year.
+        val zone = java.time.ZoneOffset.UTC
+        fun at(date: String) = java.time.LocalDate.parse(date).atTime(8, 0).atZone(zone).toInstant().toEpochMilli()
+        val ws = listOf("2026-12-28", "2026-12-29", "2026-12-30", "2026-12-31", "2027-01-01")
+            .mapIndexed { i, d -> TestData.workout(id = i + 1L, distanceM = 6000.0, startTime = at(d)) }
+        val r = com.example.walkrun.data.YearReview.of(ws, 2026, zone)
         assertEquals(4, r.count)
         assertEquals(24.0, r.km, 0.01)
-        assertEquals(0, com.example.walkrun.data.YearReview.of(ws, y - 5).count)
+        // The new year starts with its first workout only.
+        assertEquals(1, com.example.walkrun.data.YearReview.of(ws, 2027, zone).count)
+        assertEquals(0, com.example.walkrun.data.YearReview.of(ws, 2021, zone).count)
     }
 
     @Test

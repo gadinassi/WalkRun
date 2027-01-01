@@ -154,6 +154,10 @@ data class AiPlan(val days: List<AiDay>) {
 
     fun on(date: LocalDate): AiDay? = days.firstOrNull { it.date == date }
 
+    /** The first workout from [today] on that was not done. */
+    fun next(workouts: List<WorkoutEntity>, today: LocalDate): AiDay? =
+        days.firstOrNull { !it.rest && it.date >= today && done(it, workouts)?.complete != true }
+
     fun encode(): String = days.joinToString("\n") { it.encode() }
 
     /** Are there days of the plan from [today] on? Then it can be updated. */

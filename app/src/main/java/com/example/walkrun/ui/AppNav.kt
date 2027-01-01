@@ -23,6 +23,9 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.example.walkrun.WalkRunApp
 import com.example.walkrun.tracking.TrackingStore
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import android.widget.Toast
 import androidx.compose.ui.platform.LocalContext
@@ -93,8 +96,13 @@ fun AppNav(app: WalkRunApp) {
         // Already there, for example after the request was sent from it: the open screen reads the text. A second one would lose it.
         if (nav.currentBackStackEntry?.destination?.route?.startsWith("ai_plan") != true) nav.navigate("ai_plan") { popUpTo("home"); launchSingleTop = true }
     }
+    // The widget: now, and after every change of the plans or the workouts.
     LaunchedEffect(Unit) {
-        WalkRunWidget.refresh(context)
+        val s = app.settings
+        combine(listOf<Flow<Any?>>(s.aiPlan, s.wizardProgram, s.wizardDone, s.planActive, s.planDone, app.workouts.all)) { it.toList() }
+            .distinctUntilChanged().collect { WalkRunWidget.refresh(context) }
+    }
+    LaunchedEffect(Unit) {
         WeeklyReportReceiver.schedule(context)
         runCatching { com.example.walkrun.report.PlanReminders.schedule(app) }
         // Best times of workouts saved before personal records existed.
