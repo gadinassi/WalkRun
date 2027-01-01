@@ -494,7 +494,7 @@ internal fun ReminderCard(r: PlanReminder, allowed: Boolean, onChange: (PlanRemi
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(t("🔔 תזכורת בימי אימון", "🔔 Reminder on workout days"), fontWeight = FontWeight.Bold)
-                    Text(t("בסביבות השעה ${clock(r.minuteOfDay)}. הווידג'ט סופר לאחור עד לשעה הזו.", "At about ${clock(r.minuteOfDay)}. The widget counts down to this time."), style = MaterialTheme.typography.bodySmall)
+                    Text(t("בסביבות השעה ${clock(r.minuteOfDay)}. הווידג'ט מראה כמה זמן נשאר עד לשעה הזו.", "At about ${clock(r.minuteOfDay)}. The widget shows how long is left to this time."), style = MaterialTheme.typography.bodySmall)
                 }
                 TextButton(onClick = { picking = true }) { Text(t("שינוי שעה", "Change time")) }
                 Switch(checked = r.on, onCheckedChange = { onChange(r.copy(on = it)) })
