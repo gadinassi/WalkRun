@@ -125,7 +125,7 @@ class WidgetFlowTest {
     @Test fun sizes() {
         prepare()
         val id = shadowOf(manager).createWidget(WalkRunWidget::class.java, R.layout.widget_walkrun)
-        fun draw(name: String, heights: List<Int> = listOf(80, 128, 162, 181)) { WalkRunWidget.refresh(app); Thread.sleep(1500); shadowOf(Looper.getMainLooper()).idle(); shot(name, remote(id)!!, heights) }
+        fun draw(name: String, heights: List<Int> = listOf(80, 129, 163, 184)) { WalkRunWidget.refresh(app); Thread.sleep(1500); shadowOf(Looper.getMainLooper()).idle(); shot(name, remote(id)!!, heights) }
         for (lang in listOf(Lang.HE, Lang.EN)) {
             Lang.force(lang)
             val l = if (lang == Lang.HE) "he" else "en"
