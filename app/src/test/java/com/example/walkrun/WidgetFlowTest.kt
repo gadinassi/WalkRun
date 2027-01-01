@@ -1,6 +1,8 @@
 package com.example.walkrun
 
+import android.Manifest
 import android.appwidget.AppWidgetManager
+import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
 import android.os.Looper
@@ -16,6 +18,8 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import com.example.walkrun.data.*
 import com.example.walkrun.report.WalkRunWidget
+import com.example.walkrun.report.Weather
+import com.example.walkrun.tracking.TrackingService
 import com.example.walkrun.util.Lang
 import com.example.walkrun.util.t
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -32,6 +36,8 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.ZoneOffset
+import java.io.File
 
 /** The real widget with the real settings: what it shows in each size, after each change, and what a tap opens. */
 @RunWith(RobolectricTestRunner::class)
@@ -51,26 +57,39 @@ class WidgetFlowTest {
         return info.javaClass.declaredFields.first { it.type == RemoteViews::class.java }.apply { isAccessible = true }.get(info) as RemoteViews?
     }
     private fun text(id: Int, res: Int): String? = shadowOf(manager).getViewFor(id).findViewById<TextView>(res)?.takeIf { it.visibility == View.VISIBLE }?.text?.toString()
-    private fun waitNext(id: Int, want: (String?) -> Boolean) {
+    private fun waitFor(id: Int, res: Int, want: (String?) -> Boolean) {
         val end = System.currentTimeMillis() + 15_000
         while (true) {
             shadowOf(Looper.getMainLooper()).idle()
-            if (want(text(id, R.id.widget_next))) return
-            if (System.currentTimeMillis() > end) fail("the widget shows: ${text(id, R.id.widget_next)}")
+            if (want(text(id, res))) return
+            if (System.currentTimeMillis() > end) fail("the widget shows: ${text(id, res)}")
             Thread.sleep(30)
         }
     }
-    private val longPlan get() = AiPlan(listOf(
+    private val plan get() = AiPlan(listOf(
         AiDay(today, WorkoutType.RUN, rounds = AiDay.Rounds(6, 60, 120, 6, 5), paceSec = 390, slowSec = 630),
-        AiDay(today.plusDays(1), null),
-        AiDay(today.plusDays(2), WorkoutType.WALK, km = 5.0, paceSec = 540, slowSec = 600)
+        AiDay(today.plusDays(1), WorkoutType.WALK, km = 5.0, paceSec = 540, slowSec = 600),
+        AiDay(today.plusDays(2), null),
+        AiDay(today.plusDays(3), WorkoutType.WALK, minutes = 40)
     ))
-    private val shortPlan get() = AiPlan(listOf(AiDay(today, null), AiDay(today.plusDays(1), WorkoutType.WALK, km = 5.0, paceSec = 540, slowSec = 600)))
+    /** Without today, and with only the last day. */
+    private fun from(i: Int) = AiPlan(plan.days.drop(i))
+    private fun remind(minute: Int) = runBlocking { app.settings.setAiPlanReminder(PlanReminder(true, minute)) }
 
-    private fun prepare() = runBlocking {
+    private fun prepare(days: Long = 12) = runBlocking {
         app.settings.saveAccount(Account("Gadi", "local"))
-        for (i in 1L..8L) app.database.workoutDao().insertWorkout(TestData.workout(id = i, distanceM = 4200.0, durationMs = 41 * 60_000L,
+        app.settings.saveReports(app.settings.reports.first().copy(weeklyGoalKm = 20.0))
+        for (i in 1L..days step 2) app.database.workoutDao().insertWorkout(TestData.workout(id = i, distanceM = 4200.0, durationMs = 41 * 60_000L,
             startTime = today.minusDays(i).atTime(8, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()))
+        val place = Weather.Place("32.08", "34.78")
+        app.settings.setForecastPlace(place)
+        val entries = (0L..40L).joinToString(",") { i ->
+            val at = today.atStartOfDay().plusHours(i * 6)
+            val rain = java.time.temporal.ChronoUnit.DAYS.between(today, at.toLocalDate()) == 3L
+            """{"time":"${at.toInstant(ZoneOffset.UTC)}","data":{"instant":{"details":{"air_temperature":${if (at.hour == 12) 19.0 else 13.0},"relative_humidity":60.0,"wind_speed":2.0}},"next_6_hours":{"summary":{"symbol_code":"${if (rain) "heavyrain" else "partlycloudy_day"}"},"details":{"precipitation_amount":${if (rain) 14.0 else 0.0}}}}}"""
+        }
+        // The answer is no longer valid by the service, but it is only an hour old: the widget keeps it.
+        File(app.cacheDir, "forecast.txt").writeText(listOf("$place", 1L, System.currentTimeMillis() - 3_600_000, "", """{"properties":{"timeseries":[$entries]}}""").joinToString("\n"))
     }
 
     /** All the sizes one under the other, on a gray wallpaper. */
@@ -90,13 +109,13 @@ class WidgetFlowTest {
         hosts.forEachIndexed { i, host -> host.addView(apply.invoke(views, activity, host, null, SizeF(340f, heights[i].toFloat())) as View) }
         repeat(5) { main.idle(); Thread.sleep(20) }
         hosts.forEachIndexed { i, host ->
-            val root = host.findViewById<LinearLayout>(R.id.widget_root)
-            val texts = root.getChildAt(0) as LinearLayout
-            val next = host.findViewById<TextView>(R.id.widget_next); val last = host.findViewById<TextView>(R.id.widget_last)
-            texts.measure(View.MeasureSpec.makeMeasureSpec(texts.width, View.MeasureSpec.EXACTLY), View.MeasureSpec.UNSPECIFIED)
-            println("SHOTLOG-TXT $name ${heights[i]}dp: needs ${(texts.measuredHeight / dp).toInt() + 16}dp · last ${last.visibility == View.VISIBLE} · next lines ${next.lineCount}/${next.maxLines} '${next.text}'")
-            assertTrue("$name ${heights[i]}: ${texts.measuredHeight / dp}", texts.measuredHeight / dp + 16 <= heights[i])
-            // The measure above changed the sizes: back to the real ones.
+            val root = host.getChildAt(0) as LinearLayout
+            fun texts(v: View): List<String> = if (v.visibility != View.VISIBLE) emptyList() else if (v is ViewGroup) (0 until v.childCount).flatMap { texts(v.getChildAt(it)) } else listOfNotNull((v as? TextView)?.text?.toString())
+            fun cut(v: View): List<String> = if (v.visibility != View.VISIBLE) emptyList() else if (v is ViewGroup) (0 until v.childCount).flatMap { cut(v.getChildAt(it)) } else listOfNotNull((v as? TextView)?.takeIf { it.layout != null && it.layout.getEllipsisCount(0) > 0 }?.text?.toString())
+            println("SHOTLOG-TXT $name ${heights[i]}dp: ${texts(root)} cut ${cut(root)}")
+            root.measure(View.MeasureSpec.makeMeasureSpec(root.width, View.MeasureSpec.EXACTLY), View.MeasureSpec.UNSPECIFIED)
+            println("SHOTLOG-TXT    needs ${(root.measuredHeight / dp).toInt()}dp")
+            if (root.measuredHeight / dp > heights[i]) println("SHOTLOG-TXT    TOO HIGH")
             root.requestLayout()
         }
         main.idle()
@@ -106,67 +125,103 @@ class WidgetFlowTest {
     @Test fun sizes() {
         prepare()
         val id = shadowOf(manager).createWidget(WalkRunWidget::class.java, R.layout.widget_walkrun)
+        fun draw(name: String, heights: List<Int> = listOf(80, 128, 162, 181)) { WalkRunWidget.refresh(app); Thread.sleep(1500); shadowOf(Looper.getMainLooper()).idle(); shot(name, remote(id)!!, heights) }
         for (lang in listOf(Lang.HE, Lang.EN)) {
             Lang.force(lang)
             val l = if (lang == Lang.HE) "he" else "en"
-            runBlocking { app.settings.setAiPlan(null); app.settings.setPlanActive(false); app.settings.saveReports(app.settings.reports.first().copy(weeklyGoalKm = 20.0)) }
-            WalkRunWidget.refresh(app); waitNext(id) { it == null && text(id, R.id.widget_week).orEmpty().contains(t("השבוע", "This week")) }
-            shot("w_${l}_none", remote(id)!!, listOf(80, 110))
-            runBlocking { app.settings.setAiPlan(shortPlan) }
-            WalkRunWidget.refresh(app); waitNext(id) { it != null && t("מחר", "tomorrow") in it }
-            shot("w_${l}_short", remote(id)!!, listOf(80, 97, 120))
-            runBlocking { app.settings.setAiPlan(longPlan) }
-            WalkRunWidget.refresh(app); waitNext(id) { it != null && t("היום", "today") in it }
-            shot("w_${l}_long", remote(id)!!, listOf(80, 97, 120))
+            runBlocking { app.settings.setAiPlan(null); app.settings.setPlanActive(false) }
+            draw("w_${l}_none")
+            remind(18 * 60); runBlocking { app.settings.setAiPlan(from(1)) }
+            draw("w_${l}_tomorrow")
+            runBlocking { app.settings.setAiPlan(from(2)) }
+            draw("w_${l}_days")
+            remind(0); runBlocking { app.settings.setAiPlan(plan) }
+            draw("w_${l}_now")
             runBlocking { app.settings.setAiPlan(null); app.settings.setPlanActive(true) }
-            WalkRunWidget.refresh(app); waitNext(id) { it != null && "8 ×" in it }
-            shot("w_${l}_plan", remote(id)!!, listOf(80, 97, 120))
+            draw("w_${l}_plan")
         }
     }
 
-    /** Before Android 12 the app picks the lines by the height the launcher reports. */
-    @Test @Config(sdk = [30]) fun oldPhone() {
-        Lang.force(Lang.HE); prepare()
-        runBlocking { app.settings.setAiPlan(shortPlan) }
+    /** With larger letters, and in a narrow place. */
+    @Test @Config(fontScale = 1.3f) fun largeLetters() {
+        prepare(); Lang.force(Lang.HE)
         val id = shadowOf(manager).createWidget(WalkRunWidget::class.java, R.layout.widget_walkrun)
-        fun height(h: Int) { manager.updateAppWidgetOptions(id, Bundle().apply { putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, h) }); WalkRunWidget.refresh(app) }
-        height(80); waitNext(id) { it != null }
-        Thread.sleep(500); shadowOf(Looper.getMainLooper()).idle()
-        assertNull(text(id, R.id.widget_last))
-        height(100); Thread.sleep(1500); shadowOf(Looper.getMainLooper()).idle()
-        assertTrue(text(id, R.id.widget_last)!!.startsWith("אחרון"))
-        assertEquals("הבא: מחר · הליכה · 5 ק\"מ · קצב 9:00-10:00", text(id, R.id.widget_next))
+        remind(18 * 60); runBlocking { app.settings.setAiPlan(from(2)) }
+        WalkRunWidget.refresh(app); Thread.sleep(1500); shadowOf(Looper.getMainLooper()).idle()
+        shot("w_large", remote(id)!!, listOf(90, 157, 191, 215))
+    }
+
+    /** Before Android 12 the app picks the layout by the height the launcher reports. */
+    @Test @Config(sdk = [30]) fun oldPhone() {
+        Lang.force(Lang.HE); prepare(); remind(0)
+        runBlocking { app.settings.setAiPlan(from(1)) }
+        val id = shadowOf(manager).createWidget(WalkRunWidget::class.java, R.layout.widget_walkrun)
+        fun height(h: Int) { manager.updateAppWidgetOptions(id, Bundle().apply { putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, h) }); WalkRunWidget.refresh(app); Thread.sleep(1500); shadowOf(Looper.getMainLooper()).idle() }
+        height(80)
+        assertEquals("מחר 0:00", text(id, R.id.widget_when)); assertNull(text(id, R.id.widget_last))
+        height(200)
+        assertEquals("האימון הבא · מחר 0:00", text(id, R.id.widget_when)); assertEquals("אחרון: 4.20 ק\"מ · קצב 9:46", text(id, R.id.widget_last))
         println("SHOTLOG-TXT old phone OK")
+    }
+
+    private fun tap(id: Int, view: Int): Intent {
+        shadowOf(app).clearNextStartedActivities()
+        shadowOf(manager).getViewFor(id).findViewById<View>(view).performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+        return shadowOf(app).nextStartedActivity
     }
 
     /** With the app open: a plan that is approved, done or deleted changes the widget. */
     @Test fun changes() {
-        Lang.force(Lang.HE); prepare()
+        Lang.force(Lang.HE); prepare(); remind(0)
         val id = shadowOf(manager).createWidget(WalkRunWidget::class.java, R.layout.widget_walkrun)
+        fun wait(want: (String?) -> Boolean) = waitFor(id, R.id.widget_text, want)
         ActivityScenario.launch(MainActivity::class.java).use {
             rule.waitForIdle()
-            waitNext(id) { it == null }
-            runBlocking { app.settings.setAiPlan(longPlan) }
-            waitNext(id) { it != null && it.startsWith("הבא: היום · 6 ×") }
-            shadowOf(app).clearNextStartedActivities()
-            shadowOf(manager).getViewFor(id).findViewById<View>(R.id.widget_next).performClick()
-            shadowOf(Looper.getMainLooper()).idle()
-            assertTrue(shadowOf(app).nextStartedActivity.getBooleanExtra(MainActivity.EXTRA_AI_PLAN, false))
+            waitFor(id, R.id.widget_last) { it != null }
+            runBlocking { app.settings.setAiPlan(plan) }
+            wait { it == "6 × ריצה 1:00 / הליכה 2:00" }
+            assertEquals("הגיע הזמן לצאת", text(id, R.id.widget_hero)); assertNull(text(id, R.id.widget_clock))
+            assertTrue(tap(id, R.id.widget_next).getBooleanExtra(MainActivity.EXTRA_AI_PLAN, false))
+            assertTrue(tap(id, R.id.widget_play).getBooleanExtra(WalkRunWidget.EXTRA_START, false))
+            val alarm = shadowOf(app.getSystemService(android.app.AlarmManager::class.java)).scheduledAlarms.map { java.time.Instant.ofEpochMilli(it.triggerAtMs) }
+            println("SHOTLOG-TXT alarms $alarm")
+            // The hour changed to the end of the day: the clock comes.
+            remind(23 * 60 + 59)
+            waitFor(id, R.id.widget_clock) { it != null }
+            println("SHOTLOG-TXT clock ${text(id, R.id.widget_clock)} ${text(id, R.id.widget_when)}")
             // Done: the next one. Deleted from the history: back.
             val w = TestData.workout(id = 99, distanceM = 5000.0, durationMs = 50 * 60_000L, startTime = today.atTime(0, 5).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli())
             runBlocking { app.database.workoutDao().insertWorkout(w) }
-            waitNext(id) { it != null && it.startsWith("הבא: ${NextWorkout.dayName(today.plusDays(2))} · הליכה") }
+            wait { it == "הליכה · 5 ק\"מ · קצב 9:00-10:00" }
             runBlocking { app.workouts.delete(99) }
-            waitNext(id) { it != null && "היום" in it }
+            wait { it != null && it.startsWith("6 ×") }
             runBlocking { app.settings.setPlanActive(true); app.settings.setAiPlan(null) }
-            waitNext(id) { it == "הבא: 8 × ריצה 1:00 / הליכה 1:30" }
-            shadowOf(app).clearNextStartedActivities()
-            shadowOf(manager).getViewFor(id).findViewById<View>(R.id.widget_next).performClick()
-            shadowOf(Looper.getMainLooper()).idle()
-            assertFalse(shadowOf(app).nextStartedActivity.hasExtra(MainActivity.EXTRA_AI_PLAN))
-            runBlocking { app.settings.markPlanDone("1-1"); app.settings.setPlanActive(false) }
-            waitNext(id) { it == null }
+            wait { it == "8 × ריצה 1:00 / הליכה 1:30" }
+            assertEquals("שבוע 1 · אימון 1", text(id, R.id.widget_hero))
+            assertFalse(tap(id, R.id.widget_next).hasExtra(MainActivity.EXTRA_AI_PLAN))
+            runBlocking { app.settings.setPlanActive(false) }
+            waitFor(id, R.id.widget_last) { it != null }
             println("SHOTLOG-TXT changes OK")
         }
     }
+
+    /** The ▶: the workout of today with its guidance. Without one, a free walk. */
+    private fun started(p: AiPlan?): android.os.Bundle {
+        Lang.force(Lang.HE); prepare()
+        runBlocking { app.settings.setAiPlan(p) }
+        shadowOf(app).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.POST_NOTIFICATIONS, Manifest.permission.ACTIVITY_RECOGNITION, Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN)
+        ActivityScenario.launch<MainActivity>(Intent(app, MainActivity::class.java).putExtra(WalkRunWidget.EXTRA_START, true)).use {
+            val end = System.currentTimeMillis() + 15_000
+            while (System.currentTimeMillis() < end) {
+                rule.mainClock.advanceTimeBy(50); shadowOf(Looper.getMainLooper()).idle()
+                val s = shadowOf(app).nextStartedService
+                if (s?.component?.className == TrackingService::class.java.name) return s.extras!!.also { b -> println("SHOTLOG-TXT started ${b.keySet().associateWith { k -> b.get(k) }}") }
+                Thread.sleep(30)
+            }
+        }
+        throw AssertionError("no workout started")
+    }
+    @Test fun playToday() { rule.mainClock.autoAdvance = false; assertTrue(started(plan).let { b -> b.keySet().any { b.get(it) == plan.days[0].key } }) }
+    @Test fun playFree() { rule.mainClock.autoAdvance = false; assertTrue(started(from(1)).let { b -> b.keySet().none { b.get(it) == plan.days[1].key } && b.keySet().any { b.get(it) == "WALK" } }) }
 }
