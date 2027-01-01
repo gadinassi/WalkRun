@@ -135,6 +135,9 @@ class WidgetFlowTest {
             draw("w_${l}_tomorrow")
             runBlocking { app.settings.setAiPlan(from(2)) }
             draw("w_${l}_days")
+            remind(java.time.LocalTime.now().let { (it.hour * 60 + it.minute + 290).coerceAtMost(1439) }); runBlocking { app.settings.setAiPlan(plan) }
+            draw("w_${l}_hours")
+            remind(java.time.LocalTime.now().let { (it.hour * 60 + it.minute + 50).coerceAtMost(1439) }); draw("w_${l}_soon")
             remind(0); runBlocking { app.settings.setAiPlan(plan) }
             draw("w_${l}_now")
             runBlocking { app.settings.setAiPlan(null); app.settings.setPlanActive(true) }
@@ -181,15 +184,15 @@ class WidgetFlowTest {
             waitFor(id, R.id.widget_last) { it != null }
             runBlocking { app.settings.setAiPlan(plan) }
             wait { it == "6 × ריצה 1:00 / הליכה 2:00" }
-            assertEquals("הגיע הזמן לצאת", text(id, R.id.widget_hero)); assertNull(text(id, R.id.widget_clock))
+            assertEquals("הגיע הזמן לצאת", text(id, R.id.widget_hero))
             assertTrue(tap(id, R.id.widget_next).getBooleanExtra(MainActivity.EXTRA_AI_PLAN, false))
             assertTrue(tap(id, R.id.widget_play).getBooleanExtra(WalkRunWidget.EXTRA_START, false))
             val alarm = shadowOf(app.getSystemService(android.app.AlarmManager::class.java)).scheduledAlarms.map { java.time.Instant.ofEpochMilli(it.triggerAtMs) }
             println("SHOTLOG-TXT alarms $alarm")
             // The hour changed to the end of the day: the clock comes.
             remind(23 * 60 + 59)
-            waitFor(id, R.id.widget_clock) { it != null }
-            println("SHOTLOG-TXT clock ${text(id, R.id.widget_clock)} ${text(id, R.id.widget_when)}")
+            waitFor(id, R.id.widget_hero) { it != null && it.startsWith("עוד ") }
+            println("SHOTLOG-TXT left ${text(id, R.id.widget_hero)} ${text(id, R.id.widget_when)}")
             // Done: the next one. Deleted from the history: back.
             val w = TestData.workout(id = 99, distanceM = 5000.0, durationMs = 50 * 60_000L, startTime = today.atTime(0, 5).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli())
             runBlocking { app.database.workoutDao().insertWorkout(w) }
