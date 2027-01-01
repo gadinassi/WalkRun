@@ -79,6 +79,12 @@ data class DayForecast(val date: LocalDate, val parts: List<PartWeather>) {
             }
         }
 
+    /** For the widget: the weather at the hour of the workout, for example "⛅ 18°", or what is not fit then: "⚠️ גשם חזק". */
+    fun at(hour: Int): String {
+        val p = parts.firstOrNull { hour in it.part.from until it.part.until } ?: best.first()
+        return if (p.level == Outdoor.BAD) "⚠️ ${p.reason}" else "${Weather.icon(p.code)} ${p.maxC}°"
+    }
+
     /** For the AI: each part of the day, and what is not fit. */
     val line: String
         get() = parts.joinToString("; ") { p ->

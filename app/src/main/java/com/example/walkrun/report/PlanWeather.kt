@@ -17,13 +17,13 @@ import kotlin.coroutines.resume
 object PlanWeather {
     /**
      * [background]: for the reminder. The app does not read the location then, and uses the last place it had.
-     * Null without internet, or when no place is known.
+     * [keep]: how old, in ms, an answer may be before the service is asked again. Null without internet, or when no place is known.
      */
-    suspend fun forecast(app: WalkRunApp, background: Boolean = false): Forecast? = runCatching {
+    suspend fun forecast(app: WalkRunApp, background: Boolean = false, keep: Long = 0): Forecast? = runCatching {
         val here = if (background) null else location(app)?.let { Weather.Place.of(it.latitude, it.longitude) }
         if (here != null) app.settings.setForecastPlace(here)
         val place = here ?: app.settings.forecastPlace.first() ?: lastWorkoutPlace(app) ?: return null
-        Weather.forecast(place, File(app.cacheDir, "forecast.txt"))
+        Weather.forecast(place, File(app.cacheDir, "forecast.txt"), keep = keep)
     }.getOrNull()
 
     /** The start of the last workout that has a route. */

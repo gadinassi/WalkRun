@@ -494,9 +494,9 @@ internal fun ReminderCard(r: PlanReminder, allowed: Boolean, onChange: (PlanRemi
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(t("🔔 תזכורת בימי אימון", "🔔 Reminder on workout days"), fontWeight = FontWeight.Bold)
-                    Text(t("בסביבות השעה ${clock(r.minuteOfDay)}", "At about ${clock(r.minuteOfDay)}"), style = MaterialTheme.typography.bodySmall)
+                    Text(t("בסביבות השעה ${clock(r.minuteOfDay)}. הווידג'ט סופר לאחור עד לשעה הזו.", "At about ${clock(r.minuteOfDay)}. The widget counts down to this time."), style = MaterialTheme.typography.bodySmall)
                 }
-                if (r.on) TextButton(onClick = { picking = true }) { Text(t("שינוי שעה", "Change time")) }
+                TextButton(onClick = { picking = true }) { Text(t("שינוי שעה", "Change time")) }
                 Switch(checked = r.on, onCheckedChange = { onChange(r.copy(on = it)) })
             }
             if (r.on && !allowed) {
@@ -514,7 +514,7 @@ internal fun ReminderCard(r: PlanReminder, allowed: Boolean, onChange: (PlanRemi
         val state = rememberTimePickerState(r.minuteOfDay / 60, r.minuteOfDay % 60, is24Hour = true)
         AlertDialog(
             onDismissRequest = { picking = false },
-            title = { Text(t("שעת התזכורת", "Reminder time")) },
+            title = { Text(t("שעת האימון והתזכורת", "Time of the workout and the reminder")) },
             text = { TimePicker(state) },
             confirmButton = { TextButton(onClick = { picking = false; onChange(r.copy(minuteOfDay = state.hour * 60 + state.minute)) }) { Text(t("שמירה", "Save")) } },
             dismissButton = { TextButton(onClick = { picking = false }) { Text(t("ביטול", "Cancel")) } }

@@ -62,6 +62,8 @@ class ForecastTest {
         val d = of(hours(day) { h, x -> x.copy(feelsC = if (h in 6..8) 27.0 else if (h in 9..10) 29.0 else if (h < 16) 37.0 else 31.0) })[day]!!
         assertEquals("⛅ 27 עד 29°, עדיף בבוקר (חום כבד בצהריים)", d.short)
         assertEquals(Outdoor.HARD, d.parts.last().level)
+        // At the hour of the workout, for the widget. At night: the best part of the day.
+        assertEquals(listOf("⛅ 29°", "⚠️ חום כבד", "⛅ 31°", "⛅ 29°"), listOf(8, 12, 18, 23).map { d.at(it) })
     }
 
     @Test

@@ -4,11 +4,15 @@ import android.app.Application
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import com.example.walkrun.data.AppDatabase
+import com.example.walkrun.data.NextWorkout
 import com.example.walkrun.data.SettingsRepository
 import com.example.walkrun.data.WeightRepository
+import com.example.walkrun.data.WorkoutEntity
 import com.example.walkrun.data.WorkoutRepository
 import org.osmdroid.config.Configuration
+import kotlinx.coroutines.flow.first
 import java.io.File
+import java.time.LocalDate
 import com.example.walkrun.util.t
 
 class WalkRunApp : Application() {
@@ -17,6 +21,12 @@ class WalkRunApp : Application() {
     val settings: SettingsRepository by lazy { SettingsRepository(this) }
     val workouts: WorkoutRepository by lazy { WorkoutRepository(database) }
     val weights: WeightRepository by lazy { WeightRepository(database, settings) }
+
+    /** The next workout of the active plan, for the widget and its ▶. */
+    suspend fun nextWorkout(done: List<WorkoutEntity>, today: LocalDate): NextWorkout? = NextWorkout.of(
+        settings.aiPlan.first(), settings.wizardProgram.first(), settings.wizardDone.first(), settings.planActive.first(),
+        settings.planDone.first(), done, settings.profile.first(), today
+    )
 
     override fun onCreate() {
         super.onCreate()

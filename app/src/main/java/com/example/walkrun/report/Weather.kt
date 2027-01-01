@@ -65,17 +65,17 @@ object Weather {
     }
 
     /**
-     * The forecast of about the next 9 days. The answer is kept until the time the service gives (Expires), as MET asks.
+     * The forecast of about the next 9 days. The answer is kept until the time the service gives (Expires), as MET asks, or for [keep] ms.
      * Without internet, an answer of the last 12 hours is used. Null when there is none. Never throws.
      */
-    suspend fun forecast(place: Place, cache: File, now: LocalDateTime = LocalDateTime.now()): Forecast? = withContext(Dispatchers.IO) {
+    suspend fun forecast(place: Place, cache: File, now: LocalDateTime = LocalDateTime.now(), keep: Long = 0): Forecast? = withContext(Dispatchers.IO) {
         val ms = System.currentTimeMillis()
         // The file: place, valid until, read at, last modified, and then the answer.
         val old = runCatching { cache.readText().split('\n', limit = 5) }.getOrNull()?.takeIf { it.size == 5 && it[0] == "$place" }
         fun read(json: String) = Forecast.of(hours(json, ZoneId.systemDefault()), now).takeIf { it.days.isNotEmpty() }
         fun save(until: Long, modified: String, json: String) = cache.writeText(listOf("$place", until, ms, modified, json).joinToString("\n"))
         runCatching {
-            if (old != null && ms < old[1].toLong()) return@runCatching read(old[4])
+            if (old != null && (ms < old[1].toLong() || ms - old[2].toLong() < keep)) return@runCatching read(old[4])
             val c = URL("https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=${place.lat}&lon=${place.lon}").openConnection() as HttpURLConnection
             c.setRequestProperty("User-Agent", USER_AGENT)
             if (old != null && old[3].isNotEmpty()) c.setRequestProperty("If-Modified-Since", old[3])
