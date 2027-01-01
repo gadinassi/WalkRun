@@ -161,6 +161,9 @@ tasks.withType<Test>().configureEach {
     systemProperty("user.language", "iw")
     systemProperty("user.country", "IL")
     systemProperty("roborazzi.test.record", "true")
+    // The public Google mirror of Maven Central.
+    systemProperty("robolectric.dependency.repo.id", "google-maven-central")
+    systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2")
     testLogging { showStandardStreams = true; exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
     maxHeapSize = "3g"
 }
