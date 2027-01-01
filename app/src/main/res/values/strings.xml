@@ -1,6 +1,6 @@
 <resources>
     <string name="app_name">AI Walking</string>
-    <string name="widget_description">A countdown to your next workout, your weekly goal and a start button</string>
+    <string name="widget_description">How long is left to your next workout, your weekly goal and a start button</string>
     <string name="start_workout">Start workout</string>
     <string name="ai_plan_share">AI Walking – AI plan</string>
 </resources>

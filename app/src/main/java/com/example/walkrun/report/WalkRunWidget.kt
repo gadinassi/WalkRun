@@ -11,7 +11,6 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.os.Build
 import android.os.Bundle
-import android.os.SystemClock
 import android.text.SpannableString
 import android.text.style.StyleSpan
 import android.text.style.UnderlineSpan
@@ -21,9 +20,9 @@ import android.widget.RemoteViews
 import com.example.walkrun.MainActivity
 import com.example.walkrun.R
 import com.example.walkrun.WalkRunApp
-import com.example.walkrun.data.Countdown
 import com.example.walkrun.data.Forecast
 import com.example.walkrun.data.NextWorkout
+import com.example.walkrun.data.TimeLeft
 import com.example.walkrun.data.Week
 import com.example.walkrun.util.Format
 import com.example.walkrun.util.Lang
@@ -39,10 +38,11 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.ZonedDateTime
 import java.util.Locale
 
 /**
- * Home screen widget: a clock that counts down to the next workout of the plan, its weather, the days of this week, the weekly
+ * Home screen widget: how many days or hours are left to the next workout of the plan, its weather, the days of this week, the weekly
  * goal and the last workout, as much as its size allows. The ▶ opens the app and starts the workout there: a location workout
  * must start from a visible screen, the widget alone is not allowed to start one.
  */
@@ -96,7 +96,7 @@ class WalkRunWidget : AppWidgetProvider() {
             val app = context.applicationContext as WalkRunApp
             val zone = ZoneId.systemDefault()
             val today = LocalDate.now()
-            val now = Instant.now()
+            val now = ZonedDateTime.now(zone)
             val (from, to) = Week.currentRange()
             val week = app.workouts.between(from, to)
             val km = week.sumOf { it.distanceM } / 1000.0
@@ -111,8 +111,7 @@ class WalkRunWidget : AppWidgetProvider() {
             val next = app.nextWorkout(workouts, today)
             val plan = app.settings.aiPlan.first()
             val minute = app.settings.aiPlanReminder.first().minuteOfDay
-            val target = next?.date?.atTime(minute / 60, minute % 60)?.atZone(zone)?.toInstant()
-            val left = target?.let { Countdown.of(it, now) }
+            val target = next?.date?.atTime(minute / 60, minute % 60)?.atZone(zone)
             val weather = next?.date?.let { forecast?.get(it)?.at(minute / 60) }
 
             val whenText = next?.whenText(today, minute)
@@ -121,10 +120,8 @@ class WalkRunWidget : AppWidgetProvider() {
                 whenText == null -> t("האימון הבא", "Next workout")
                 else -> t("האימון הבא · $whenText", "Next workout · $whenText")
             }
-            // The large text, when there is no clock.
             val hero = when {
-                left != null -> null
-                target != null -> t("הגיע הזמן לצאת", "Time to go")
+                target != null -> TimeLeft.of(target, now)?.text ?: t("הגיע הזמן לצאת", "Time to go")
                 next != null -> next.step.orEmpty().split('-').let { (w, d) -> t("שבוע $w · אימון $d", "Week $w · Workout $d") }
                 else -> String.format(Locale.US, t("%.1f ק\"מ", "%.1f km"), km)
             }
@@ -147,12 +144,6 @@ class WalkRunWidget : AppWidgetProvider() {
                 fun text(id: Int, text: String?) { setTextViewText(id, text.orEmpty()); show(id, text != null) }
                 setInt(R.id.widget_root, "setLayoutDirection", if (Lang.isHebrew) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR)
                 text(R.id.widget_when, if (layout == R.layout.widget_next_low) whenText ?: title else title)
-                text(R.id.widget_days, left?.days?.takeIf { it > 0 }?.let {
-                    when (it) { 1 -> t("יום", "1 day"); 2 -> t("יומיים", "2 days"); else -> t("$it ימים", "$it days") }
-                })
-                show(R.id.widget_clock, left != null)
-                setChronometerCountDown(R.id.widget_clock, true)
-                setChronometer(R.id.widget_clock, SystemClock.elapsedRealtime() + (left?.ms ?: 0), null, left != null)
                 text(R.id.widget_hero, hero)
                 text(R.id.widget_text, next?.text ?: last)
                 text(R.id.widget_weather, weather)
@@ -205,11 +196,11 @@ class WalkRunWidget : AppWidgetProvider() {
                 val height = manager.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT)
                 manager.updateAppWidget(id, (byHeight.lastOrNull { it.first <= height } ?: byHeight.first()).second)
             }
-            drawAgainAt(context, ids, Countdown.nextChange(target, now, today.plusDays(1).atStartOfDay(zone).toInstant()))
+            drawAgainAt(context, ids, TimeLeft.nextChange(target, now).toInstant())
             return next?.date != null
         }
 
-        /** The clock runs by itself. This is for the texts around it. It does not wake the phone, and needs no permission. */
+        /** For the next change of the texts. It does not wake the phone, and needs no permission. */
         private fun drawAgainAt(context: Context, ids: IntArray, at: Instant) {
             val again = PendingIntent.getBroadcast(
                 context, 13,

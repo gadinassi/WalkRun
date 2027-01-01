@@ -2,9 +2,9 @@ package com.example.walkrun.data
 
 import com.example.walkrun.tracking.HrZones
 import com.example.walkrun.util.t
-import java.time.Duration
-import java.time.Instant
 import java.time.LocalDate
+import java.time.ZonedDateTime
+import java.time.temporal.ChronoUnit
 import java.util.Locale
 
 /**
@@ -65,25 +65,45 @@ data class NextWorkout(
     }
 }
 
-/** The time left: whole days, and the hours, minutes and seconds that a clock in the widget counts down by itself. */
-data class Countdown(val days: Int, val ms: Long) {
+/** The time left to a workout: in days, and in the last day in hours. Less than an hour = both are 0. */
+data class TimeLeft(val days: Int, val hours: Int) {
+    val text: String
+        get() = when {
+            days == 1 -> t("עוד יום", "in 1 day")
+            days == 2 -> t("עוד יומיים", "in 2 days")
+            days > 2 -> t("עוד $days ימים", "in $days days")
+            hours == 0 -> t("עוד פחות משעה", "in under an hour")
+            hours == 1 -> t("עוד שעה", "in 1 hour")
+            hours == 2 -> t("עוד שעתיים", "in 2 hours")
+            else -> t("עוד $hours שעות", "in $hours hours")
+        }
+
     companion object {
-        private val DAY = Duration.ofDays(1).toMillis()
-        /** Shortly before the number of days goes down, the clock goes on from 24 hours. So it does not pass zero while days are left. */
-        private val MARGIN = Duration.ofMinutes(15).toMillis()
-
         /** Null = the time has come. */
-        fun of(target: Instant, now: Instant): Countdown? {
-            val left = Duration.between(now, target).toMillis()
-            if (left <= 0) return null
-            val days = (left - MARGIN).coerceAtLeast(0) / DAY
-            return Countdown(days.toInt(), left - days * DAY)
+        fun of(target: ZonedDateTime, now: ZonedDateTime): TimeLeft? {
+            val minutes = ChronoUnit.MINUTES.between(now, target)
+            return when {
+                now >= target -> null
+                // Days as in the calendar: on Friday evening, a workout on Monday morning is 3 days away.
+                minutes >= DAY -> TimeLeft(ChronoUnit.DAYS.between(now.toLocalDate(), target.toLocalDate()).toInt(), 0)
+                minutes < 60 -> TimeLeft(0, 0)
+                else -> TimeLeft(0, ((minutes + 30) / 60).toInt())
+            }
         }
 
-        /** When the widget has to be drawn again: the days go down, the time has come, or a new day starts at [midnight]. */
-        fun nextChange(target: Instant?, now: Instant, midnight: Instant): Instant {
-            val c = target?.let { of(it, now) } ?: return midnight
-            return minOf(midnight, now.plusMillis(if (c.days > 0) c.ms - MARGIN else c.ms))
+        /** When the text has to change. Without a [target], and after it: at midnight, for the day in the texts around it. */
+        fun nextChange(target: ZonedDateTime?, now: ZonedDateTime): ZonedDateTime {
+            val midnight = now.toLocalDate().plusDays(1).atStartOfDay(now.zone)
+            val left = target?.let { of(it, now) } ?: return midnight
+            val next = when {
+                left.days > 0 -> target.minusMinutes(DAY - 1)
+                left.hours > 1 -> target.minusMinutes(left.hours * 60L - 31)
+                left.hours == 1 -> target.minusMinutes(59)
+                else -> target
+            }
+            return if (next < midnight) next else midnight
         }
+
+        private const val DAY = 24 * 60L
     }
 }

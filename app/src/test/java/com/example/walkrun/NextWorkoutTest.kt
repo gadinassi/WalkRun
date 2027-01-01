@@ -9,14 +9,12 @@ import com.example.walkrun.data.WizardGoal
 import com.example.walkrun.data.WizardProgram
 import com.example.walkrun.data.WorkoutEntity
 import com.example.walkrun.data.WorkoutType
-import com.example.walkrun.data.Countdown
+import com.example.walkrun.data.TimeLeft
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.time.Duration
-import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 
@@ -92,36 +90,42 @@ class NextWorkoutTest {
         assertNull(next(friday, program = program, programDone = program.ids.toSet()))
     }
 
-    private val target = Instant.parse("2027-01-05T06:00:00Z")
-    private fun before(days: Long, hours: Long = 0, minutes: Long = 0) = target.minus(Duration.ofDays(days).plusHours(hours).plusMinutes(minutes))
+    private val israel = ZoneId.of("Asia/Jerusalem")
+    private val target = LocalDate.of(2027, 1, 4).atTime(8, 0).atZone(israel)
+    private fun left(day: Int, hour: Int, minute: Int = 0) =
+        TimeLeft.of(target, LocalDate.of(2027, 1, day).atTime(hour, minute).atZone(israel))?.text
 
     @Test
-    fun theClockShowsDaysAndTheTimeThatIsLeft() {
-        assertEquals(Countdown(0, 3_600_000), Countdown.of(target, before(0, 1)))
-        assertEquals(Countdown(3, 2 * 3_600_000), Countdown.of(target, before(3, 2)))
-        assertNull(Countdown.of(target, target))
-        assertNull(Countdown.of(target, target.plusSeconds(60)))
+    fun theTimeLeftIsInDaysAndInTheLastDayInHours() {
+        // By the calendar, also when less than 72 hours are left.
+        assertEquals("עוד 3 ימים", left(1, 7))
+        assertEquals("עוד 3 ימים", left(1, 23))
+        assertEquals("עוד יומיים", left(2, 9))
+        assertEquals("עוד יום", left(3, 8))
+        assertEquals("עוד 23 שעות", left(3, 9))
+        assertEquals("עוד 5 שעות", left(4, 3, 20))
+        assertEquals("עוד 4 שעות", left(4, 3, 40))
+        assertEquals("עוד שעתיים", left(4, 6, 30))
+        assertEquals("עוד שעה", left(4, 7))
+        assertEquals("עוד פחות משעה", left(4, 7, 1))
+        assertNull(left(4, 8))
     }
 
-    /** The clock of the widget runs by itself, so on every minute of the way it must not pass zero before the widget is drawn again. */
+    /** The widget is drawn only at the changes, so between them the text must be right on every minute. */
     @Test
-    fun theClockNeverPassesZeroWhileDaysAreLeft() {
-        var now = before(4, 3)
+    fun theWidgetIsDrawnAtEachChangeOfTheText() {
+        var now = target.minusDays(4).minusHours(3)
+        var drawAt = now
+        var shown: TimeLeft? = null
         var draws = 0
-        while (true) {
-            val c = Countdown.of(target, now) ?: break
-            assertEquals(Duration.between(now, target).toMillis(), c.days * 86_400_000L + c.ms)
-            val at = Countdown.nextChange(target, now, midnight = now.plus(Duration.ofDays(9)))
-            assertTrue(at > now)
-            // The phone may be 10 minutes late.
-            if (c.days > 0) assertTrue(Duration.between(now, at).plusMinutes(10).toMillis() < c.ms) else assertEquals(target, at)
-            now = if (c.days > 0) at.plus(Duration.ofMinutes(10)) else at
-            draws++
+        while (now <= target) {
+            if (now == drawAt) { shown = TimeLeft.of(target, now); drawAt = TimeLeft.nextChange(target, now); draws++; assertTrue(drawAt > now) }
+            assertEquals("$now", TimeLeft.of(target, now), shown)
+            now = now.plusMinutes(1)
         }
-        assertEquals(5, draws)
-        // Without a workout that has a date, and after its time: the next day.
-        val midnight = target.plusSeconds(500)
-        assertEquals(midnight, Countdown.nextChange(null, target, midnight))
-        assertEquals(midnight, Countdown.nextChange(target, target, midnight))
+        // 4 days, 24 hours one by one, less than an hour, the time of the workout, and midnights.
+        assertTrue("$draws", draws in 28..33)
+        assertEquals(target.toLocalDate().plusDays(1).atStartOfDay(israel), TimeLeft.nextChange(target, target))
+        assertEquals(target.toLocalDate().plusDays(1).atStartOfDay(israel), TimeLeft.nextChange(null, target))
     }
 }
